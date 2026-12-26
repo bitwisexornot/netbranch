@@ -1,4 +1,4 @@
-// activation_test.go|management/server/workload/activation_test.go|rev 4.2.0
+// activation_test.go|management/server/workload/activation_test.go|rev 4.3.0
 package workload
 
 import (
@@ -52,7 +52,7 @@ func TestReviewCustody(t *testing.T) {
 	acct := uid()
 	b := boundary{Contract: boundaryVersion, Pair: "pair", Generation: uid(), Revision: 4, Archive: e.Archive,
 		Files:  pins("identity.json dashboard.json portalguard.json traefik.yml traefik.routes.yml"),
-		Policy: map[string]any{"authentication": "user-only", "machineEnrollment": false, "setupEnrollment": false, "patAuthentication": true, "workloadCredentials": "service-identity-only", "nativeRenewal": "fresh-interactive", "browserSSH": true, "browserRDP": false, "browserVNC": true, "interactiveProxy": false, "privateProxy": "live-management-per-request", "reuseDecision": false, "decisionTimeoutSeconds": 5},
+		Policy: map[string]any{"authentication": "user-only", "machineEnrollment": false, "setupEnrollment": false, "patAuthentication": true, "workloadCredentials": "service-identity-only", "nativeRenewal": "attended-cli-v1", "browserSSH": true, "browserRDP": false, "browserVNC": true, "interactiveProxy": false, "privateProxy": "live-management-per-request", "reuseDecision": false, "decisionTimeoutSeconds": 5},
 		Issuer: map[string]string{"issuer": p.Issuer, "tenant": p.Tenant, "orgId": p.OrganizationID, "cliAudience": audience, "dashboardAudience": "netbranch-dashboard",
 			"cliAddress": "10.0.0.1:443", "dashboardAddress": "10.0.0.2:443", "clientOrigin": "https://cli.test", "dashboardOrigin": "https://portal.test", "cliLeafSha256": key(), "dashboardLeafSha256": key()},
 		Evidence:   pins("managementBinary managementConfiguration portalguardBinary proxyBinary nativeClient authenticationRefusals nativeRenewal browserRefusals privateProxyDecisions managementPreflight eventsPreflight dashboardProfile cliProfile"),

@@ -1,4 +1,4 @@
-// endpoint.go|management/internals/shared/grpc/endpoint.go|rev 4.1.0
+// endpoint.go|management/internals/shared/grpc/endpoint.go|rev 4.3.0
 package grpc
 
 import (
@@ -21,6 +21,7 @@ import (
 // accepts the acknowledgment on either replica over encrypted SyncMeta.
 type endpointSession struct {
 	disabled bool
+	machine  bool
 	unsent   bool
 	browser  bool
 	identity *nbjwt.Profile
@@ -87,6 +88,27 @@ func materializeEndpoint(ctx context.Context, key string, m *rpc.SyncResponse, s
 
 func (p *endpointSession) issue(ctx context.Context, key string, m *rpc.SyncResponse) error {
 	if p == nil {
+		return nil
+	}
+	if p.machine {
+		// A routing grant must never convey the human host-management policy.
+		// Materialize a private copy so cached snapshots remain immutable.
+		if m.NetworkMap != nil || m.NetworkMapEnvelope != nil {
+			serial, valid := mapRevision(m)
+			if !valid || materializeEndpoint(ctx, key, m, serial) != nil {
+				return deniedPeer()
+			}
+			if local := m.NetworkMap.PeerConfig; local != nil {
+				local.SshConfig = nil
+			}
+		}
+		m.SessionExpiresAt = nil
+		m.PolicyExpiresAt = 0
+		m.Endpoint = nil
+		if m.PeerConfig != nil {
+			m.PeerConfig = pb.Clone(m.PeerConfig).(*rpc.PeerConfig)
+			m.PeerConfig.SshConfig = nil
+		}
 		return nil
 	}
 	if p.browser {
@@ -159,5 +181,8 @@ func (s *Server) applied(ctx context.Context, key string, msg *rpc.SyncMetaReque
 
 func (pu *PeerUpdateHandler) withEndpoint(e *endpointSession) *PeerUpdateHandler {
 	pu.endpoint = e
+	if e != nil && e.machine {
+		pu.policy = nil
+	}
 	return pu
 }

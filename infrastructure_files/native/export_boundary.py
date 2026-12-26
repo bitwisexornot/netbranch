@@ -1,4 +1,4 @@
-# export_boundary.py|infrastructure_files/native/export_boundary.py|rev 2.0.0
+# export_boundary.py|infrastructure_files/native/export_boundary.py|rev 4.3.0
 """Measure a frozen installation. The output is unsigned until separately reviewed."""
 
 import argparse
@@ -99,6 +99,8 @@ def profile(path, mode):
     else:
         check(mode == "standalone" and set(service) <= converter.STANDALONE | {"DeploymentFile"})
         value = service["Identity"]
+        check(type(value) is dict)
+        value.setdefault("peerLeaseSeconds", 28800)
     converter.check_profile(value)
     check(value["jwksURL"] == value["issuer"] + "/.well-known/jwks.json")
     return value
@@ -167,7 +169,7 @@ def projection(cfg):
     # No credentials can be commissioned through a human-only evidence export.
     policy = dict(authentication="user-only", machineEnrollment=False, setupEnrollment=False,
                   patAuthentication=False, workloadCredentials="service-identity-only",
-                  nativeRenewal="fresh-interactive", browserSSH=True, browserRDP=False,
+                  nativeRenewal="attended-cli-v1", browserSSH=True, browserRDP=False,
                   browserVNC=True, interactiveProxy=False, privateProxy="live-management-per-request",
                   reuseDecision=False, decisionTimeoutSeconds=5)
     files["boundary.json"] = encode(dict(contract=SCOPE, pair=release["pair"], generation=release["generation"],

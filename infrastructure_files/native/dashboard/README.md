@@ -1,4 +1,4 @@
-<!-- README.md|infrastructure_files/native/dashboard/README.md|rev 4.2.0 -->
+<!-- README.md|infrastructure_files/native/dashboard/README.md|rev 4.3.0 -->
 
 # Dashboard and public TLS gateway
 
@@ -132,13 +132,13 @@ The [version 2 gateway profile](portalguard.example.json) requires an explicit `
 | Role | Portal routes | Other routes |
 | --- | --- | --- |
 | `dashboard` | `POST /session`, `POST /session/token`, `POST /session/logout`, `GET /.well-known/jwks.json` | Approved static assets, API and service endpoints via the checked loopback proxy. |
-| `cli` | Factor-bearing `POST /session` with mandatory `peer_sha256`, `POST /session/logout`, `GET /.well-known/jwks.json` | Closed, including rotation, API and static pages. Supply the same complete transport schema and point the unused Traefik record at an isolated loopback endpoint. |
+| `cli` | Factor-bearing `POST /session` with mandatory `peer_sha256`, `POST /session/token`, `POST /session/logout`, `GET /.well-known/jwks.json` | API and static pages are closed. Supply the same complete transport schema and point the unused Traefik record at an isolated loopback endpoint. |
 
 Use separate origin, socket, key, upstream and readiness addresses when preparing a second gateway. Both roles deny the private namespace. Portal requests connect directly to the configured IP and verify the declared TLS name. Redirects, login cookies, trusted incoming forwarding headers, credentials in URLs, discovery and automatic retries are disallowed.
 
 Set `replicas` to the maximum number of active front ends sharing the portal's admission budget, including any simultaneous commissioning activity. Allowed values run from 1 through 5. Each process accepts at most `floor(5 / replicas)` login attempts per client IP and `floor(25 / replicas)` total per rolling minute. The portal enforces a separate 30-attempt limit. The gateway counters are local and reset on restart. Enforce a persistent shared admission limit at the upstream boundary when process restarts or direct access could invalidate the budget. Keep old replicas drained for a full interval when changing the count.
 
-The gateway allows five seconds to read credentials. Only an interactive `POST /session` has a 26-second issuer deadline and a 27-second response deadline, with a 30-second browser limit. This accommodates password verification under load. Publication, renewal and logout retain the 10-second upstream and 12-second response budgets. The gateway handles these requests directly, outside the Traefik route graph. A missing deadline mechanism blocks the request. A partial write, failed flush or failed timeout reset ends the connection. Treat a lost login or rotation as uncertain. Start recovery at the owner and prevent automatic resubmission. The CLI role requires a numeric code of six to ten digits and still rejects rotation.
+The gateway allows five seconds to read credentials. Only an interactive `POST /session` has a 26-second issuer deadline and a 27-second response deadline, with a 30-second browser limit. This accommodates password verification under load. Publication, renewal and logout retain the 10-second upstream and 12-second response budgets. The gateway handles these requests directly, outside the Traefik route graph. A missing deadline mechanism blocks the request. A partial write, failed flush or failed timeout reset ends the connection. Treat a lost login or rotation as uncertain. Start recovery at the owner and prevent automatic resubmission. The CLI role requires a numeric code of six to ten digits for approval. See [foreground CLI renewal](../../../docs/WAVE_LOGIN.md) for the peer-bound rotation procedure.
 
 The private `GET /ready` on `127.0.0.1:18082` reports 204 after a successful TLS key-publication probe. It polls once per minute and never spends a login attempt. Verify the API and actual permissions separately. The static page, Management `GET /api/health/management` returning 204 and Traefik ping cannot establish a successful user login.
 

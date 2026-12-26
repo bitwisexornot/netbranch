@@ -1,9 +1,13 @@
-// login.go | client/cmd/login.go | rev 4.0.0
+// login.go | client/cmd/login.go | rev 4.3.0
 package cmd
 
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -24,10 +28,11 @@ import (
 // SSO session expiry on the management server without tearing down the
 // tunnel. Mutually exclusive with setup-key login (a setup-key cannot
 // refresh a human peer lease).
-var extendSessionFlag bool
+var extendSessionFlag, maintainSessionFlag bool
 
 func init() {
 	addLoginFlags(loginCmd)
+	loginCmd.Flags().BoolVar(&maintainSessionFlag, "maintain", false, "Keep an active WAVE session renewed in this unlocked foreground terminal, up to eight hours. Requires --extend.")
 	loginCmd.PersistentFlags().StringVar(&profileName, profileNameFlag, "", profileNameDesc)
 	loginCmd.PersistentFlags().BoolVar(&extendSessionFlag, "extend", false,
 		"Request fresh foreground approval for an active peer using a new, unused authenticator code.")
@@ -81,6 +86,9 @@ var loginCmd = &cobra.Command{
 			return err
 		}
 
+		if maintainSessionFlag && !extendSessionFlag {
+			return fmt.Errorf("--maintain requires --extend")
+		}
 		if extendSessionFlag {
 			if err := doExtendSession(ctx, cmd, activeProf); err != nil {
 				return fmt.Errorf("extend session failed: %v", err)
@@ -176,6 +184,31 @@ func doExtendSession(ctx context.Context, cmd *cobra.Command, activeProf *profil
 
 	client := proto.NewDaemonServiceClient(conn)
 
+	if maintainSessionFlag {
+		if daemonAddr != "unix:///var/run/netbranch.sock" && daemonAddr != "unix:///run/netbranch.sock" && daemonAddr != "npipe://netbranch" {
+			return fmt.Errorf("requires a protected daemon socket")
+		}
+		foreground, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return portal.Maintain(foreground, func(ctx context.Context) (portal.Extension, error) {
+			request, err := client.RequestExtendAuthSession(ctx, &proto.RequestExtendAuthSessionRequest{})
+			if err != nil {
+				return portal.Extension{}, err
+			}
+			return portal.Extension{Management: request.GetManagementOrigin(), Handle: request.GetOperation(), Submit: func(ctx context.Context, raw string) (time.Time, error) {
+				resp, err := client.WaitExtendAuthSession(ctx, &proto.WaitExtendAuthSessionRequest{Operation: request.GetOperation(), AccessToken: raw})
+				if err != nil {
+					return time.Time{}, err
+				}
+				ts := resp.GetSessionExpiresAt()
+				if !ts.IsValid() {
+					return time.Time{}, portal.ErrUnknown
+				}
+				cmd.Printf("Management confirmed the current lease through %s. Keep this terminal open.\n", ts.AsTime().Local().Format(time.RFC3339))
+				return ts.AsTime(), nil
+			}}, nil
+		}, terminalPrompt)
+	}
 	startResp, err := client.RequestExtendAuthSession(ctx, &proto.RequestExtendAuthSessionRequest{})
 	if err != nil {
 		return err

@@ -1,4 +1,4 @@
-// session.go | client/internal/portal/session.go | rev 4.2.0
+// session.go | client/internal/portal/session.go | rev 4.3.0
 package portal
 
 import (
@@ -79,6 +79,7 @@ type grant struct {
 	tokenID          string
 	compact          []byte
 	deadline, signed time.Time
+	issued, anchor   time.Time
 }
 
 // Session belongs exclusively to the foreground process. It never persists tokens.
@@ -260,7 +261,7 @@ func (s *Session) exchange(ctx context.Context, path string, body []byte, old gr
 	}
 	var raw, kind string
 	var seconds int
-	if len(fields) != 3 || json.Unmarshal(fields["access_token"], &raw) != nil || len(raw) == 0 || len(raw) > 7168 || json.Unmarshal(fields["token_type"], &kind) != nil || kind != "Bearer" || json.Unmarshal(fields["expires_in"], &seconds) != nil || seconds < 1 || seconds > 3600 {
+	if len(fields) != 3 || json.Unmarshal(fields["access_token"], &raw) != nil || len(raw) == 0 || len(raw) > 7168 || json.Unmarshal(fields["token_type"], &kind) != nil || kind != "Bearer" || json.Unmarshal(fields["expires_in"], &seconds) != nil || seconds < 1 || seconds > jwt.MaxPeerLeaseSeconds {
 		return grant{}, ErrUnknown
 	}
 	check := s.site.Verify
@@ -274,15 +275,25 @@ func (s *Session) exchange(ctx context.Context, path string, body []byte, old gr
 		// proof that no generation was created. No bearer is retained.
 		return grant{}, errors.Join(ErrIdentity, ErrUnknown)
 	}
+	anchor := claims.IssuedAt
+	if path == "/session/token" {
+		if s.dashboard || claims.AuthenticatedAt.IsZero() || !claims.AuthenticatedAt.Equal(old.anchor) ||
+			claims.PreviousTokenID != old.tokenID || claims.TokenID == old.tokenID || !claims.IssuedAt.After(old.issued) || !claims.ExpiresAt.After(old.signed) {
+			return grant{}, errors.Join(ErrIdentity, ErrUnknown)
+		}
+		anchor = claims.AuthenticatedAt
+	} else if !claims.AuthenticatedAt.IsZero() {
+		return grant{}, errors.Join(ErrIdentity, ErrUnknown)
+	}
 	// The signed lifetime starts at issuance, after password and factor
 	// verification. A full-hour token signed several seconds into the
 	// request must still be usable. Keep the local deadline anchored to
 	// the start of the request, so that latency can only shorten it.
 	remaining := min(time.Duration(seconds)*time.Second, claims.ExpiresAt.Sub(started))
-	if remaining <= 0 || !time.Now().Before(started.Add(remaining)) || !time.Now().Before(claims.ExpiresAt) || claims.ExpiresAt.After(claims.IssuedAt.Add(time.Hour)) {
+	if remaining <= 0 || !time.Now().Before(started.Add(remaining)) || !time.Now().Before(claims.ExpiresAt) || claims.ExpiresAt.After(claims.IssuedAt.Add(jwt.MaxPeerLease)) {
 		return grant{}, errors.Join(ErrStale, ErrUnknown)
 	}
-	return grant{compact: []byte(raw), deadline: started.Add(remaining), signed: claims.ExpiresAt, tokenID: claims.TokenID}, nil
+	return grant{compact: []byte(raw), deadline: started.Add(remaining), signed: claims.ExpiresAt, tokenID: claims.TokenID, issued: claims.IssuedAt, anchor: anchor}, nil
 }
 
 // Decode exactly one flat JSON object and reject duplicate keys before typing.

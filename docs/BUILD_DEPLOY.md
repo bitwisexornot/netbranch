@@ -1,8 +1,17 @@
-<!-- BUILD_DEPLOY.md|docs/BUILD_DEPLOY.md|rev 4.1.0 -->
+<!-- BUILD_DEPLOY.md|docs/BUILD_DEPLOY.md|rev 4.3.0 -->
 
 # Native build and deployment
 
-Build on a Debian or Ubuntu amd64 host with a glibc ABI compatible with the deployment host. Install the operating system's compiler, standard build tools, and CA certificates. Use the Go toolchain declared in [go.mod](../go.mod). Check that the selected toolchain is available before building. Use separate Debian 13 and Ubuntu 26.04 amd64 guests for the two installation checks. See [QEMU tests](TESTING.md) and [current scope](QUALIFICATION.md).
+Build on a Debian or Ubuntu amd64 host with a glibc ABI compatible with the deployment host. Install the operating system's compiler, standard build tools, and CA certificates. Use Go 1.26.10 as declared in [go.mod](../go.mod) or the supported 1.26.12 patch. Record the selected version in the artifact inventory. Check that the selected toolchain is available before building. Use separate Debian 13 and Ubuntu 26.04 amd64 guests for the two installation checks. See [QEMU tests](TESTING.md) and [current scope](QUALIFICATION.md).
+
+## Optional routing machines
+
+Build the [native certificate tools](../nb-cert/README.md) separately. Their [offline dependency lock](../nb-cert/OFFLINE.md) includes Debian build, issuer, peer and operator packages. Keep the signing service on a dedicated host. Never distribute the issuer vault in the service payload.
+
+```sh
+make -C nb-cert -j2
+make -C nb-cert install DESTDIR="$PWD/issuer-stage"
+```
 
 ## Compile release executables
 

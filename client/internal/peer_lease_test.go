@@ -1,4 +1,4 @@
-// peer_lease_test.go | client/internal/peer_lease_test.go | rev 4.0.0
+// peer_lease_test.go | client/internal/peer_lease_test.go | rev 4.3.0
 package internal
 
 import (
@@ -17,10 +17,13 @@ import (
 func TestPeerLeaseBounds(t *testing.T) {
 	now := time.Now()
 	ts := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(now.Add(d)) }
-	for _, bad := range []*timestamppb.Timestamp{nil, ts(-time.Second), ts(0), ts(2 * time.Hour), {Seconds: 1 << 56}} {
+	for _, bad := range []*timestamppb.Timestamp{nil, ts(-time.Second), ts(0), ts(8*time.Hour + time.Second), {Seconds: 1 << 56}} {
 		if newPeerLease().update(bad, true, now) {
 			t.Error("invalid deadline accepted")
 		}
+	}
+	if !newPeerLease().update(ts(8*time.Hour), true, now) {
+		t.Fatal("eight hour lease rejected")
 	}
 	l := newPeerLease()
 	if !l.update(ts(20*time.Second), true, now) || !l.update(ts(time.Minute), false, now) || l.remaining(now) > 20*time.Second || l.remaining(now) < 19*time.Second {
@@ -252,5 +255,46 @@ func TestPeerLeaseProofRefusalStopsReconnect(t *testing.T) {
 		if requiresPeerLogin(err) != want {
 			t.Errorf("unexpected login decision for %s", code)
 		}
+	}
+}
+
+func TestMachinePeerNoHumanFallback(t *testing.T) {
+	now := time.Now()
+	if newPeerLease().authorize(nil, 0, true, now) {
+		t.Fatal("unproved human acquired indefinite session")
+	}
+	for _, tc := range []struct {
+		direct, browser bool
+		policy          int64
+		ts              *timestamppb.Timestamp
+	}{
+		{direct: true}, {browser: true}, {policy: now.Add(time.Minute).Unix()}, {ts: timestamppb.New(now.Add(time.Minute))},
+	} {
+		m := newPeerLease()
+		m.machine = true
+		m.direct = tc.direct
+		m.browser = tc.browser
+		if m.authorize(tc.ts, tc.policy, true, now) {
+			t.Fatal("mixed policy accepted")
+		}
+	}
+	m := newPeerLease()
+	m.machine = true
+	if !m.authorize(nil, 0, true, now) || m.openGuard("unused", true) != nil || m.gate != nil || !m.wall.IsZero() {
+		t.Fatal("machine must not arm a deadline or a kernel lease")
+	}
+	if ok, _ := m.authorizeSync(&mgmProto.SyncResponse{}); !ok {
+		t.Fatal("empty heartbeat rejected")
+	}
+	if m.remaining(now.Add(30*time.Second)) != 0 || !m.expired {
+		t.Fatal("clock discontinuity ignored")
+	}
+	m = newPeerLease()
+	m.machine = true
+	if !m.authorize(nil, 0, true, time.Now()) {
+		t.Fatal("fresh login")
+	}
+	if ok, _ := m.authorizeSync(&mgmProto.SyncResponse{Endpoint: &mgmProto.EndpointFrame{}}); ok || !m.expired {
+		t.Fatal("machine accepted endpoint frame")
 	}
 }

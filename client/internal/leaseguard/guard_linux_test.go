@@ -1,4 +1,4 @@
-// guard_linux_test.go|client/internal/leaseguard/guard_linux_test.go|rev 2.0.0
+// guard_linux_test.go|client/internal/leaseguard/guard_linux_test.go|rev 4.3.0
 //go:build linux && !android
 
 package leaseguard
@@ -51,6 +51,18 @@ func TestIsolatedKernelDeadline(t *testing.T) {
 	if _, err = New("lo"); err == nil {
 		t.Fatal("another process can take over")
 	}
+	if err = g.Allow(time.Now().Add(8*time.Hour), 8*time.Hour); err != nil {
+		t.Fatal("eight-hour cutoff", err)
+	}
+	probe(true)
+	if err = g.Allow(time.Now().Add(8*time.Hour), 8*time.Hour+time.Millisecond); err == nil {
+		t.Fatal("accepted excessive elapsed budget")
+	}
+	probe(false)
+	if err = g.Allow(time.Now().Add(8*time.Hour+time.Second), 8*time.Hour); err == nil {
+		t.Fatal("accepted excessive wall budget")
+	}
+	probe(false)
 	if err = g.Allow(time.Now().Add(5*time.Second), time.Second); err != nil {
 		t.Fatal("allow", err)
 	}

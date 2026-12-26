@@ -1,4 +1,4 @@
-<!-- Host_Access.md|docs/Host_Access.md|rev 4.2.0 -->
+<!-- Host_Access.md|docs/Host_Access.md|rev 4.3.0 -->
 # Host access on Linux
 
 The issuer administrator owns the dedicated `host-admin` role. The network administrator controls which hosts and local accounts the corresponding group may reach. A general administrator entitlement, a routing policy or membership in the overlay grants no shell or desktop authority. Both servers default to off.
@@ -26,7 +26,7 @@ A sample local trust file follows. Substitute the actual enrolled origins, tenan
     "tenant": "tenant-a",
     "refreshSeconds": 10,
     "maxStaleSeconds": 30,
-    "peerLeaseSeconds": 3600
+    "peerLeaseSeconds": 28800
   }
 }
 ```

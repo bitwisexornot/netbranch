@@ -1,4 +1,4 @@
-// store.go|management/server/authority/store.go|rev 4.0.0
+// store.go|management/server/authority/store.go|rev 4.3.0
 
 // Package authority binds verified third party assertions to reviewed local
 // principals. Only the offline administrator command creates these tables.
@@ -18,6 +18,8 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/deployment"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+
+	"github.com/bitwisexornot/netbranch/shared/leasewindow"
 )
 
 var (
@@ -39,7 +41,7 @@ type Store struct {
 }
 
 func New(db *gorm.DB, tenant, issuer string, maxLease time.Duration) (*Store, error) {
-	if db == nil || db.Name() != "postgres" || tenant == "" || issuer == "" || maxLease <= 0 || maxLease > time.Hour {
+	if db == nil || db.Name() != "postgres" || tenant == "" || issuer == "" || maxLease <= 0 || maxLease > leasewindow.Maximum {
 		return nil, ErrUnavailable
 	}
 	return &Store{db: db, tenant: tenant, issuer: issuer, maxLease: maxLease, publications: make(chan struct{}, 16)}, nil

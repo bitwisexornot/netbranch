@@ -1,4 +1,4 @@
-// profile.go|shared/auth/jwt/profile.go|rev 1.0.0
+// profile.go|shared/auth/jwt/profile.go|rev 4.3.0
 
 package jwt
 
@@ -15,11 +15,16 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/bitwisexornot/netbranch/shared/leasewindow"
 )
 
 const (
-	DashboardAudience = "netbranch-dashboard"
-	CLIAudience       = "netbranch-cli"
+	// MaxPeerLease bounds human credentials and the independently enforced tunnel.
+	MaxPeerLease        = leasewindow.Maximum
+	MaxPeerLeaseSeconds = leasewindow.MaxSeconds
+	DashboardAudience   = "netbranch-dashboard"
+	CLIAudience         = "netbranch-cli"
 
 	jwksPath = "/.well-known/jwks.json"
 )
@@ -46,7 +51,7 @@ func (p Profile) Validate() error {
 		!filepath.IsAbs(p.CAFile) || filepath.Clean(p.CAFile) != p.CAFile ||
 		strings.ContainsAny(p.CAFile, "\x00\r\n") || p.ClientOrigin == p.DashboardOrigin ||
 		p.RefreshSeconds < 1 || p.RefreshSeconds >= p.MaxStaleSeconds || p.MaxStaleSeconds > 300 ||
-		p.PeerLeaseSeconds < 15 || p.PeerLeaseSeconds > 3600 {
+		p.PeerLeaseSeconds < 15 || p.PeerLeaseSeconds > MaxPeerLeaseSeconds {
 		return ErrProfile
 	}
 	origin, ok := strings.CutSuffix(p.JWKSURL, jwksPath)
@@ -144,6 +149,9 @@ func (p *Profile) UnmarshalJSON(data []byte) error {
 	}
 	type plain Profile
 	var value plain
+	if _, provided := obj["peerLeaseSeconds"]; !provided {
+		value.PeerLeaseSeconds = MaxPeerLeaseSeconds
+	}
 	if err := json.Unmarshal(data, &value); err != nil || Profile(value).Validate() != nil {
 		return ErrProfile
 	}

@@ -1,4 +1,4 @@
-// server.go|management/internals/shared/grpc/server.go|rev 4.0.0
+// server.go|management/internals/shared/grpc/server.go|rev 4.3.0
 
 package grpc
 
@@ -17,12 +17,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/bitwisexornot/netbranch/shared/machine"
 	pb "github.com/golang/protobuf/proto" // nolint
 	"github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/realip"
 	log "github.com/sirupsen/logrus"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
@@ -273,6 +275,11 @@ func (s *Server) Sync(req *proto.EncryptedMessage, srv proto.ManagementService_S
 		s.syncSem.Add(-1)
 		return err
 	}
+	ctx, err = s.machineRequest(ctx, machine.Sync, peerKey.String(), req.Body, "", "")
+	if err != nil {
+		s.syncSem.Add(-1)
+		return err
+	}
 	realIP := getRealIP(ctx)
 	sRealIP := realIP.String()
 	if _, err := s.liveLease(ctx, peerKey.String()); err != nil {
@@ -290,9 +297,16 @@ func (s *Server) Sync(req *proto.EncryptedMessage, srv proto.ManagementService_S
 		return deniedPeer()
 	}
 	var endpointStream *endpointSession
-	if browser {
+	switch {
+	case isMachine(ctx):
+		if browser || syncReq.GetEndpoint() != nil || syncReq.GetMeta() == nil || syncReq.GetMeta().GetGoOS() == "js" {
+			s.syncSem.Add(-1)
+			return deniedPeer()
+		}
+		endpointStream = &endpointSession{disabled: true, machine: true}
+	case browser:
 		endpointStream = &endpointSession{disabled: true, browser: true}
-	} else {
+	default:
 		endpointStream, err = s.endpointStream(syncReq.GetEndpoint())
 	}
 	if err == nil {
@@ -841,6 +855,15 @@ func (s *Server) Login(ctx context.Context, req *proto.EncryptedMessage) (*proto
 	if loginReq.SetupKey != "" || string(loginReq.GetPeerKeys().GetWgPubKey()) != peerKey.String() {
 		return nil, refusedPeer("peer-key")
 	}
+	if len(metadata.ValueFromIncomingContext(ctx, machine.Header)) > 0 {
+		if !accountKnown || loginReq.JwtToken != "" || loginReq.OperationId != "" || len(loginReq.GetDnsLabels()) != 0 || peerMeta.GoOS == "js" {
+			return nil, deniedPeer()
+		}
+		ctx, err = s.machineRequest(ctx, machine.Login, peerKey.String(), req.Body, loginAuthPubKey(loginReq), string(loginReq.GetPeerKeys().GetSshPubKey()))
+		if err != nil {
+			return nil, err
+		}
+	}
 	var claim *authority.Claim
 	var userID string
 	manager, ok := s.authManager.(auth.PeerManager)
@@ -852,6 +875,10 @@ func (s *Server) Login(ctx context.Context, req *proto.EncryptedMessage) (*proto
 		return nil, peerAuthorityError(err)
 	}
 	switch {
+	case isMachine(ctx):
+		if browser {
+			return nil, deniedPeer()
+		}
 	case browser:
 		if !accountKnown || loginReq.JwtToken == "" || loginReq.OperationId != "" || peerMeta.GoOS != "js" || len(loginReq.GetDnsLabels()) > 0 {
 			return nil, deniedPeer()
@@ -941,23 +968,30 @@ func (s *Server) Login(ctx context.Context, req *proto.EncryptedMessage) (*proto
 	if err != nil {
 		return nil, err
 	}
-	loginResp.SessionExpiresAt = encodeSessionExpiresAt(deadline)
-	if !browser {
-		loginResp.EndpointPolicy = s.endpointPolicy()
-	} else if browserOrigin(s.config.Identity, loginResp.NetbranchConfig) != nil {
-		return nil, deniedPeer()
-	}
-	rules, err := manager.Authority().HostRules(ctx, peerKey.String())
-	if err != nil {
-		return nil, peerAuthorityError(err)
-	}
-	loginResp.PeerConfig.SshConfig, err = projectHostRules(s.config.Identity, rules, nil)
-	if err != nil {
-		return nil, err
-	}
-	loginResp.PolicyExpiresAt, err = s.policyHorizon(ctx, peerKey.String())
-	if err != nil {
-		return nil, err
+	if isMachine(ctx) {
+		loginResp.SessionExpiresAt = nil
+		loginResp.EndpointPolicy = 0
+		loginResp.PolicyExpiresAt = 0
+		loginResp.PeerConfig.SshConfig = nil
+	} else {
+		loginResp.SessionExpiresAt = encodeSessionExpiresAt(deadline)
+		if !browser {
+			loginResp.EndpointPolicy = s.endpointPolicy()
+		} else if browserOrigin(s.config.Identity, loginResp.NetbranchConfig) != nil {
+			return nil, deniedPeer()
+		}
+		rules, err := manager.Authority().HostRules(ctx, peerKey.String())
+		if err != nil {
+			return nil, peerAuthorityError(err)
+		}
+		loginResp.PeerConfig.SshConfig, err = projectHostRules(s.config.Identity, rules, nil)
+		if err != nil {
+			return nil, err
+		}
+		loginResp.PolicyExpiresAt, err = s.policyHorizon(ctx, peerKey.String())
+		if err != nil {
+			return nil, err
+		}
 	}
 	stampCertificateChallenges(loginResp.Checks, s.challenger, peerKey)
 	encryptedResp, err := encryption.EncryptMessage(peerKey, key, loginResp)
@@ -1143,7 +1177,10 @@ func (s *Server) sendInitialSync(ctx context.Context, peerKey wgtypes.Key, peer 
 		return nil, err
 	}
 	plainResp.SessionExpiresAt = encodeSessionExpiresAt(deadline)
-	if s.requiresPolicy() {
+	if isMachine(ctx) {
+		plainResp.SessionExpiresAt = nil
+		plainResp.PolicyExpiresAt = 0
+	} else if s.requiresPolicy() {
 		serial, ok := mapRevision(plainResp)
 		if !ok {
 			return nil, deniedPeer()
@@ -1172,7 +1209,7 @@ func (s *Server) sendInitialSync(ctx context.Context, peerKey wgtypes.Key, peer 
 	}
 
 	err = ownerCheck.send(ctx, func() error {
-		if s.requiresPolicy() {
+		if !isMachine(ctx) && s.requiresPolicy() {
 			serial, ok := mapRevision(plainResp)
 			current, e := s.mapHorizon(ctx, peerKey.String(), serial)
 			if e != nil {
@@ -1219,6 +1256,15 @@ func (s *Server) SyncMeta(ctx context.Context, req *proto.EncryptedMessage) (*pr
 		return nil, err
 	}
 
+	if len(metadata.ValueFromIncomingContext(ctx, machine.Header)) != 0 {
+		if syncMetaReq.Applied != nil || syncMetaReq.GetMeta() == nil || syncMetaReq.GetMeta().GetGoOS() == "js" {
+			return nil, deniedPeer()
+		}
+		ctx, err = s.machineRequest(ctx, machine.SyncMeta, peerKey.String(), req.Body, "", "")
+		if err != nil {
+			return nil, err
+		}
+	}
 	if _, err := s.liveLease(ctx, peerKey.String()); err != nil {
 		return nil, err
 	}

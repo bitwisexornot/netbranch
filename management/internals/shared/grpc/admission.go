@@ -52,6 +52,12 @@ func (s *Server) liveLease(ctx context.Context, key string) (time.Time, error) {
 	}
 	query, cancel := context.WithTimeout(ctx, syncSessionCheckTimeout)
 	defer cancel()
+	if grant := authority.Machine(ctx); grant != nil {
+		if e := grant.Check(query, key); e != nil {
+			return time.Time{}, peerAuthorityError(e)
+		}
+		return time.Time{}, nil
+	}
 	deadline, err := m.Authority().Lease(query, key)
 	if err != nil {
 		return time.Time{}, peerAuthorityError(err)

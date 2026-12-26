@@ -1,4 +1,4 @@
-// extractor.go|shared/auth/jwt/extractor.go|rev 4.0.0
+// extractor.go|shared/auth/jwt/extractor.go|rev 4.3.0
 
 package jwt
 
@@ -27,7 +27,7 @@ func extract(token *jwt.Token, issuer, audience string, now time.Time) (auth.Use
 	var stopDigest, peerDigest string
 	for key, value := range claims {
 		switch key {
-		case "iat", "exp", "groups":
+		case "iat", "exp", "groups", "auth_time", "previous_jti":
 		case "peer_sha256":
 			val, ok := value.(string)
 			if !ok || audience != CLIAudience || !ValidPeerSHA256(val) {
@@ -61,8 +61,24 @@ func extract(token *jwt.Token, issuer, audience string, now time.Time) (auth.Use
 	}
 	iat, iatOK := seconds(claims["iat"])
 	exp, expOK := seconds(claims["exp"])
-	if !iatOK || !expOK || iat > now.Unix() || exp <= now.Unix() || exp-iat < 15 || exp-iat > 3600 {
+	if !iatOK || !expOK || iat > now.Unix() || exp <= now.Unix() || exp-iat < 15 || exp-iat > MaxPeerLeaseSeconds {
 		return auth.UserAuth{}, ErrToken
+	}
+	var authenticated time.Time
+	previous, hasPrevious := claims["previous_jti"]
+	predecessor, ok := previous.(string)
+	if hasPrevious && (!ok || !validUUID(predecessor) || predecessor == jti) {
+		return auth.UserAuth{}, ErrToken
+	}
+	if _, hasAnchor := claims["auth_time"]; hasPrevious != hasAnchor {
+		return auth.UserAuth{}, ErrToken
+	}
+	if raw, provided := claims["auth_time"]; provided {
+		anchor, valid := seconds(raw)
+		if !valid || audience != CLIAudience || anchor > iat || exp-anchor > MaxPeerLeaseSeconds {
+			return auth.UserAuth{}, ErrToken
+		}
+		authenticated = time.Unix(anchor, 0).UTC()
 	}
 	values, ok := claims["groups"].([]any)
 	if !ok || len(values) > 64 {
@@ -82,7 +98,7 @@ func extract(token *jwt.Token, issuer, audience string, now time.Time) (auth.Use
 	email, _ := claims["email"].(string)
 	return auth.UserAuth{
 		Issuer: issuer, Subject: sub, Audience: audience, TokenID: jti, MCPStopSHA256: stopDigest, PeerSHA256: peerDigest,
-		IssuedAt: time.Unix(iat, 0).UTC(), ExpiresAt: time.Unix(exp, 0).UTC(),
+		PreviousTokenID: predecessor, AuthenticatedAt: authenticated, IssuedAt: time.Unix(iat, 0).UTC(), ExpiresAt: time.Unix(exp, 0).UTC(),
 		PreferredName: preferred, Groups: groups, Name: name, Email: email,
 	}, nil
 }

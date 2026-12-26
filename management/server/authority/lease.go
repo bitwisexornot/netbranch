@@ -1,4 +1,4 @@
-// lease.go|management/server/authority/lease.go|rev 4.0.0
+// lease.go|management/server/authority/lease.go|rev 4.3.0
 
 package authority
 
@@ -12,6 +12,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/shared/auth"
 	nbjwt "github.com/bitwisexornot/netbranch/shared/auth/jwt"
+	"github.com/bitwisexornot/netbranch/shared/leasewindow"
 )
 
 // Claim is a durable reservation, never a session. A pending receipt is not
@@ -52,6 +53,9 @@ func (s *Store) Begin(ctx context.Context, user auth.UserAuth, operationID, peer
 		peerKey == "" || (kind != "register" && kind != "extend") || len(intent) == 0 {
 		return nil, ErrDenied
 	}
+	if !user.AuthenticatedAt.IsZero() && (kind != "extend" || s.Version() != 2) {
+		return nil, ErrDenied
+	}
 	if s.Version() == 2 {
 		digest, e := nbjwt.PeerSHA256(peerKey)
 		if e != nil || digest != user.PeerSHA256 {
@@ -67,12 +71,22 @@ func (s *Store) Begin(ctx context.Context, user auth.UserAuth, operationID, peer
 		if err != nil {
 			return err
 		}
-		c.limit(user.IssuedAt.Add(s.maxLease))
-		if p.loginLimit > 0 {
-			c.limit(user.IssuedAt.Add(p.loginLimit))
-		}
+		c.limit(leasewindow.Limit(user.AuthenticatedAt, user.IssuedAt, user.ExpiresAt, s.maxLease, p.loginLimit))
 		if !c.Deadline.After(time.Now()) {
 			return ErrDenied
+		}
+		// Serialize registration with the optional machine enrollment routine.
+		if s.Version() == 2 {
+			if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,4317))`, peerKey); err != nil {
+				return err
+			}
+			var dedicated bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM peers WHERE key=$1 AND user_id='')`, peerKey).Scan(&dedicated); err != nil {
+				return err
+			}
+			if dedicated {
+				return ErrDenied
+			}
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO authority_leases(peer_key,subject,user_id,account_id)
             VALUES ($1,$2,$3,$4) ON CONFLICT(peer_key) DO NOTHING`, peerKey, user.Subject, user.UserId, user.AccountId); err != nil {
@@ -85,6 +99,9 @@ func (s *Store) Begin(ctx context.Context, user auth.UserAuth, operationID, peer
 		c.revision = owner.revision
 		if err := c.readReceipt(ctx, tx, owner); !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		if !c.previousCurrent(ctx, tx) {
+			return ErrDenied
 		}
 		if kind == "extend" && (owner.peerID == "" || !owner.deadline.After(time.Now())) {
 			return ErrDenied
@@ -114,6 +131,22 @@ func (s *Store) Begin(ctx context.Context, user auth.UserAuth, operationID, peer
 		return nil, err
 	}
 	return c, nil
+}
+
+// An already opened terminal cannot renew a different sign-in on the
+// same peer. Hold the owner lock from lockOwner through this check.
+func (c *Claim) previousCurrent(ctx context.Context, tx gorm.ConnPool) bool {
+	if c.user.AuthenticatedAt.IsZero() {
+		return c.user.PreviousTokenID == ""
+	}
+	if c.kind != "extend" || c.store.Version() != 2 || !validID(c.user.PreviousTokenID) {
+		return false
+	}
+	expected := fingerprint("token", c.user.Issuer, c.user.Audience, c.user.PreviousTokenID)
+	var current bool
+	return tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM authority_leases l
+        JOIN authority_live_cli a ON a.peer_key=l.peer_key
+        WHERE l.peer_key=$1 AND l.issuer_token=$2 AND a.policy_deadline>clock_timestamp())`, c.peerKey, expected).Scan(&current) == nil && current
 }
 
 func (c *Claim) limit(t time.Time) {
@@ -202,12 +235,13 @@ func (c *Claim) LockPeer(ctx context.Context, db *gorm.DB, key, kind string) err
 	if err != nil {
 		return ErrDenied
 	}
-	if p.loginLimit > 0 {
-		c.limit(c.user.IssuedAt.Add(p.loginLimit))
-	}
+	c.limit(leasewindow.Limit(c.user.AuthenticatedAt, c.user.IssuedAt, c.user.ExpiresAt, c.store.maxLease, p.loginLimit))
 	o, err := c.lockOwner(ctx, tx)
 	if err != nil || o.revision != c.revision || !c.Deadline.After(time.Now()) ||
 		(kind == "extend" && !o.deadline.After(time.Now())) {
+		return ErrDenied
+	}
+	if !c.previousCurrent(ctx, tx) {
 		return ErrDenied
 	}
 	if !errors.Is(c.readReceipt(ctx, tx, o), ErrPending) {

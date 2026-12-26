@@ -931,7 +931,7 @@
         "message": "GUI"
     },
     "settings.about.copyright": {
-        "message": "© {year} NetBranch. All Rights Reserved."
+        "message": "NetBranch"
     },
     "settings.about.links.imprint": {
         "message": "運営者情報"

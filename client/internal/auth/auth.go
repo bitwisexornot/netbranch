@@ -1,4 +1,4 @@
-// auth.go | client/internal/auth/auth.go | rev 4.0.0
+// auth.go | client/internal/auth/auth.go | rev 4.3.0
 package auth
 
 import (
@@ -18,6 +18,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
 	"github.com/bitwisexornot/netbranch/client/ssh"
 	"github.com/bitwisexornot/netbranch/client/system"
+	"github.com/bitwisexornot/netbranch/shared/machine"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 )
 
@@ -30,6 +31,7 @@ type Auth struct {
 	privateKey    wgtypes.Key
 	mgmURL        *url.URL
 	mgmTLSEnabled bool
+	device        bool
 }
 
 // NewAuth creates a new Auth instance that manages authentication flows
@@ -47,7 +49,15 @@ func NewAuth(ctx context.Context, privateKey string, mgmURL *url.URL, config *pr
 
 	// Never probe a default, replacement or uncommissioned Management
 	// endpoint before the protected local enrollment has selected it.
-	if _, err := portal.Load(ctx, mgmURL.String()); err != nil {
+	key := myPrivateKey.PublicKey()
+	device, err := machine.Enrolled(key[:], mgmURL.String())
+	if err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
+	}
+	if !device {
+		_, err = portal.Load(ctx, mgmURL.String())
+	}
+	if err != nil {
 		return nil, status.Error(codes.FailedPrecondition, portal.ErrSite.Error())
 	}
 
@@ -69,6 +79,7 @@ func NewAuth(ctx context.Context, privateKey string, mgmURL *url.URL, config *pr
 		privateKey:    myPrivateKey,
 		mgmURL:        mgmURL,
 		mgmTLSEnabled: mgmTLSEnabled,
+		device:        device,
 	}, nil
 }
 
@@ -88,6 +99,9 @@ func (a *Auth) IsSSOSupported(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
+	if a.device {
+		return false, nil
+	}
 	_, err := portal.Load(ctx, a.mgmURL.String())
 	return err == nil, err
 }
@@ -100,6 +114,9 @@ func (a *Auth) IsLoginRequired(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
+	if a.device {
+		return false, a.withRetry(ctx, func(client *mgm.GrpcClient) error { return a.doMgmLogin(client, ctx, pubSSHKey) })
+	}
 	site, err := portal.Load(ctx, a.mgmURL.String())
 	if err != nil {
 		return false, status.Error(codes.FailedPrecondition, portal.ErrSite.Error())
@@ -132,8 +149,8 @@ func (a *Auth) IsLoginRequired(ctx context.Context) (bool, error) {
 // Returns error and a boolean indicating if it's an authentication error (permission denied) that should stop retries.
 // Automatically retries with backoff and reconnection on connection errors.
 func (a *Auth) Login(ctx context.Context, setupKey string, jwtToken string) (error, bool) {
-	if setupKey != "" {
-		return status.Error(codes.PermissionDenied, "machine enrollment is unavailable in this user-only build"), true
+	if setupKey != "" || (a.device && jwtToken != "") {
+		return status.Error(codes.PermissionDenied, "mixed credentials and setup keys are refused"), true
 	}
 	pubSSHKey, err := ssh.GeneratePublicKey([]byte(a.config.SSHKey))
 	if err != nil {
@@ -170,9 +187,17 @@ func (a *Auth) Login(ctx context.Context, setupKey string, jwtToken string) (err
 
 // doMgmLogin performs the actual login operation with the management service
 func (a *Auth) doMgmLogin(client *mgm.GrpcClient, ctx context.Context, pubSSHKey []byte) error {
+	key := a.privateKey.PublicKey()
+	device, err := machine.Enrolled(key[:], a.mgmURL.String())
+	if err != nil || device != a.device {
+		return status.Error(codes.PermissionDenied, machine.ErrDenied.Error())
+	}
 	sysInfo := system.GetInfo(ctx)
 	a.setSystemInfoFlags(sysInfo)
-	_, err := client.Login(sysInfo, pubSSHKey, a.config.DNSLabels)
+	_, err = client.Login(sysInfo, pubSSHKey, a.config.DNSLabels)
+	if err == nil && client.MachineAuthenticated() != device {
+		return status.Error(codes.PermissionDenied, machine.ErrDenied.Error())
+	}
 	return err
 }
 

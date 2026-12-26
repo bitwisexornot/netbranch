@@ -1,4 +1,4 @@
-// main.go|infrastructure_files/native/dashboard/portalguard/main.go|rev 4.2.0
+// main.go|infrastructure_files/native/dashboard/portalguard/main.go|rev 4.3.0
 
 // Command portalguard protects the four public portal operations before a
 // general-purpose proxy can normalize the request target or rewrite headers.
@@ -31,6 +31,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/bitwisexornot/netbranch/shared/leasewindow"
 )
 
 const (
@@ -317,7 +319,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_request")
 		return
 	}
-	if strings.HasPrefix(strings.ToLower(p), "/private") || (g.cfg.Role == "cli" && p != jwks && p != login && p != logout) {
+	if strings.HasPrefix(strings.ToLower(p), "/private") || (g.cfg.Role == "cli" && p != jwks && p != login && p != renew && p != logout) {
 		problem(w, 404, "not_found")
 		return
 	}
@@ -617,7 +619,7 @@ func (g *gateway) send(ctx context.Context, p string, body []byte, auth, operati
 		var lifetime int
 		if json.Unmarshal(fields["access_token"], &token) != nil || !bearer.MatchString("Bearer "+token) ||
 			string(fields["token_type"]) != `"Bearer"` || json.Unmarshal(fields["expires_in"], &lifetime) != nil ||
-			lifetime < 1 || lifetime > 3600 {
+			lifetime < 1 || lifetime > leasewindow.MaxSeconds {
 			return 0, nil, nil, errInvalid
 		}
 	}

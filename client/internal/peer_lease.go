@@ -1,7 +1,9 @@
-// peer_lease.go|client/internal/peer_lease.go|rev 4.2.0
+// peer_lease.go|client/internal/peer_lease.go|rev 4.3.0
 package internal
 
 import (
+	"github.com/bitwisexornot/netbranch/shared/auth/jwt"
+
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -28,6 +30,7 @@ type peerLease struct {
 	wallStart             time.Time
 	bootSeen, forwardSeen time.Duration
 	expired, ready        bool
+	machine               bool
 	policyTimedOut        bool
 	initialSyncUntil      time.Time
 	// An authenticated temporary browser peer has a bounded in-memory
@@ -102,7 +105,7 @@ func (l *peerLease) retryDeadline(now time.Time) time.Time {
 func (l *peerLease) committedAfterTimeout(reply *mgmProto.ExtendAuthSessionResponse, now time.Time) bool {
 	end := reply.GetSessionExpiresAt()
 	return !l.retryDeadline(now).IsZero() && end.IsValid() && end.AsTime().After(now) &&
-		end.AsTime().Sub(now) <= time.Hour && reply.GetPolicyExpiresAt() > now.Unix() && reply.GetPolicyExpiresAt() <= end.GetSeconds()
+		end.AsTime().Sub(now) <= jwt.MaxPeerLease && reply.GetPolicyExpiresAt() > now.Unix() && reply.GetPolicyExpiresAt() <= end.GetSeconds()
 }
 
 func (l *peerLease) effective() time.Time {
@@ -136,7 +139,7 @@ func (l *peerLease) budgetNow(now time.Time, boot time.Duration) time.Time {
 }
 
 func (l *peerLease) remainingAt(now time.Time, boot time.Duration) time.Duration {
-	if l.expired || l.wall.IsZero() {
+	if l.expired || (!l.machine && l.wall.IsZero()) || l.wallStart.IsZero() && l.machine {
 		return 0
 	}
 	// Strip Go's monotonic field before comparing wall and suspend-aware
@@ -149,6 +152,9 @@ func (l *peerLease) remainingAt(now time.Time, boot time.Duration) time.Duration
 	}
 	l.bootSeen = boot
 	l.forwardSeen = max(l.forwardSeen, skew)
+	if l.machine {
+		return time.Second
+	}
 	bound := l.effective()
 	if !l.initialSyncUntil.IsZero() {
 		bound = l.initialSyncUntil
@@ -200,6 +206,9 @@ func (l *peerLease) authorizeSync(update *mgmProto.SyncResponse) (authorized, qu
 	if err != nil {
 		return l.expireLocked(), false
 	}
+	if l.machine && (update == nil || update.GetEndpoint() != nil) {
+		return l.expireLocked(), false
+	}
 	ts, policy := update.GetSessionExpiresAt(), update.GetPolicyExpiresAt()
 	f := update.GetEndpoint()
 	if l.direct && !l.browser && l.gate != nil && !l.policy.IsZero() &&
@@ -230,6 +239,19 @@ func (l *peerLease) authorize(ts *timestamppb.Timestamp, policy int64, renew boo
 
 // Caller holds mu and sampled both clocks under the same lock.
 func (l *peerLease) authorizeLocked(ts *timestamppb.Timestamp, policy int64, renew bool, now time.Time, boot time.Duration) bool {
+	if l.machine {
+		if l.expired || l.browser || l.direct || policy != 0 || ts != nil || renew != l.wallStart.IsZero() {
+			return l.expireLocked()
+		}
+		if renew {
+			l.wallStart = now.Round(0)
+			l.bootStart = boot
+		}
+		if l.remainingAt(now, boot) <= 0 {
+			return l.expireLocked()
+		}
+		return true
+	}
 	if l.expired || !l.wall.IsZero() && l.remainingAt(now, boot) <= 0 {
 		return l.expireLocked()
 	}
@@ -251,7 +273,7 @@ func (l *peerLease) authorizeLocked(ts *timestamppb.Timestamp, policy int64, ren
 		policy = min(policy, previous.Unix())
 	}
 	if ts != nil || renew {
-		if !ts.IsValid() || !ts.AsTime().After(now) || ts.AsTime().Sub(now) > time.Hour {
+		if !ts.IsValid() || !ts.AsTime().After(now) || ts.AsTime().Sub(now) > jwt.MaxPeerLease {
 			return l.expireLocked()
 		}
 		if l.wall.IsZero() || renew || ts.AsTime().Before(l.wall) {

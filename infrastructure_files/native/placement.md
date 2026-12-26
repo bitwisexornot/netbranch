@@ -1,7 +1,92 @@
-<!-- placement.md|infrastructure_files/native/placement.md|rev 3.0.0 -->
+<!-- placement.md|infrastructure_files/native/placement.md|rev 4.3.0 -->
 # Independent placement and local witness
 
 Use this procedure when a protected deployment shares a site with another network product. Keep each product in its own guest on each arm, with its own NICs, administrators, routing policy, DNS authority, service identities, firewall manager and storage. A container, an extra network namespace or a service-only process on a shared host cannot establish this boundary. Record shared hypervisor dependencies separately. Neither peer reads the other's mutable configuration. The NetBranch observer only reads the local kernel. It never modifies another service's routing or firewall rules.
+
+## WAVE 13.1 rack pairing
+
+NetBranch 4.3.0 accepts the signed Classic allocation used by WAVE's
+dedicated subscriber relay. Older independent placements retain their
+existing field set and firewall table checks. Approve the same paired fields on both racks. Preserve the original allocation file on
+both sides, including whitespace. Its generation and SHA-256 bind the
+two systems to the same reviewed topology.
+
+For each arm reserve the measured `subscriber_relay_sha256` and
+`disabled_inventory_sha256`. Set `topology = "routed-classic"` and
+provision the reserved machine routing peer before commissioning.
+Use these sections within the complete allocation, replacing the private
+zone and each resolver with the ones assigned to the site.
+
+```toml
+[arms.A.netbranch_mode]
+delivery = "routed"
+primary = "A"
+zone = "apps.example.test"
+resolver = "10.90.10.53"
+
+[arms.B.netbranch_mode]
+delivery = "routed"
+primary = "A"
+zone = "apps.example.test"
+resolver = "10.90.20.53"
+```
+
+- Give each routing peer its own machine enrollment and one tunnel. Keep
+  the peer firewall active for this profile. A machine tunnel requires the
+  NetBranch firewall table and has no expiring human lease table. Human
+  clients still enforce their authenticated deadline.
+- In `intent.json`, set `tunnel` to the local routing peer interface
+  and include the live tenant prefixes in `tenantNetworks`. Reserve these
+  same prefixes in each NetBranch network inventory in addition to both
+  future peer pools.
+- For routed delivery keep the existing separately approved LAN route,
+  source groups, service ACL and return path. For direct delivery select
+  `peer-front` on both arms and commission [the signed service fronts](SERVICE_FRONTS.md).
+  Require a current [site export](site_networks.md) and the paired fleet
+  slot ledger. Include the dedicated TCP `service-front` socket on each
+  peer's tunnel, using its assigned address and the relay's TCP port.
+  WAVE verifies the signed exporter, issues the two pinned front profiles
+  for review and rejects drift from the assigned addresses.
+- Delegate only the enrolled child zone to the dedicated Unbound resolvers.
+  The zone must be outside NetBranch's own DNS zones. Do not add static
+  records for the same service. Both Authority certificates must cover
+  `gateway.<zone>`. The original application TLS stream passes through the
+  selected listener.
+- Compare the exported `owner.json` service object with the peer's
+  `wavenet_nb.py netbranch` service fields and check the raw allocation
+  digest on all four guests. After both pull links are running, withdraw
+  each arm and then both. Expect one preferred eligible address, the
+  surviving arm after withdrawal and SERVFAIL after loss of all eligible
+  arms. Confirm restoration, actual TLS identity and application access
+  from an authorized client. DNS changes affect new connections.
+
+For clients enrolled in direct-only endpoint policy, use `peer-front`.
+For routed clients, bind each authorized service route to one relay IPv4
+and scope access to its TCP port. A separately approved client route to
+the relay conveys no ownership of the WAVE LAN. Keep WAVE destinations
+outside NetBranch's own reserved networks and routes. Configure a
+non-primary nameserver group for the approved child zone with both
+resolvers. Disable search expansion and verify the effective configuration,
+including TCP and UDP DNS from each site. The placement tool never
+installs policy, addresses, routes or resolver settings.
+
+After a power loss preserve `/var/lib/netbranch-placement/current` and
+the signed approvals. Compare `placement.py receipt` with the original
+operation and generation before retrying an interrupted commission.
+Confirm the host clock and kernel inventory, then restart the placement
+observer and pull endpoint. The receiving stations must obtain fresh
+signed observations for each arm. Recheck standby selection, failback
+and TLS. Never restore `/run` assertions from backup. A machine peer
+can keep a previously accepted network map during a Management outage.
+To isolate that peer immediately, stop its tunnel locally and revoke the
+server-side grant and policy.
+
+To repeat the cross-project contract test in a disposable Debian guest,
+put both checkouts on the same test disk with WAVE's native TOML decoder.
+From this directory run `python3 -B -m unittest placement_test test_wave_placement`
+and `python3 -IB test_wave_placement.py /opt/wave`. The second command
+checks both parsers, endpoint selection and observation signatures using
+temporary keys. A passing test does not commission a real installation.
 
 ## Prepare the host
 
@@ -15,7 +100,7 @@ Use this procedure when a protected deployment shares a site with another networ
 
 Have both site operators exchange the measured address and ownership inventories. Use the independent site planner to assemble the private, two-arm allocation TOML. Never copy the other application's keys or executable files. Embed no credentials. Require the original approved schema, pair, owner, generation UUID, increasing revision, exact UTC validity window, station and physical identity for each arm, four distinct guest and machine identities and the original integration, cold, running and refresh pins. Select `isolated-guests`. The alternative `routed-classic` requires a separate routing peer and an explicit RFC1918 ingress, plus independent route and end-to-end subscriber TLS review. An overlay or wildcard address cannot represent that ingress.
 
-The NetBranch domain must reserve numeric table 7120, priorities 105 and 110, and mark value 113920 with mask 4294967040. The deployed filter table name is `netbranch`. A managed tunnel also reserves `netbranch_lease_` followed by the first 24 hex characters of SHA-256 of the UTF-8 interface name. Table and mark values are fixed in this release. Reject conflicting declarations. Include the actual observed interface and port, firewall and resolver ownership, approved zones, DHCP segments, LAN and exit route prefixes, and the available pools `100.64.0.0/10` and `fd00::/8`. The allocator fills bytes 1 through 7 at random beneath the ULA prefix. Preserve `10.240.0.0/20`, `10.64.0.0/13` and `10.255.0.0/18` for the other infrastructure. Neither a split DNS child zone nor a more-specific overlay route may intercept the other product. An unqualified default route is rejected.
+The NetBranch domain must reserve numeric table 7120, priorities 105 and 110, and mark value 113920 with mask 4294967040. The deployed filter table name is `netbranch`. A managed human tunnel also reserves `netbranch_lease_` followed by the first 24 hex characters of SHA-256 of the UTF-8 interface name. Table and mark values are fixed in this release. Reject conflicting declarations. Include the actual observed interface and port, firewall and resolver ownership, approved zones, DHCP segments, LAN and exit route prefixes, and the available pools `100.64.0.0/10` and `fd00::/8`. The allocator fills bytes 1 through 7 at random beneath the ULA prefix. Preserve `10.240.0.0/20`, `10.64.0.0/13` and `10.255.0.0/18` for the other infrastructure. Neither a split DNS child zone nor a more-specific overlay route may intercept the other product. An unqualified default route is rejected.
 
 Inventory IPv4 and IPv6 wildcard and exact binds, service UID, namespace of creation, advertised port translations, split DNS, DHCP, UDP and TCP 53, STUN, TURN, relay and tunnel ranges, HTTPS, NTP, certificate status and database dependencies. Review both the return path and the forward path for every control and application endpoint. Bind the original TOML bytes in `allocation.toml`. Provision two different Ed25519 SPKI public keys as `allocation-network.der` and `allocation-security.der`. Require detached 64-byte signatures in `allocation.toml.network.sig` and `allocation.toml.security.sig` from independent custodians. Each signs the ASCII contract identifier from the approved document, a slash, its exact lowercase role, one NUL and the original bytes. No line ending conversion is safe after signing.
 

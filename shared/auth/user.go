@@ -1,4 +1,4 @@
-// user.go|shared/auth/user.go|rev 4.0.0
+// user.go|shared/auth/user.go|rev 4.3.0
 
 package auth
 
@@ -13,6 +13,7 @@ type UserAuth struct {
 	Subject          string
 	Audience         string
 	TokenID          string
+	PreviousTokenID  string `json:"-"`
 	PeerSHA256       string `json:"-"`
 	MCPStopSHA256    string `json:"-"`
 	SigningKeyID     string
@@ -20,6 +21,7 @@ type UserAuth struct {
 	IssuerGroups     []string
 	AuthorityVersion int
 	IssuedAt         time.Time
+	AuthenticatedAt  time.Time `json:"-"` // original CLI TOTP event for a short-lived successor
 	ExpiresAt        time.Time
 
 	// The account id the user is accessing

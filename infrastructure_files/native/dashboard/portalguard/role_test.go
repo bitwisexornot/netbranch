@@ -1,4 +1,4 @@
-// role_test.go|infrastructure_files/native/dashboard/portalguard/role_test.go|rev 4.0.0
+// role_test.go|infrastructure_files/native/dashboard/portalguard/role_test.go|rev 4.3.0
 package main
 
 import (
@@ -15,7 +15,7 @@ func TestCLIRoutesAndQuota(t *testing.T) {
 		t.Fatal("unexpected caller allocation")
 	}
 	g := gateway{cfg: config{Role: "cli", Replicas: 2, Origin: "https://login.example", Traefik: endpoint{ServerName: "login.example"}}}
-	for _, p := range []string{"/session/token", "/api/users", "/private/decide", "/", "/session?alt=token"} {
+	for _, p := range []string{"/session/token/", "/api/users", "/private/decide", "/", "/session?alt=token"} {
 		r := httptest.NewRequest("POST", p, nil)
 		r.Host = "login.example"
 		r.TLS = &tls.ConnectionState{Version: tls.VersionTLS13, ServerName: "login.example"}

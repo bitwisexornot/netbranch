@@ -1,0 +1,25 @@
+# portal-apache.conf.example|nb-cert/portal-apache.conf.example|rev 1.0.0
+# Only on an isolated issuer service with a private worker UID and no other CGI.
+# Supply the matching Listen, User and Group in that instance's main config.
+<VirtualHost 127.0.0.1:9443>
+    ServerName issuer.example.test
+    SSLEngine on
+    SSLProtocol -all +TLSv1.3
+    SSLCertificateFile /etc/nb-cert-portal/issuer-web.pem
+    SSLCertificateKeyFile /etc/nb-cert-portal/issuer-web.key
+    SSLCACertificateFile /etc/nb-cert-portal/operator-ca.pem
+    SSLCARevocationFile /etc/nb-cert-portal/operator-crl.pem
+    SSLCARevocationCheck leaf
+    SSLVerifyClient require
+    SSLVerifyDepth 2
+    SSLOptions +StdEnvVars +ExportCertData
+    ScriptAliasMatch "^/nb-cert-portal$" "/usr/local/libexec/nb-cert-portal"
+    <Directory "/usr/local/libexec">
+        AllowOverride None
+        Options +ExecCGI -Indexes
+        Require all denied
+        <Files "nb-cert-portal">
+            Require ssl-verify-client
+        </Files>
+    </Directory>
+</VirtualHost>
