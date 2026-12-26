@@ -10,7 +10,10 @@ out=$1
 umask 077
 cd -- "$(dirname -- "$0")/../.."
 test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
-test "$(go env GOVERSION)" = go1.26.10
+case "$(go env GOVERSION)" in
+  go1.26.10|go1.26.12) ;;
+  *) echo "Use Go 1.26.10 or 1.26.12" >&2; exit 2 ;;
+esac
 mkdir -m 0700 -- "$out"
 mkdir "$out/bin"
 build_program() {

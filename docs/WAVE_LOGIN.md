@@ -41,3 +41,31 @@ Management verifies the signature and issuer state independently, checks the pre
 - Publish a new key before use. Check both mirrors and every verifier. A stale issuer checkpoint, withdrawal, unavailable key publication or changed trust profile must prevent further extension. Verify packet denial at the relevant cutoff.
 - Confirm reuse of a predecessor and a successor for another peer both fail. Verify logout against the active grant, withdrawal reader and packet path. Keep tokens, passwords, factors and authorization headers out of logs.
 - After a lost response, reconcile the issuer and [peer mutation journal](../client/PORTAL.md) before another approval. No credential write is automatically replayed. For rollback, stop maintainers, expire or withdraw outstanding grants and restore compatible portals, clients, gateways and Management together. Keep epoch and receipt state.
+
+## Repeat the paired client check
+
+Use only a disposable Debian 13 QEMU fixture. Compile the integration test on the build host with the repository toolchain and record its digest before transfer.
+
+```sh
+go test -c -tags=integration -mod=readonly -p 3 -o paired.test ./client/internal/portal
+sha256sum paired.test
+```
+
+The fixture needs the current WAVE Authority, separate enrolled portals, a single approved issuer key, the native client's [protected files](../client/PORTAL.md) and one throwaway user. Use these exact test origins in the guest.
+
+| Field | Test value |
+| --- | --- |
+| Management | `https://management.lab` |
+| Issuer | `https://authority.lab` |
+| CLI | `https://cli.lab:18443` |
+| Dashboard | `https://dashboard.lab:18444` |
+| JWKS | `https://dashboard.lab:18444/.well-known/jwks.json` |
+
+Verify the test binary digest. Immediately before execution, have the fixture provide a root-owned mode 0600 file `/run/netbranch-wave-guest.json` on tmpfs with only `username`, `password` and an unused current `totp` string. Disable core dumps. Run the following in the guest and destroy the fixture afterward.
+
+```sh
+ulimit -c 0
+./paired.test -test.run '^TestPairedWAVEGuest$' -test.v -test.timeout 120s -paired-wave-guest
+```
+
+The test consumes the form, generates a disposable peer key, signs in at the CLI origin and checks the Dashboard JWKS during two signed rotations before logout. Its local callback checks the peer and signed deadlines. Test actual Management admission separately with `TestRenewalRequiresLivePredecessor` and the disposable PostgreSQL fixture. The interactive workstation, kernel and packet path also need their own live checks.
