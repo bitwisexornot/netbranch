@@ -1,4 +1,4 @@
-// activation.go|management/server/workload/activation.go|rev 4.2.0
+// activation.go|management/server/workload/activation.go|rev 4.3.0
 package workload
 
 import (
@@ -243,7 +243,7 @@ func (b boundary) check(p deployment.Profile, arm, archive string, seen map[stri
 	}
 	has := func(f string) bool { return b.Activation.Scopes[f].Family == f }
 	expected := map[string]any{"authentication": "user-only", "machineEnrollment": has("machine"), "setupEnrollment": has("setup"), "patAuthentication": has("pat"),
-		"workloadCredentials": "service-identity-only", "nativeRenewal": "fresh-interactive", "browserSSH": true, "browserRDP": false, "browserVNC": true,
+		"workloadCredentials": "service-identity-only", "nativeRenewal": "attended-cli-v1", "browserSSH": true, "browserRDP": false, "browserVNC": true,
 		"interactiveProxy": false, "privateProxy": "live-management-per-request", "reuseDecision": false, "decisionTimeoutSeconds": float64(5)}
 	return reflect.DeepEqual(b.Policy, expected)
 }

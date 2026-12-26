@@ -1,4 +1,4 @@
-# placement.py|infrastructure_files/native/placement.py|rev 2.1.0
+# placement.py|infrastructure_files/native/placement.py|rev 4.3.0
 """Read-only Linux placement planner and admission witness for NetBranch."""
 import argparse
 import hashlib
@@ -247,8 +247,79 @@ def routes(rows, domain, forbidden):
     need(REQUIRED <= roles, "missing management or control route")
 
 
+def fleet_slot(fleet):
+    """Check the approved WAVE slot ledger. Only WAVE verifies and applies the site export."""
+    shape(fleet, "site export_sha256 exporter_sha256 revision pool prefix slots")
+    digest(fleet["export_sha256"])
+    digest(fleet["exporter_sha256"])
+    positive(fleet["revision"], 2**53-1)
+    pool, = addresses([fleet["pool"]])
+    need(pool.version == 4 and any(pool.subnet_of(n) for n in CLASSIC) and
+         not any(pool.overlaps(n) for n in RESERVED), "invalid fleet pool")
+    width = positive(fleet["prefix"], 28, pool.prefixlen)
+    slots = fleet["slots"]
+    need(type(slots) is dict and fleet["site"] in slots, "select an enrolled service location")
+    for label, idx in slots.items():
+        need(re.fullmatch("[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?", label), "invalid location")
+        positive(idx, (1 << (width-pool.prefixlen)) - 1, 0)
+    need(len(set(slots.values())) == len(slots), "duplicate service slot")
+    return ip.ip_network((int(pool.network_address) + (slots[fleet["site"]] << (32-width)), width))
+
+
+def paired_service(plan, peer):
+    """Resolve the same ordered addresses as the signed WAVE Classic relay plan."""
+    endpoints = {}
+    shared = plan["arms"]["A"].get("netbranch_mode")
+    need(plan["topology"] == "routed-classic" and type(shared) is dict, "both arms require routed Classic")
+    for label, arm in plan["arms"].items():
+        mode = arm.get("netbranch_mode")
+        shape(mode, "delivery primary zone resolver")
+        need("subscriber_relay_sha256" in arm and mode["primary"] in ("A", "B") and
+             mode["delivery"] in ("routed", "peer-front") and
+             all(mode[k] == shared[k] for k in ("delivery", "primary", "zone")) and
+             mode["zone"] in arm[peer]["zones"] and len(mode["zone"]) <= 240, "paired DNS or routing mismatch")
+        resolver = addr(mode["resolver"])
+        need(any(resolver in n for n in CLASSIC) and not any(
+             resolver in n for a in plan["arms"].values()
+             for n in addresses(a["netbranch"]["networks"] + a["netbranch"]["routes"])), "recursive DNS return")
+        def selected(owner, role):
+            return [s for s in arm["sockets"] if s["owner"] == owner and s["role"] == role]
+        dns = selected(peer, "wavenet-nb")
+        need(len(dns) == 2 and {s["protocol"] for s in dns} == {"udp", "tcp"} and
+             len({(s["address"],s["interface"],s["first"],s["uid"]) for s in dns}) == 1 and
+             all(not s["advertised"] and s["uid"] and s["first"] == s["last"] >= 1024 for s in dns),
+             "missing private DNS pair")
+        paths = [r for r in arm["paths"] if r["role"] == "dns" and r["source"] == dns[0]["address"]
+                 and r["destination"] == mode["resolver"]]
+        need(dns[0]["address"] != mode["resolver"] and len(paths) == 2 and
+             {r["protocol"] for r in paths} == {"tcp","udp"} and all(r["port"] == 53 and
+             r["interface"] == dns[0]["interface"] and r["mark"] == 0 for r in paths), "invalid DNS path")
+        relay, = selected(peer,"gateway")
+        peers = selected("netbranch","routing-peer")
+        fronts = selected("netbranch","service-front")
+        need(peers and len({s["interface"] for s in peers}) == 1 and
+             all(s["protocol"] == "udp" for s in peers) and not any(
+             s["owner"] == peer and s["role"] in ("wireguard", "peer", "routing-peer") for s in arm["sockets"])
+             and len(fronts) == int(mode["delivery"] == "peer-front") and relay["protocol"] == "tcp"
+             and relay["first"] == relay["last"] and relay["uid"] and not relay["advertised"],
+             "dedicated relay and one tunnel owner required")
+        if fronts:
+            front, = fronts
+            need("fleet" in plan and addr(front["address"]) in POOLS[0] and front["protocol"] == "tcp"
+                 and front["first"] == front["last"] == relay["first"] and front["uid"] and not front["advertised"]
+                 and front["interface"] == peers[0]["interface"], "service front outside paired placement")
+        endpoint = fronts[0] if fronts else relay
+        endpoints[label] = dict(address=endpoint["address"], port=endpoint["first"], target=relay["address"],
+                                resolver=mode["resolver"])
+    need(endpoints["A"]["address"] != endpoints["B"]["address"] and
+         endpoints["A"]["port"] == endpoints["B"]["port"], "ambiguous A/B targets")
+    return dict(primary=shared["primary"], delivery=shared["delivery"], hostname="gateway." + shared["zone"],
+                wireguard_owner="netbranch", arms=endpoints)
+
+
 def validate(plan, now):
-    shape(plan, "contract pair owner generation revision not_before expires topology arms")
+    shape(plan, "contract pair owner generation revision not_before expires topology arms" +
+          (" fleet" if "fleet" in plan else ""))
     need(checksum(plan["contract"].encode("ascii")) == SCHEMA_ID_SHA256, "wrong peer contract")
     identity(plan["generation"])
     positive(plan["revision"])
@@ -257,10 +328,17 @@ def validate(plan, now):
     shape(plan["arms"], "A B")
     machines, guests, adverts, sites = set(), set(), [], []
     peer = plan["contract"].split(".")[0]
+    slot = fleet_slot(plan["fleet"]) if "fleet" in plan else None
+    relay = "subscriber_relay_sha256" in plan["arms"]["A"]
+    paired = "netbranch_mode" in plan["arms"]["A"]
     for arm in plan["arms"].values():
         shape(arm, f"station station_uuid physical {peer} netbranch sockets paths destinations tools "
                    "site_profile_sha256 resolver_sha256 firewall_sha256 cold_inventory_sha256 "
-                   "inventory_sha256 refresh_sha256 integration_sha256")
+                   "inventory_sha256 refresh_sha256 integration_sha256" +
+                   (" subscriber_relay_sha256 disabled_inventory_sha256" if relay else "") +
+                   (" netbranch_mode" if paired else ""))
+        if relay:
+            need(arm["disabled_inventory_sha256"] != arm["inventory_sha256"], "closed socket inventory required")
         for k in arm:
             if k.endswith("_sha256"):
                 digest(arm[k])
@@ -273,6 +351,10 @@ def validate(plan, now):
         ours, theirs = arm["netbranch"], arm[peer]
         forbidden = domain_check(ours, True)
         domain_check(theirs, False)
+        if slot:
+            need(not any(slot.overlaps(n) for n in forbidden) and all(
+                addr(s["address"]) in slot for s in arm["sockets"] if
+                s["owner"] == peer and s["role"] == "gateway"), "service outside assigned slot")
         for d in (ours, theirs):
             machines.add(d["machine"])
             guests.add(d["guest"])
@@ -302,6 +384,8 @@ def validate(plan, now):
         right = sites[1-i][peer]
         need(not any(a.overlaps(b) for a in addresses(left["networks"] + left["routes"])
                      for b in addresses(right["networks"] + right["routes"])), "cross-arm route conflict")
+    if paired:
+        paired_service(plan, peer)
     return plan
 
 
@@ -429,16 +513,31 @@ def project(plan, raw, intent):
     for n in effective:
         pool = POOLS[0 if n.version == 4 else 1]
         need(n.subnet_of(pool) and n.prefixlen == (16 if n.version == 4 else 64), "invalid tenant allocation")
+    paired = "netbranch_mode" in group
+    if paired:
+        need(all(s["interface"] == intent["tunnel"] for s in group["sockets"] if
+                 s["owner"] == "netbranch" and s["role"] == "routing-peer"), "wrong routing peer tunnel")
+        need(all(str(n) in owner["networks"] for n in effective), "tenant network missing from allocation")
+        for s in group["sockets"]:
+            if s["owner"] == "netbranch" and s["role"] == "service-front":
+                need(any(addr(s["address"]) in n and addr(s["address"]) not in
+                     (n.network_address,n.broadcast_address) for n in effective), "foreign service front")
     local = dict(owner, tables=[*owner["tables"], 254])
     routes(intent["paths"], local, [*POOLS, *addresses(owner["routes"])])
     need(all(p["interface"] != intent["tunnel"] and p["table"] != 0x1bd0 for p in intent["paths"]),
          "underlay route depends on tunnel")
+    # Only dedicated certificate routing peers can own this signed mode.
+    # Their firewall has no expiring human credential lease table.
+    tables = ["netbranch"] if intent["tunnel"] else []
+    if intent["tunnel"] and not paired:
+        tables.append("netbranch_lease_" + checksum(intent["tunnel"].encode())[:24])
     return {"contract": CONTRACT, "allocationSHA256": checksum(raw), "intent": intent,
             "pair": plan["pair"], "owner": plan["owner"], "revision": plan["revision"],
             "generation": plan["generation"], "notBefore": plan["not_before"], "expires": plan["expires"],
             "station": group["station_uuid"], "physical": group["physical"], "domain": owner,
             "sockets": [s for s in group["sockets"] if s["owner"] == "netbranch"],
-            "firewallTables": ["netbranch", "netbranch_lease_" + checksum(intent["tunnel"].encode())[:24]] if intent["tunnel"] else []}
+            "firewallTables": tables,
+            **({"service": paired_service(plan, plan["contract"].split(".")[0])} if paired else {})}
 
 
 def compare(owner, inventory, phase):
