@@ -1,7 +1,7 @@
-<!-- README.md|README.md|rev 4.2.0 -->
-# NetBranch 4.2.0
+<!-- README.md|README.md|rev 4.3.0 -->
+# NetBranch 4.3.0
 
-**Source release 4.2.0**. The [qualification report](docs/QUALIFICATION.md) and [release changelog](docs/CHANGELOG-4.2.0.md) distinguish measured lab controls from independently commissioned field acceptance. Keep uncommissioned duties disabled.
+**4.3.0 integration branch**. The last qualified source release is 4.2.0. The [qualification report](docs/QUALIFICATION.md) and [release changelog](docs/CHANGELOG-4.2.0.md) distinguish measured lab controls from independently commissioned field acceptance. Keep uncommissioned duties disabled.
 
 To reproduce the guest setup, start with the [QEMU lab guide](docs/qemu-lab.md), [role profiles](docs/qemu/profiles.tsv) and [native installation and failover runbook](docs/qemu-native.md). The [native caller](management/server/workload/README.md) measures actual client calls and issuer requests separately.
 

@@ -1256,7 +1256,7 @@
         "description": "About tab: the UI component name shown without a version. 'GUI' = the graphical app."
     },
     "settings.about.copyright": {
-        "message": "© {year} NetBranch. All Rights Reserved.",
+        "message": "NetBranch",
         "description": "Copyright line. {year} is the current year; keep it. 'NetBranch' — brand."
     },
     "settings.about.links.imprint": {
