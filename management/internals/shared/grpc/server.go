@@ -1,4 +1,4 @@
-// server.go|management/internals/shared/grpc/server.go|rev 4.0.0
+// server.go|management/internals/shared/grpc/server.go|rev 4.3.0
 
 package grpc
 
@@ -275,7 +275,7 @@ func (s *Server) Sync(req *proto.EncryptedMessage, srv proto.ManagementService_S
 		s.syncSem.Add(-1)
 		return err
 	}
-	ctx, err = s.machineRequest(ctx, "Sync", peerKey.String(), req.Body, "", "")
+	ctx, err = s.machineRequest(ctx, machine.Sync, peerKey.String(), req.Body, "", "")
 	if err != nil {
 		s.syncSem.Add(-1)
 		return err
@@ -297,15 +297,16 @@ func (s *Server) Sync(req *proto.EncryptedMessage, srv proto.ManagementService_S
 		return deniedPeer()
 	}
 	var endpointStream *endpointSession
-	if isMachine(ctx) {
+	switch {
+	case isMachine(ctx):
 		if browser || syncReq.GetEndpoint() != nil || syncReq.GetMeta() == nil || syncReq.GetMeta().GetGoOS() == "js" {
 			s.syncSem.Add(-1)
 			return deniedPeer()
 		}
 		endpointStream = &endpointSession{disabled: true, machine: true}
-	} else if browser {
+	case browser:
 		endpointStream = &endpointSession{disabled: true, browser: true}
-	} else {
+	default:
 		endpointStream, err = s.endpointStream(syncReq.GetEndpoint())
 	}
 	if err == nil {
@@ -1255,6 +1256,15 @@ func (s *Server) SyncMeta(ctx context.Context, req *proto.EncryptedMessage) (*pr
 		return nil, err
 	}
 
+	if len(metadata.ValueFromIncomingContext(ctx, machine.Header)) != 0 {
+		if syncMetaReq.Applied != nil || syncMetaReq.GetMeta() == nil || syncMetaReq.GetMeta().GetGoOS() == "js" {
+			return nil, deniedPeer()
+		}
+		ctx, err = s.machineRequest(ctx, machine.SyncMeta, peerKey.String(), req.Body, "", "")
+		if err != nil {
+			return nil, err
+		}
+	}
 	if _, err := s.liveLease(ctx, peerKey.String()); err != nil {
 		return nil, err
 	}

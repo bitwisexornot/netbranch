@@ -3,6 +3,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -19,6 +20,7 @@ type machineLogin struct {
 	mu      sync.Mutex
 	request *rpc.LoginRequest
 	stamp   int64
+	loginNS int64
 }
 
 func (c *GrpcClient) MachineAuthenticated() bool {
@@ -33,16 +35,13 @@ func machineDenied() error {
 func (c *GrpcClient) machineProof(ctx context.Context, method string, server wgtypes.Key, body []byte, prior int64) (context.Context, int64, error) {
 	key := c.key.PublicKey()
 	credential, e := machine.Load(key[:])
-	if e != nil {
-		return ctx, 0, machineDenied()
-	}
-	if credential == nil {
+	if errors.Is(e, machine.ErrNotEnrolled) {
 		if prior != 0 || c.MachineAuthenticated() {
 			return ctx, 0, machineDenied()
 		}
 		return ctx, 0, nil
 	}
-	if method == machine.Sync && prior == 0 {
+	if e != nil || method != machine.Login && prior == 0 {
 		return ctx, 0, machineDenied()
 	}
 	if !c.secureTransport {

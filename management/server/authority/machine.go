@@ -39,7 +39,7 @@ func (s *Store) ProveMachine(ctx context.Context, method, key, server string, bo
 	var floor int64
 	e := db.QueryRowContext(ctx, `SELECT site,common_name,ca_pem,leaf_sha256,generation,login_ns,proof_floor
  FROM authority_machine_grants WHERE peer_key=$1 AND `+siteMachine+` AND
- ($5='Sync' OR (auth_pub_key=$6 AND ssh_key=$7))`, key, s.tenant, s.issuer, s.profile.Digest, method, authKey, sshKey).
+ ($5 IN ('Sync','SyncMeta') OR (auth_pub_key=$6 AND ssh_key=$7))`, key, s.tenant, s.issuer, s.profile.Digest, method, authKey, sshKey).
 		Scan(&g.Site, &g.Name, &g.CA, &g.SHA256, &g.Generation, &g.LoginNS, &floor)
 	if errors.Is(e, sql.ErrNoRows) {
 		return nil, ErrDenied
@@ -53,11 +53,15 @@ func (s *Store) ProveMachine(ctx context.Context, method, key, server string, bo
 	}
 	// The conditional update is the cluster-wide replay boundary. It serializes
 	// with a concurrent operator action even when the proof is verified on B.
-	query := `UPDATE authority_machines SET login_ns=$7,sync_ns=0 WHERE peer_key=$1 AND ` + siteMachine +
+	query := `UPDATE authority_machines SET login_ns=$7,sync_ns=0,meta_ns=0 WHERE peer_key=$1 AND ` + siteMachine +
 		` AND generation=$5 AND enabled AND login_ns=$6 AND proof_floor<$7 AND login_ns<$7`
 	if method == machine.Sync {
 		query = `UPDATE authority_machines SET sync_ns=$7 WHERE peer_key=$1 AND ` + siteMachine +
 			` AND generation=$5 AND enabled AND login_ns=$6 AND login_ns>0 AND sync_ns=0`
+	}
+	if method == machine.SyncMeta {
+		query = `UPDATE authority_machines SET meta_ns=$7 WHERE peer_key=$1 AND ` + siteMachine +
+			` AND generation=$5 AND enabled AND login_ns=$6 AND login_ns>0 AND sync_ns>0 AND sync_ns<$7 AND meta_ns<$7`
 	}
 	r, e := db.ExecContext(ctx, query, key, s.tenant, s.issuer, s.profile.Digest, g.Generation, g.LoginNS, stamp)
 	if e != nil {

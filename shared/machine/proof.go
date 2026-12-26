@@ -23,12 +23,14 @@ import (
 )
 
 const (
-	Header = "netbranch-machine-login-v1-bin"
-	Login  = "Login"
-	Sync   = "Sync"
-	maxDER = 3072
+	Header   = "netbranch-machine-login-v1-bin"
+	Login    = "Login"
+	Sync     = "Sync"
+	SyncMeta = "SyncMeta"
+	maxDER   = 3072
 )
 
+var ErrNotEnrolled = errors.New("no machine enrollment")
 var ErrDenied = errors.New("machine credential refused")
 
 type Grant struct {
@@ -44,7 +46,7 @@ type Credential struct {
 // enrollment must never silently switch back to interactive login.
 func Load(peer []byte) (*Credential, error) {
 	if runtime.GOOS == "js" {
-		return nil, nil
+		return nil, ErrNotEnrolled
 	}
 	return load(pathFor(peer))
 }
@@ -55,8 +57,11 @@ func pathFor(peer []byte) string {
 // Enrolled selects a dedicated device only with a matching, locally pinned
 // HTTPS origin. Malformed enrollment must not fall back to user sign-in.
 func Enrolled(peer []byte, management string) (bool, error) {
-	c, err := Load(peer)
-	if err != nil || c == nil {
+	_, err := Load(peer)
+	if errors.Is(err, ErrNotEnrolled) {
+		return false, nil
+	}
+	if err != nil {
 		return false, err
 	}
 	return checkOrigin(pathFor(peer), management)
@@ -73,7 +78,13 @@ func checkOrigin(dir, management string) (bool, error) {
 	}
 	origin := strings.TrimSuffix(string(data), "\n")
 	u, err := url.Parse(origin)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || strings.TrimSuffix(management, "/") != origin {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host || strings.HasSuffix(u.Host, ":") {
+		return false, ErrDenied
+	}
+	// The profile manager adds :443 to a bare HTTPS origin. Permit that
+	// single equivalence and the root slash, never a changed host or port.
+	configured := strings.TrimSuffix(management, "/")
+	if configured != origin && !(u.Port() == "" && configured == origin+":443") && !(u.Port() == "443" && configured == strings.TrimSuffix(origin, ":443")) {
 		return false, ErrDenied
 	}
 	return true, nil
@@ -81,7 +92,7 @@ func checkOrigin(dir, management string) (bool, error) {
 func load(dir string) (*Credential, error) {
 	st, err := os.Lstat(dir)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return nil, ErrNotEnrolled
 	}
 	if err != nil || !st.IsDir() || st.Mode().Perm()&0077 != 0 {
 		return nil, ErrDenied
@@ -150,6 +161,10 @@ func (g Grant) Verify(method, peer, server string, body []byte, proof string, no
 		if prior != 0 || ns <= g.LoginNS {
 			return 0, ErrDenied
 		}
+	case SyncMeta:
+		if prior <= 0 || prior != g.LoginNS || ns <= prior {
+			return 0, ErrDenied
+		}
 	case Sync:
 		if prior <= 0 || prior != g.LoginNS || ns < prior || ns-prior > int64(2*time.Minute) {
 			return 0, ErrDenied
@@ -164,12 +179,18 @@ func (g Grant) Verify(method, peer, server string, body []byte, proof string, no
 	cert, e := x509.ParseCertificate(raw[16:])
 	if e != nil || cert.IsCA || cert.Subject.CommonName != g.Name || len(cert.URIs) != 1 ||
 		cert.URIs[0].String() != "urn:netbranch:machine:"+g.Site+":"+g.Name ||
-		cert.KeyUsage != x509.KeyUsageDigitalSignature || len(cert.ExtKeyUsage) != 1 || cert.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth || !now.Before(cert.NotAfter) {
+		cert.KeyUsage != x509.KeyUsageDigitalSignature || len(cert.ExtKeyUsage) != 1 || cert.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth || (method != SyncMeta && !now.Before(cert.NotAfter)) {
 		return 0, ErrDenied
 	}
 	pub, ok := cert.PublicKey.(ed25519.PublicKey)
 	if !ok || !ed25519.Verify(pub, message(method, peer, server, body, raw), sig) {
 		return 0, ErrDenied
+	}
+	// Metadata belongs to the previously verified Login and live Sync.
+	// Its signed bytes must match the immutable leaf pin. It neither starts
+	// a new session nor changes the authorized lifetime of this one.
+	if method == SyncMeta {
+		return ns, nil
 	}
 	ca, e := x509.ParseCertificate(block([]byte(g.CA), "CERTIFICATE"))
 	if e != nil || ca.Subject.CommonName != g.Site || !ca.IsCA || !ca.MaxPathLenZero || ca.CheckSignatureFrom(ca) != nil || ca.PublicKeyAlgorithm != x509.Ed25519 || !now.Before(ca.NotAfter) {

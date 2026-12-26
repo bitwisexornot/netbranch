@@ -25,15 +25,19 @@ The staged programs are in `stage/usr/local/bin` and `stage/usr/local/libexec`. 
 
 ## Prepare the writer
 
-Back up the database. Apply [machine.sql](../management/server/authority/machine.sql) once after the authority and browser migrations under the site's migration lock, using the dedicated schema owner. Use a non-login, non-superuser owner of the Management schema. It needs access to the peer, account, authority and notification tables. Keep schema CREATE rights away from application roles. The registration routine and trigger run under this owner with an explicit search path. Grant the following to two distinct, pre-enrolled roles. Here `management_writer` represents the existing Management writer with its established application permissions.
+Complete [site commissioning](../docs/COMMISSIONING.md) first. It installs the authority and browser views, including [host.sql](../management/server/authority/host.sql). Machine login requires the active version 2 authority and a matching deployment profile.
+
+Back up the Management database. Apply [machine.sql](../management/server/authority/machine.sql) once under the site's migration lock, using the dedicated schema owner. Use a non-login, non-superuser owner of the Management schema. It needs access to the peer, account, authority and notification tables. Keep schema CREATE rights away from application roles. The registration routine and trigger run under this owner with an explicit search path. Grant the following to two distinct, pre-enrolled roles. Here `management_writer` represents the existing Management writer with its established application permissions.
 
 ```sql
 GRANT SELECT ON public.authority_machines TO machine_operator, management_writer;
 GRANT UPDATE(enabled,generation,leaf_sha256) ON public.authority_machines TO machine_operator;
 GRANT EXECUTE ON FUNCTION public.authority_register_machine(text,text,text,text,text,text,text,text,text,inet) TO machine_operator;
 GRANT SELECT ON public.authority_machine_grants TO management_writer;
-GRANT UPDATE(login_ns,sync_ns) ON public.authority_machines TO management_writer;
+GRANT UPDATE(login_ns,sync_ns,meta_ns) ON public.authority_machines TO management_writer;
 ```
+
+The writer checks the certificate again on reconnect. Signed posture metadata must refer to the current login and advance its own replay counter after Sync. Remote jobs and host-management privileges are disabled for routing machines.
 
 The machine operator is trusted across this writer. Give each independent site its own scoped deployment and service identity. Grant no direct account, peer, session-clock or proof-floor updates to that role. Keep its PostgreSQL credentials off the issuer and endpoints.
 
@@ -109,7 +113,15 @@ Use a private [service file](pg_service.conf.example) at `~/.pg_service.conf` co
 
 ## Rotation and rollback
 
-Stop the affected peer and disable its grant. Preserve the old protected directory for controlled rollback. Generate a fresh request in a new directory for the same name, sign, install and verify its new leaf. Update only `leaf_sha256` in the operator profile. Run `nb-tunnel rotate /srv/provision/oak-a.toml GENERATION` while disabled. Switch the stopped peer's directory, then enable with the next generation and reconnect. Confirm live traffic and record retirement of the old request with `nb-cert retire SITE_DIRECTORY OLD_REQUEST_SHA256`. Local retirement is an inventory action. The Management pin change and network withdrawal enforce the operational decision.
+Stop the affected peer and disable its grant. Preserve the old protected directory for controlled rollback. For every rotation, generate a fresh request for the same name and create a new mode 0600 `management.origin` in the replacement directory. Run these commands as the daemon UID. Recheck the exact approved HTTPS origin, including any port, and substitute it below without a path or trailing slash.
+
+```sh
+replacement="${device:?}.next"
+nb-cert request "$replacement" oak-a || exit 1
+(umask 077 && set -C && printf '%s\n' 'https://management.example' > "$replacement/management.origin") || exit 1
+```
+
+Repeat the signing and verification steps above, installing the new leaf in `"$replacement"`. Update only `leaf_sha256` in the operator profile. Run `nb-tunnel rotate /srv/provision/oak-a.toml GENERATION` while disabled. Switch the stopped peer's directory, then enable with the next generation and reconnect. Confirm live traffic and record retirement of the old request with `nb-cert retire SITE_DIRECTORY OLD_REQUEST_SHA256`. Local retirement is an inventory action. The Management pin change and network withdrawal enforce the operational decision.
 
 If validation fails, leave the grant disabled. Restore a still-approved predecessor by a new forward rotation and restore its matching endpoint directory before enabling. Never rewind generations. Changing an issuer, WireGuard key or account requires separate commissioning. During an application rollback disable and isolate machine peers first, drain the new replicas and use the pre-migration restore plan. Do not downgrade a live mixed fleet.
 

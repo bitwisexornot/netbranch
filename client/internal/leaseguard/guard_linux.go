@@ -86,6 +86,11 @@ func (g *Gate) Allow(until time.Time, remaining time.Duration) error {
 	if g == nil || g.lock == nil {
 		return errGate
 	}
+	// Check the original budget before subtracting the safety margin.
+	if remaining > leasewindow.Maximum || time.Until(until) > leasewindow.Maximum {
+		_ = g.replace(time.Time{}, 0)
+		return errGate
+	}
 	// Truncate both deadlines early to allow for kernel clock granularity.
 	until = until.Add(-250 * time.Millisecond)
 	remaining = min(remaining-250*time.Millisecond, time.Until(until))

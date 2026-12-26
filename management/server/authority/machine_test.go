@@ -95,7 +95,11 @@ func TestMachineRoutingPeer(t *testing.T) {
 	login := prove(machine.Login, first, true)
 	prove(machine.Login, first, false)
 	proof := c.Sign(machine.Sync, key, "server", body, now.UnixNano(), now.Add(time.Millisecond))
+	meta := c.Sign(machine.SyncMeta, key, "server", body, now.UnixNano(), now.Add(2*time.Millisecond))
+	prove(machine.SyncMeta, meta, false)
 	sync := prove(machine.Sync, proof, true)
+	prove(machine.SyncMeta, meta, true)
+	prove(machine.SyncMeta, meta, false)
 	prove(machine.Sync, proof, false)
 	if e = sync.Check(ctx, key); e != nil {
 		t.Fatal(e)
@@ -113,6 +117,7 @@ func TestMachineRoutingPeer(t *testing.T) {
 	}
 	check(true)
 	sql("UPDATE authority_machines SET enabled=false,generation=generation+1 WHERE peer_id='edge'")
+	prove(machine.SyncMeta, c.Sign(machine.SyncMeta, key, "server", body, now.UnixNano(), now.Add(3*time.Millisecond)), false)
 	if sync.Check(ctx, key) == nil || login.Check(ctx, key) == nil {
 		t.Fatal("stream stayed active after withdrawal")
 	}

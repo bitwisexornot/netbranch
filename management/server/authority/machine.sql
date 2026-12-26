@@ -14,6 +14,7 @@ CREATE TABLE public.authority_machines (
  generation bigint NOT NULL DEFAULT 1 CHECK(generation>0),
  login_ns bigint NOT NULL DEFAULT 0 CHECK(login_ns>=0),
  sync_ns bigint NOT NULL DEFAULT 0 CHECK(sync_ns=0 OR sync_ns>=login_ns AND login_ns>0),
+ meta_ns bigint NOT NULL DEFAULT 0 CHECK(meta_ns=0 OR sync_ns>0 AND meta_ns>sync_ns),
  -- A disable / re-enable must not make a previous Login replayable.
  proof_floor bigint NOT NULL DEFAULT 0,
  UNIQUE (site, common_name)
@@ -28,10 +29,12 @@ BEGIN
    IS DISTINCT FROM (OLD.peer_id,OLD.account_id,OLD.peer_key,OLD.auth_pub_key,OLD.ssh_key,OLD.site,OLD.common_name,OLD.ca_pem,OLD.proof_floor)
    THEN RAISE EXCEPTION 'immutable machine fields'; END IF;
   IF NEW.generation=OLD.generation THEN
-   -- Management can only accept a newer login or consume it for one Sync.
+   -- Management can only accept a newer login or advance a proved Sync stream.
    IF NOT OLD.enabled OR NOT NEW.enabled OR NEW.leaf_sha256<>OLD.leaf_sha256
-    OR NOT ((NEW.login_ns>greatest(OLD.login_ns,OLD.proof_floor) AND NEW.sync_ns=0)
-       OR (NEW.login_ns=OLD.login_ns AND OLD.login_ns>0 AND OLD.sync_ns=0 AND NEW.sync_ns>=OLD.login_ns))
+    OR NOT ((NEW.login_ns>greatest(OLD.login_ns,OLD.proof_floor) AND NEW.sync_ns=0 AND NEW.meta_ns=0)
+       OR (NEW.login_ns=OLD.login_ns AND OLD.login_ns>0 AND OLD.sync_ns=0 AND NEW.sync_ns>=OLD.login_ns AND NEW.meta_ns=0)
+       OR (NEW.login_ns=OLD.login_ns AND OLD.sync_ns>0 AND NEW.sync_ns=OLD.sync_ns
+           AND NEW.meta_ns>greatest(OLD.sync_ns,OLD.meta_ns)))
     THEN RAISE EXCEPTION 'invalid machine session'; END IF;
    IF (OLD.sync_ns=0)=(NEW.sync_ns=0) THEN RETURN NEW; END IF;
   ELSE
@@ -39,13 +42,14 @@ BEGIN
     OR (NEW.enabled,NEW.leaf_sha256) IS NOT DISTINCT FROM (OLD.enabled,OLD.leaf_sha256)
     OR (NEW.enabled OR OLD.enabled) AND NEW.leaf_sha256<>OLD.leaf_sha256
     THEN RAISE EXCEPTION 'invalid machine transition'; END IF;
-   -- The operator cannot write session clocks. A new generation invalidates both.
+   -- The operator cannot write session clocks. A new generation invalidates all session proofs.
    NEW.login_ns:=0;
    NEW.sync_ns:=0;
+   NEW.meta_ns:=0;
    NEW.proof_floor:=greatest(OLD.login_ns,OLD.proof_floor,(extract(epoch FROM clock_timestamp())*1000000000)::bigint);
   END IF;
  ELSE
-  IF NEW.enabled OR NEW.login_ns<>0 OR NEW.sync_ns<>0 OR NEW.generation<>1 THEN RAISE EXCEPTION 'machine must start disabled'; END IF;
+  IF NEW.enabled OR NEW.login_ns<>0 OR NEW.sync_ns<>0 OR NEW.meta_ns<>0 OR NEW.generation<>1 THEN RAISE EXCEPTION 'machine must start disabled'; END IF;
  END IF;
  -- Use the same durable map refresh queue as the human visibility sweep.
  WITH revision AS (

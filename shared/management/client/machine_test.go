@@ -88,6 +88,19 @@ func (s *deviceFixture) Sync(r *rpc.EncryptedMessage, stream rpc.ManagementServi
 	return status.Error(codes.Unavailable, "test transport interruption")
 }
 
+func (s *deviceFixture) SyncMeta(ctx context.Context, r *rpc.EncryptedMessage) (*rpc.Empty, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var m rpc.SyncMetaRequest
+	if encryption.DecryptMessage(s.peer, s.key, r.Body, &m) != nil || m.Meta == nil || m.Applied != nil {
+		return nil, machineDenied()
+	}
+	if _, e := s.proof(ctx, r, machine.SyncMeta); e != nil {
+		return nil, machineDenied()
+	}
+	return &rpc.Empty{}, nil
+}
+
 func TestMachineTLSReconnect(t *testing.T) {
 	const tool = "/opt/nb-cert/build/nb-cert"
 	if _, e := os.Stat(tool); os.IsNotExist(e) {
@@ -159,6 +172,7 @@ func TestMachineTLSReconnect(t *testing.T) {
 			return nil
 		}, nil)
 		require.True(t, seen)
+		require.NoError(t, c.SyncMeta(info))
 		require.Equal(t, codes.Unavailable, status.Code(err))
 	}
 	f.mu.Lock()

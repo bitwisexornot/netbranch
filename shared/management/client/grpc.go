@@ -212,10 +212,8 @@ func (c *GrpcClient) SetConnStateListener(notifier ConnStateNotifier) {
 	c.connStateCallback = notifier
 }
 
-// defaultBackoff is a basic backoff mechanism for general issues
-func defaultBackoff(ctx context.Context) backoff.BackOff {
-	return streamBackoff(ctx, false)
-}
+// Keep the established retry budget for people. An authenticated device
+// has no elapsed retry cutoff and still stops on cancellation or denial.
 func streamBackoff(ctx context.Context, device bool) backoff.BackOff {
 	limit := 90 * 24 * time.Hour
 	if device {
@@ -701,8 +699,8 @@ func (c *GrpcClient) login(ctx context.Context, req *proto.LoginRequest) (*proto
 	req.IdentityProtocol = nativeProtocol
 	if req.JwtToken != "" || req.SetupKey != "" {
 		key := c.key.PublicKey()
-		cred, e := machine.Load(key[:])
-		if e != nil || cred != nil || c.MachineAuthenticated() {
+		_, e := machine.Load(key[:])
+		if !errors.Is(e, machine.ErrNotEnrolled) || c.MachineAuthenticated() {
 			return nil, machineDenied()
 		}
 	}
@@ -772,6 +770,7 @@ func (c *GrpcClient) login(ctx context.Context, req *proto.LoginRequest) (*proto
 		c.device.mu.Lock()
 		c.device.request = pb.Clone(req).(*proto.LoginRequest)
 		c.device.stamp = stamp
+		c.device.loginNS = stamp
 		c.device.mu.Unlock()
 		return loginResp, nil
 	}
@@ -901,6 +900,15 @@ func (c *GrpcClient) SyncMeta(sysInfo *system.Info) error {
 	mgmCtx, cancel := context.WithTimeout(c.ctx, ConnectTimeout)
 	defer cancel()
 
+	c.device.mu.Lock()
+	login := c.device.loginNS
+	c.device.mu.Unlock()
+	if login != 0 {
+		mgmCtx, _, err = c.machineProof(mgmCtx, machine.SyncMeta, *serverPubKey, syncMetaReq, login)
+		if err != nil {
+			return err
+		}
+	}
 	_, err = c.realClient.SyncMeta(mgmCtx, &proto.EncryptedMessage{
 		WgPubKey: c.key.PublicKey().String(),
 		Body:     syncMetaReq,

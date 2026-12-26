@@ -3,7 +3,7 @@
 
 **4.3.0 integration branch**. The last qualified source release is 4.2.0. The [qualification report](docs/QUALIFICATION.md) and [release changelog](docs/CHANGELOG-4.2.0.md) distinguish measured lab controls from independently commissioned field acceptance. Keep uncommissioned duties disabled.
 
-To reproduce the guest setup, start with the [QEMU lab guide](docs/qemu-lab.md), [role profiles](docs/qemu/profiles.tsv) and [native installation and failover runbook](docs/qemu-native.md). The [native caller](management/server/workload/README.md) measures actual client calls and issuer requests separately.
+To reproduce the guest setup, start with the [QEMU lab guide](docs/qemu-lab.md), [WAVE integration tests](docs/qemu/wave-4.3.md), [role profiles](docs/qemu/profiles.tsv) and [native installation and failover runbook](docs/qemu-native.md). The [native caller](management/server/workload/README.md) measures actual client calls and issuer requests separately.
 
 NetBranch is a self-hosted WireGuard network for Linux sites. It is a fork of [NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended from NetBird HA. It runs as native systemd services on Debian and Ubuntu. PostgreSQL stores the authoritative site state. Redis coordinates replicas and Signal delivery. WAVE can serve as the site's external identity authority. NetBranch owns the overlay and makes the final peer admission decision.
 

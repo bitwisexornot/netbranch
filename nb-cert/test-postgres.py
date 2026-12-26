@@ -68,7 +68,7 @@ GRANT SELECT ON public.authority_machines TO machine_operator,management_writer;
 GRANT UPDATE(enabled,generation,leaf_sha256) ON public.authority_machines TO machine_operator;
 GRANT EXECUTE ON FUNCTION public.authority_register_machine(text,text,text,text,text,text,text,text,text,inet) TO machine_operator;
 GRANT SELECT ON public.authority_machine_grants TO management_writer;
-GRANT UPDATE(login_ns,sync_ns) ON public.authority_machines TO management_writer;
+GRANT UPDATE(login_ns,sync_ns,meta_ns) ON public.authority_machines TO management_writer;
 """
 
 def trial(root):
@@ -172,6 +172,9 @@ synchronous_commit=on
         sql("UPDATE authority_machines SET login_ns=proof_floor+1 WHERE peer_id='edge-a'",writer,deny=True)
         sql("UPDATE authority_machines SET sync_ns=proof_floor+2 WHERE peer_id='edge-a'",writer)
         sql("UPDATE authority_machines SET sync_ns=proof_floor+3 WHERE peer_id='edge-a'",writer,deny=True)
+        sql("UPDATE authority_machines SET meta_ns=proof_floor+3 WHERE peer_id='edge-a'",writer)
+        sql("UPDATE authority_machines SET meta_ns=proof_floor+3 WHERE peer_id='edge-a'",writer,deny=True)
+        sql("UPDATE authority_machines SET meta_ns=proof_floor+2 WHERE peer_id='edge-a'",writer,deny=True)
         assert sql("SELECT peer_id FROM authority_live_peers")=='edge-a'
         sql("UPDATE peers SET peer_status_requires_approval=true WHERE id='edge-a'")
         assert sql("SELECT count(*) FROM authority_live_peers")=='0'

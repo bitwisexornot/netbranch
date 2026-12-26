@@ -1,4 +1,4 @@
-// endpoint.go|management/internals/shared/grpc/endpoint.go|rev 4.1.0
+// endpoint.go|management/internals/shared/grpc/endpoint.go|rev 4.3.0
 package grpc
 
 import (
@@ -91,10 +91,22 @@ func (p *endpointSession) issue(ctx context.Context, key string, m *rpc.SyncResp
 		return nil
 	}
 	if p.machine {
+		// A routing grant must never convey the human host-management policy.
+		// Materialize a private copy so cached snapshots remain immutable.
+		if m.NetworkMap != nil || m.NetworkMapEnvelope != nil {
+			serial, valid := mapRevision(m)
+			if !valid || materializeEndpoint(ctx, key, m, serial) != nil {
+				return deniedPeer()
+			}
+			if local := m.NetworkMap.PeerConfig; local != nil {
+				local.SshConfig = nil
+			}
+		}
 		m.SessionExpiresAt = nil
 		m.PolicyExpiresAt = 0
 		m.Endpoint = nil
 		if m.PeerConfig != nil {
+			m.PeerConfig = pb.Clone(m.PeerConfig).(*rpc.PeerConfig)
 			m.PeerConfig.SshConfig = nil
 		}
 		return nil

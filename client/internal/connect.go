@@ -1,4 +1,4 @@
-// connect.go | client/internal/connect.go | rev 4.2.0
+// connect.go | client/internal/connect.go | rev 4.3.0
 package internal
 
 import (
@@ -564,6 +564,10 @@ func (c *ConnectClient) run(mobileDependency MobileDependency, runningChan chan 
 			log.Error(err)
 			return wrapErr(err)
 		}
+		if machineMode {
+			// A routing credential never authorizes the remote job stream.
+			engineConfig.RemoteJobsAllowed = false
+		}
 		engineConfig.TempDir = mobileDependency.TempDir
 		engineConfig.CertStore.ProfileOwner = c.profileOwner
 		engineConfig.CertStore.OwnerUnknown = c.profileOwnerUnknown
@@ -609,7 +613,9 @@ func (c *ConnectClient) run(mobileDependency MobileDependency, runningChan chan 
 			NetMgr:         c.netMgr,
 		}, mobileDependency)
 		engine.lease = lease
-		engine.SetSyncResponsePersistence(c.persistSyncResponse)
+		if !machineMode {
+			engine.SetSyncResponsePersistence(c.persistSyncResponse)
+		}
 		c.engine = engine
 		c.engineMutex.Unlock()
 

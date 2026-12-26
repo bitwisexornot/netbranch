@@ -1,4 +1,4 @@
-// peer.go|management/server/peer.go|rev 4.1.0
+// peer.go|management/server/peer.go|rev 4.3.0
 
 package server
 
@@ -1412,8 +1412,11 @@ func (am *DefaultAccountManager) LoginPeer(ctx context.Context, login types.Peer
 
 	switch {
 	case machineSession != nil:
-		if peer.AddedWithSSOLogin() || peer.AuthPubKey != login.AuthPubKey || peer.SSHKey != login.SSHKey || machineSession.Check(ctx, peer.Key) != nil {
+		if peer.AddedWithSSOLogin() || peer.AuthPubKey != login.AuthPubKey || peer.SSHKey != login.SSHKey {
 			return nil, nil, nil, false, authority.ErrDenied
+		}
+		if err = machineSession.Check(ctx, peer.Key); err != nil {
+			return nil, nil, nil, false, err
 		}
 	case reconnect != nil:
 		if _, err := reconnect.Lease(ctx, peer.Key); err != nil {

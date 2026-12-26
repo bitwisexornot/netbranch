@@ -76,7 +76,11 @@ func TestMachine(t *testing.T) {
 	next := now.Add(time.Second)
 	sync := c.Sign(Sync, "a", "b", body, g.LoginNS, next)
 	verify(true, g, Sync, "a", "b", sync, body, next)
+	meta := c.Sign(SyncMeta, "a", "b", body, g.LoginNS, expired)
+	verify(true, g, SyncMeta, "a", "b", meta, body, expired)
+	verify(false, g, Sync, "a", "b", meta, body, expired)
 	g.LoginNS++
+	verify(false, g, SyncMeta, "a", "b", meta, body, expired)
 	verify(false, g, Sync, "a", "b", sync, body, next)
 }
 
@@ -144,6 +148,19 @@ func TestManagementOrigin(t *testing.T) {
 		if ok, err := checkOrigin(dir, wrong); ok || err == nil {
 			t.Fatal("unapproved origin accepted")
 		}
+	}
+	const bare = "https://console.example"
+	if ok, e := checkOrigin(dir, bare); !ok || e != nil {
+		t.Fatal("default port mismatch")
+	}
+	if err := os.WriteFile(file, []byte(bare+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if ok, e := checkOrigin(dir, management); !ok || e != nil {
+		t.Fatal("profile port normalization refused")
+	}
+	if ok, e := checkOrigin(dir, bare+":8443"); ok || e == nil {
+		t.Fatal("unapproved port accepted")
 	}
 	if err := os.Chmod(file, 0644); err != nil {
 		t.Fatal(err)
