@@ -17,6 +17,11 @@ import (
 // against the disposable QEMU PostgreSQL fixture.
 func TestRenewalRequiresLivePredecessor(t *testing.T) {
 	s, db, exec := upgradedSite(t)
+	exerciseRenewal(t, s, db, exec)
+}
+
+func exerciseRenewal(t *testing.T, s *Store, db *gorm.DB, exec func(string, ...any)) string {
+	t.Helper()
 	ctx := t.Context()
 	keyBytes := strings.Repeat("b", 32)
 	key := base64.StdEncoding.EncodeToString([]byte(keyBytes))
@@ -93,4 +98,5 @@ func TestRenewalRequiresLivePredecessor(t *testing.T) {
 		}
 		previous = token.TokenID
 	}
+	return key
 }

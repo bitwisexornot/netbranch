@@ -90,7 +90,20 @@ func TestMachineRoutingPeer(t *testing.T) {
 	now := time.Now()
 	prove(machine.Login, c.Sign(machine.Login, key, "server", body, 0, now), false)
 	sql("UPDATE authority_machines SET enabled=true,generation=generation+1 WHERE peer_id='edge'")
-	now = time.Now().Add(time.Second)
+	// The writer clock can be slightly ahead of the guest clock. A
+	// proof at the grant boundary must fail. Wait for a real fresh stamp.
+	var floor int64
+	if e := db.Statement.ConnPool.QueryRowContext(ctx, "SELECT proof_floor FROM authority_machines WHERE peer_id='edge'").Scan(&floor); e != nil || floor <= 0 {
+		t.Fatal("missing grant boundary", e)
+	}
+	boundary := time.Unix(0, floor)
+	prove(machine.Login, c.Sign(machine.Login, key, "server", body, 0, boundary), false)
+	if wait := time.Until(boundary); wait > 5*time.Second {
+		t.Fatal("synchronize the disposable guest and database clocks")
+	} else if wait >= 0 {
+		time.Sleep(wait + time.Millisecond)
+	}
+	now = time.Now()
 	first := c.Sign(machine.Login, key, "server", body, 0, now)
 	login := prove(machine.Login, first, true)
 	prove(machine.Login, first, false)
@@ -116,12 +129,22 @@ func TestMachineRoutingPeer(t *testing.T) {
 		}
 	}
 	check(true)
+	// A human with a renewed lease sees the enrolled machine only while
+	// its grant is live. Withdrawal must advance the map serial by itself.
+	sql(`UPDATE issuer_scope SET
+ issued_ms=extract(epoch FROM clock_timestamp())*1000-100,
+ expires_ms=extract(epoch FROM clock_timestamp())*1000+14500,
+ deadline=clock_timestamp()+interval '13 seconds' WHERE audience='netbranch-cli'`)
+	observer := exerciseRenewal(t, s, db, sql)
+	sql("UPDATE accounts SET network_serial=77 WHERE id='account'")
+	afterWithdrawal := exerciseEndpoint(t, s, db, []string{key, observer}, 0)
 	sql("UPDATE authority_machines SET enabled=false,generation=generation+1 WHERE peer_id='edge'")
 	prove(machine.SyncMeta, c.Sign(machine.SyncMeta, key, "server", body, now.UnixNano(), now.Add(3*time.Millisecond)), false)
 	if sync.Check(ctx, key) == nil || login.Check(ctx, key) == nil {
 		t.Fatal("stream stayed active after withdrawal")
 	}
 	check(false)
+	afterWithdrawal()
 	sql("UPDATE authority_machines SET enabled=true,generation=generation+1 WHERE peer_id='edge'")
 	prove(machine.Login, first, false)
 	if sync.Check(ctx, key) == nil {

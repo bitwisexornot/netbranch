@@ -30,7 +30,7 @@ Use a verified read-only channel to transfer that directory's contents into a fr
 
 ## Identity and admission
 
-The PostgreSQL fixture creates and drops schemas and temporary roles. Provide an isolated PostgreSQL 17 writer dedicated to the run. Allow only a restricted TCP path to that writer with TLS, a verified server name, a separate test login and no Unix listener. The non-superuser fixture login needs schema creation, temporary objects and permission to create and assume the test roles it creates. On PostgreSQL 17 use `ALTER ROLE nb_test SET createrole_self_grant TO 'set'` for that isolated login before connecting. Stage the connection string in `/opt/pg/dsn` mode 0600 with private certificate and key paths. Use no default route. Run the following inside the guest as root.
+The PostgreSQL fixture creates and drops schemas and temporary roles. Provide an isolated PostgreSQL 17 writer dedicated to the run. Allow only a restricted TCP path to that writer with TLS, a verified server name, a separate test login and no Unix listener. The non-superuser fixture login needs schema creation, temporary objects and permission to create, assume and clean up its temporary test roles. On PostgreSQL 17 use `ALTER ROLE nb_test SET createrole_self_grant TO 'set,inherit'` for that isolated login before connecting. Stage the connection string in `/opt/pg/dsn` mode 0600 with private certificate and key paths. Use no default route. Run the following inside the guest as root.
 
 ```bash
 set -euo pipefail

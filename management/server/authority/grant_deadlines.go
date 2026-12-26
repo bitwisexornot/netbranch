@@ -1,4 +1,4 @@
-// grant_deadlines.go|management/server/authority/grant_deadlines.go|rev 4.1.0
+// grant_deadlines.go|management/server/authority/grant_deadlines.go|rev 4.3.0
 package authority
 
 import (
@@ -132,19 +132,19 @@ func (s *Store) offerEndpoint(ctx context.Context, key string, hello *rpc.Endpoi
 				}
 				keys[i] = p.Key
 			}
-			// The recipient is a native endpoint; temporary browser peers can
-			// appear among its remote hosts. Avoid planning the expensive
-			// browser-policy projection for a native-only map. A concurrent
-			// browser enrollment omitted by this precheck receives no grant.
-			var browsers bool
+			// Browser and userless peers require the full projection. Use only
+			// baseline columns for this hint, even on sites without machines.
+			// The live view still decides each grant. A new peer missed during
+			// this precheck gets no grant until the next map.
+			var fullProjection bool
 			if e := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM authority_browser_peers
        WHERE account_id=$1 AND peer_key=ANY($2::text[]) AND activated)
-       OR EXISTS(SELECT FROM peers WHERE account_id=$1 AND key=ANY($2::text[]) AND user_id='' AND NOT proxy_meta_embedded)`, account, keys).Scan(&browsers); e != nil {
+       OR EXISTS(SELECT FROM peers WHERE account_id=$1 AND key=ANY($2::text[]) AND user_id='')`, account, keys).Scan(&fullProjection); e != nil {
 				return ErrUnavailable
 			}
 			remoteSQL := `SELECT peer_key,policy_deadline FROM authority_live_cli
        WHERE account_id=$1 AND peer_key=ANY($2::text[]) AND policy_deadline>clock_timestamp()`
-			if browsers {
+			if fullProjection {
 				if e := setExactPlan(ctx, db); e != nil {
 					return e
 				}
