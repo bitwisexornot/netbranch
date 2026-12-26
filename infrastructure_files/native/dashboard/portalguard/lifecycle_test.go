@@ -1,4 +1,4 @@
-// lifecycle_test.go|infrastructure_files/native/dashboard/portalguard/lifecycle_test.go|rev 4.0.0
+// lifecycle_test.go|infrastructure_files/native/dashboard/portalguard/lifecycle_test.go|rev 4.3.0
 package main
 
 import (
@@ -29,6 +29,11 @@ func TestGuardLifecycle(t *testing.T) {
 			body, err := io.ReadAll(r.Body)
 			if err != nil || string(body) != credentials || r.Header.Get("Authorization") != "" {
 				t.Error("credential transport")
+			}
+			_, _ = io.WriteString(w, issued)
+		case renew:
+			if r.Header.Get("Authorization") != "Bearer aa.bb.cc" || r.ContentLength != 0 {
+				t.Error("renew transport")
 			}
 			_, _ = io.WriteString(w, issued)
 		case logout:
@@ -81,9 +86,9 @@ func TestGuardLifecycle(t *testing.T) {
 	send(login, origin, `{"username":"fixture","password":"synthetic","totp":"000001"}`, "", 400, "")
 	send(login, origin, strings.Replace(credentials, "peer_sha256", "mcp_stop_sha256", 1), "", 400, "")
 	send(login, origin, credentials, "", 200, issued)
-	send(renew, origin, "", "Bearer aa.bb.cc", 404, "")
+	send(renew, origin, "", "Bearer aa.bb.cc", 200, issued)
 	send(logout, origin, "", "Bearer aa.bb.cc", 200, `{"revoked":true}`)
-	if calls.Load() != 2 {
+	if calls.Load() != 3 {
 		t.Fatal("incorrect upstream call count")
 	}
 }

@@ -1,4 +1,4 @@
-// guard_linux.go|client/internal/leaseguard/guard_linux.go|rev 2.1.0
+// guard_linux.go|client/internal/leaseguard/guard_linux.go|rev 4.3.0
 //go:build linux && !android
 
 // Package leaseguard bounds the lifetime of the tunnel separately from the
@@ -18,6 +18,8 @@ import (
 	"github.com/google/nftables/binaryutil"
 	"github.com/google/nftables/expr"
 	"golang.org/x/sys/unix"
+
+	"github.com/bitwisexornot/netbranch/shared/leasewindow"
 )
 
 var errGate = errors.New("kernel lease enforcement unavailable")
@@ -87,7 +89,7 @@ func (g *Gate) Allow(until time.Time, remaining time.Duration) error {
 	// Truncate both deadlines early to allow for kernel clock granularity.
 	until = until.Add(-250 * time.Millisecond)
 	remaining = min(remaining-250*time.Millisecond, time.Until(until))
-	if remaining < time.Millisecond || remaining > time.Hour {
+	if remaining < time.Millisecond || remaining > leasewindow.Maximum {
 		_ = g.replace(time.Time{}, 0)
 		return errGate
 	}

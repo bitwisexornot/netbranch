@@ -1,4 +1,4 @@
-# identity_profile.py|infrastructure_files/native/identity_profile.py|rev 4.1.0
+# identity_profile.py|infrastructure_files/native/identity_profile.py|rev 4.3.0
 
 """Validate the commissioned identity and protected CA before starting any listener."""
 
@@ -23,7 +23,7 @@ activityStore accessLogStore reverseProxy supportedSyncMessageVersions
 perAccountSupportedSyncMessageVersions agentNetwork peerAuth
 """.split())
 STANDALONE = frozenset("""
-Stuns TURNConfig Relay Signal TURNConfigFile PeerAuth Datadir DataStoreEncryptionKey ListenAddress
+Stuns TURNConfig Relay Signal TURNConfigFile PeerAuth MachineAuth Datadir DataStoreEncryptionKey ListenAddress
 HttpConfig Identity StoreConfig CacheRedisURLFile ManagementHAConfigFile DeploymentFile ReverseProxy AgentNetwork
 DisableDefaultPolicy HighestSupportedSyncMessageVersion PerAccountHighestSupportedSyncMessageVersion
 """.split())
@@ -119,7 +119,7 @@ def check_profile(p):
     for name in ("version", "refreshSeconds", "maxStaleSeconds", "peerLeaseSeconds"):
         require(type(p[name]) is int, "identity_types")
     require(p["version"] == 1 and 1 <= p["refreshSeconds"] < p["maxStaleSeconds"] <= 300
-            and 15 <= p["peerLeaseSeconds"] <= 3600, "identity_limits")
+            and 15 <= p["peerLeaseSeconds"] <= 28800, "identity_limits")
     require(type(p["tenant"]) is str and re.fullmatch("[!-~]{1,512}", p["tenant"]), "invalid_scope")
     # This validator runs in isolated mode. Match the service preparer's
     # paired issuer grammar without importing from the working directory.

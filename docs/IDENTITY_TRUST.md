@@ -1,4 +1,4 @@
-<!-- IDENTITY_TRUST.md|docs/IDENTITY_TRUST.md|rev 4.1.0 -->
+<!-- IDENTITY_TRUST.md|docs/IDENTITY_TRUST.md|rev 4.3.0 -->
 
 # Enroll the third-party identity service
 
@@ -24,7 +24,7 @@ server:
     tenant: site-one
     refreshSeconds: 240
     maxStaleSeconds: 300
-    peerLeaseSeconds: 900
+    peerLeaseSeconds: 28800
 ```
 
 This fragment needs the rest of the service settings. Both launchers require the [protected Management database and Redis profile](../infrastructure_files/native/management-ha.example.yaml), including a single-node deployment. The [generation-two deployment](ISSUER_STATE.md) is mandatory alongside the public identity profile. Use `ManagementHAConfigFile` and `DeploymentFile` for standalone JSON. Supply an explicit canonical unicast IP plus port for each service listener. Collect Management metrics on the local IPv4 loopback interface. Keep the primary PostgreSQL and activity databases distinct. Omit a separate cache Redis URL. Preserve the existing 32-byte datastore encryption key as standard base64. An existing encrypted site cannot recover its data from a newly generated key.
@@ -38,7 +38,7 @@ This fragment needs the rest of the service settings. Both launchers require the
 | `jwksURL` | One HTTPS origin followed exactly by `/.well-known/jwks.json`. It can be a separate approved public mirror. |
 | `caFile` | Absolute clean path to a PEM bundle containing only trusted CA certificates. Every verifier needs trust for the server names it contacts. No discovery, public client certificate or automatic redirect. |
 | `refreshSeconds`, `maxStaleSeconds` | Integers satisfying `1 <= refreshSeconds < maxStaleSeconds <= 300`. Verified admissions trigger refresh on demand. The hard deadline runs from the beginning of a successful fetch. |
-| `peerLeaseSeconds` | Integer 15–3600. Further limited by the signed expiry and local policy. A new login generation alone cannot extend an existing tunnel lease. |
+| `peerLeaseSeconds` | Integer 15–28800. Omitted JSON defaults to 28800. YAML requires the field. See [foreground renewal](WAVE_LOGIN.md). Further limited by the signed expiry and local policy. A new login generation alone cannot extend an existing tunnel lease. |
 
 Check every identity profile, deployment, feed scope, resource policy and MCP trust file against the same signed HTTPS issuer before commissioning. The examples use `https://auth.example`. Never rewrite an issuer or normalize a received token.
 
@@ -65,7 +65,7 @@ Accept 1–256 strictly ordered unique key IDs with ES256 signing keys on P-256 
 
 Each Management admission checks the issuer epoch and digest against PostgreSQL `authority_site`. A lower epoch, different bytes at the same epoch or a lost authority connection prevents admission. Secure the client epoch record and its parent. A stale `.lock` directory after an interrupted file update requires operator reconciliation with the highest confirmed issuer epoch before recovery. Never discard it and silently trust an older key set. A restarted verifier must fetch fresh authenticated keys. Keep system clocks synchronized. Investigate a clock refusal before restarting.
 
-The verifier accepts only a compact ES256 credential of at most 7,168 bytes. It checks the protected header, unique JSON names, canonical unpadded encoding, signature, immutable issuer, canonical subject and generation UUIDs, scalar route-specific audience, integer times, a 15–3,600 second signed lifetime, preferred username and a distinct string array of up to 64 groups. Names and email are optional display data. The CLI requires a [peer commitment](ISSUER_STATE.md#withdrawal-scope). Other audiences reject that field. Directory order carries no privilege. Management sorts a copy, refuses duplicates and checks the complete mapped generation against the local policy. No name, label or email confers local ownership. An approved principal binding and current account policy are separate checks.
+The verifier accepts only a compact ES256 credential of at most 7,168 bytes. It checks the protected header, unique JSON names, canonical unpadded encoding, signature, immutable issuer, canonical subject and generation UUIDs, scalar route-specific audience, integer times, a signed lifetime of 15 to 28,800 seconds, preferred username and a distinct string array of up to 64 groups. Names and email are optional display data. The CLI requires a [peer commitment](ISSUER_STATE.md#withdrawal-scope). Other audiences reject that field. Directory order carries no privilege. Management sorts a copy, refuses duplicates and checks the complete mapped generation against the local policy. No name, label or email confers local ownership. An approved principal binding and current account policy are separate checks.
 
 **Withdrawal limit.** Signature validation alone cannot observe remote logout. The paired reader consumes generation retirement and a correlated peer event to end only the matching lease. Local erasure of the credential is independent of remote session revocation. Until a terminal record arrives, short map horizons and the original lease expiry bound access. Verify actual packet denial independently.
 

@@ -1,4 +1,4 @@
-// profile_test.go|shared/auth/jwt/profile_test.go|rev 1.0.0
+// profile_test.go|shared/auth/jwt/profile_test.go|rev 4.3.0
 
 package jwt
 
@@ -111,5 +111,40 @@ func TestDecodeConfigJSON(t *testing.T) {
 				t.Fatal("ambiguous configuration accepted")
 			}
 		})
+	}
+}
+
+func TestProfileHumanLeaseDefault(t *testing.T) {
+	f := setup(t, 0)
+	var obj map[string]any
+	if err := json.Unmarshal(marshal(t, f.profile), &obj); err != nil {
+		t.Fatal(err)
+	}
+	delete(obj, "peerLeaseSeconds")
+	var got Profile
+	if err := json.Unmarshal(marshal(t, obj), &got); err != nil || got.PeerLeaseSeconds != 28800 {
+		t.Fatalf("JSON default %v, %d", err, got.PeerLeaseSeconds)
+	}
+	if err := DecodeConfigJSON(strings.NewReader(string(marshal(t, obj))), &got); err != nil || got.PeerLeaseSeconds != 28800 {
+		t.Fatalf("strict JSON default %v", err)
+	}
+	raw, err := yaml.Marshal(obj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if yaml.Unmarshal(raw, &got) == nil {
+		t.Fatal("YAML lease omitted")
+	}
+	for _, n := range []any{0, 14, 28801, nil, "28800", true, 15.5} {
+		obj["peerLeaseSeconds"] = n
+		if json.Unmarshal(marshal(t, obj), &got) == nil {
+			t.Errorf("invalid lease %v accepted", n)
+		}
+	}
+	for _, n := range []int{15, 900, 3600, 28800} {
+		obj["peerLeaseSeconds"] = n
+		if err := json.Unmarshal(marshal(t, obj), &got); err != nil || got.PeerLeaseSeconds != n {
+			t.Fatalf("explicit lease %d", n)
+		}
 	}
 }

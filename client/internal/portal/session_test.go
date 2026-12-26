@@ -1,4 +1,4 @@
-// session_test.go | client/internal/portal/session_test.go | rev 4.2.0
+// session_test.go | client/internal/portal/session_test.go | rev 4.3.0
 package portal
 
 import (
@@ -88,7 +88,28 @@ func TestNativePortalLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var writes atomic.Int32
+	// Simulate two signed renewals and a stale predecessor without waiting.
+	anchor := now - 180
+	var ids, tokens [4]string
+	for i := range ids {
+		ids[i] = uuid.NewString()
+		issued := anchor + int64(60*i)
+		claims := gojwt.MapClaims{"iss": "example", "aud": jwt.CLIAudience, "sub": subject, "preferred_username": "tester", "groups": []string{"engineering"}, "peer_sha256": digest, "iat": issued, "exp": issued + 900, "jti": ids[i]}
+		if i > 0 {
+			claims["auth_time"] = anchor
+			claims["previous_jti"] = ids[i-1]
+		}
+		if i == 3 {
+			claims["previous_jti"] = ids[0]
+		}
+		signed := gojwt.NewWithClaims(gojwt.SigningMethodES256, claims)
+		signed.Header["kid"] = "fixture"
+		tokens[i], err = signed.SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var publications, writes atomic.Int32
 	dashboardOperation := uuid.NewString()
 	staleOperation := uuid.NewString()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +118,10 @@ func TestNativePortalLifecycle(t *testing.T) {
 			t.Error("incorrect TLS")
 		}
 		if r.URL.Path == "/.well-known/jwks.json" {
+			publications.Add(1)
+			if r.Method != "GET" || r.Header.Get("Authorization") != "" {
+				t.Error("credential sent to key endpoint")
+			}
 			w.Header().Set("Cache-Control", "public, max-age=300")
 			for k, v := range map[string]string{"Version": "1", "Issuer": "example", "Purpose": "sig", "Epoch": "1", "SHA256": fmt.Sprintf("%x", sha256.Sum256(jwks))} {
 				w.Header().Set("X-WAVE-JWKS-"+k, v)
@@ -171,6 +196,16 @@ func TestNativePortalLifecycle(t *testing.T) {
 			time.Sleep(1100 * time.Millisecond)
 			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": dashboard, "expires_in": 1, "token_type": "Bearer"})
 			return
+		case 17, 18, 19, 20:
+			i := n - 17
+			if i == 0 {
+				if r.URL.Path != "/session" || r.Header.Get("Authorization") != "" || !strings.Contains(string(b), digest) {
+					t.Error("unbound login")
+				}
+			} else if r.URL.Path != "/session/token" || r.Header.Get("Authorization") != "Bearer "+tokens[i-1] || len(b) != 0 {
+				t.Error("invalid rotation request")
+			}
+			raw = tokens[i]
 		case 10:
 			fmt.Fprint(w, strings.Repeat("a", maxResponse+1))
 			return
@@ -291,6 +326,45 @@ func TestNativePortalLifecycle(t *testing.T) {
 	}
 	if err := stale.Login(ctx, c); err != ErrStale || writes.Load() != 16 {
 		t.Fatal("stale issuance replayed", err)
+	}
+	identity.DashboardOrigin, identity.ClientOrigin = identity.ClientOrigin, identity.DashboardOrigin
+	site.config.Identity = identity
+	attended, err := site.NewSession(digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer attended.Close()
+	if err := attended.Login(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	before := publications.Load()
+	for i := 1; i <= 3; i++ {
+		if attended.current.tokenID != ids[i-1] || attended.current.anchor.Unix() != anchor {
+			t.Fatal("unexpected login generation")
+		}
+		previous := attended.current.compact
+		if err := verifier.Refresh(ctx); err != nil {
+			t.Fatal(err)
+		}
+		err := attended.write(ctx, "/session/token", nil)
+		for _, b := range previous {
+			if b != 0 {
+				t.Fatal("previous bearer retained")
+			}
+		}
+		if i < 3 {
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else if !errors.Is(err, ErrIdentity) || !errors.Is(err, ErrUnknown) {
+			t.Fatal("accepted a different predecessor", err)
+		}
+	}
+	if _, err := attended.Capability(); err != ErrStale {
+		t.Fatal("retained invalid successor")
+	}
+	if err := attended.write(ctx, "/session/token", nil); err != ErrStale || writes.Load() != 20 || publications.Load() != before+3 {
+		t.Fatal("replayed rotation or missed publication")
 	}
 }
 

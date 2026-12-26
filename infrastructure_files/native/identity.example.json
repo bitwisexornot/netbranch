@@ -8,5 +8,5 @@
   "tenant": "site-one",
   "refreshSeconds": 240,
   "maxStaleSeconds": 300,
-  "peerLeaseSeconds": 900
+  "peerLeaseSeconds": 28800
 }

@@ -1,4 +1,4 @@
-// extractor_test.go|shared/auth/jwt/extractor_test.go|rev 4.0.0
+// extractor_test.go|shared/auth/jwt/extractor_test.go|rev 4.3.0
 
 package jwt
 
@@ -47,7 +47,7 @@ func (f *fixture) signRaw(t *testing.T, header, body []byte) string {
 func TestVerifiedRoutesAndLifetimes(t *testing.T) {
 	f := setup(t, 0)
 	for _, audience := range []string{CLIAudience, DashboardAudience} {
-		for _, lifetime := range []int64{15, 900, 3600} {
+		for _, lifetime := range []int64{15, 900, 3600, 28800} {
 			c := f.claims(audience)
 			c["exp"] = f.now.Unix() + lifetime
 			c["name"] = "Ada"
@@ -123,7 +123,7 @@ func TestRejectClaims(t *testing.T) {
 		{"future", "iat", now + 1},
 		{"expired", "exp", now},
 		{"too short", "exp", now + 14},
-		{"too long", "exp", now + 3601},
+		{"too long", "exp", now + 28801},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			c := f.claims(CLIAudience)
@@ -214,5 +214,38 @@ func TestPeerDigestScope(t *testing.T) {
 		if _, err := PeerSHA256(invalid); err == nil {
 			t.Fatal("invalid public key accepted")
 		}
+	}
+}
+
+func TestCLIPredecessorAndOriginalLogin(t *testing.T) {
+	f := setup(t, 0)
+	now := f.now.Unix()
+	const prior = "4d535527-7153-4a44-8cc5-7ce1e2ce7320"
+	for _, tc := range []struct {
+		aud      string
+		age      int64
+		previous string
+		valid    bool
+	}{
+		{CLIAudience, 27900, prior, true}, {CLIAudience, 27901, prior, false},
+		{CLIAudience, -1, prior, false}, {CLIAudience, 900, "", false},
+		{CLIAudience, 900, "108f50d5-4f98-4132-946a-78ca526b9d6c", false},
+		{DashboardAudience, 900, prior, false},
+	} {
+		c := f.claims(tc.aud)
+		c["auth_time"] = now - tc.age
+		c["previous_jti"] = tc.previous
+		raw := f.signRaw(t, marshal(t, f.header()), marshal(t, c))
+		u, _, err := f.v.Verify(t.Context(), raw, tc.aud)
+		if tc.valid != (err == nil) || tc.valid && (u.PreviousTokenID != prior || u.AuthenticatedAt.Unix() != now-tc.age) {
+			t.Fatalf("claims %+v, err=%v", tc, err)
+		}
+	}
+	for _, missing := range []string{"previous_jti", "auth_time"} {
+		c := f.claims(CLIAudience)
+		c["previous_jti"] = prior
+		c["auth_time"] = now - 100
+		delete(c, missing)
+		f.verify(t, f.signRaw(t, marshal(t, f.header()), marshal(t, c)), CLIAudience, ErrToken)
 	}
 }

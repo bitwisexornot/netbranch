@@ -1,4 +1,4 @@
-<!-- PORTAL.md | client/PORTAL.md | rev 4.1.0 -->
+<!-- PORTAL.md | client/PORTAL.md | rev 4.3.0 -->
 # Native client enrollment
 
 This fork requires its own Management protocol and an enrolled third party vendor portal for users. Use a current matching daemon and native client together. The upstream desktop, mobile apps, browser peers and older forks cannot perform this sign-in. A successful cryptographic verification establishes token identity. Management still checks the local binding, authorization, replay state and peer key.
@@ -31,7 +31,7 @@ Replace every example value with the approved site record. The file is plain JSO
     "tenant": "site-one",
     "refreshSeconds": 240,
     "maxStaleSeconds": 300,
-    "peerLeaseSeconds": 900
+    "peerLeaseSeconds": 28800
   }
 }
 ```
@@ -91,7 +91,7 @@ Version 4 requires a peer-bound CLI origin. The daemon derives a public commitme
 
 The foreground owner makes a single login write. It verifies the CLI audience, ES256 signature, issuer, subject, signed peer commitment and expiration before submitting a capability. The daemon and Management verify the same binding independently against the original peer identities. Rejection never sends the password or factor again. On a challenge, submit a complete new form deliberately. A dashboard, shell or browser token cannot substitute for a CLI bearer.
 
-Successful registration or extension keeps the approved CLI generation active at the issuer. The client discards its bearer immediately and clears its mutable session buffer. No refresh credential is persisted. A failed peer submission requests retirement of its generation once, including after an ambiguous failure. If that logout is unconfirmed, reconcile the portal and the peer journal separately. Only the foreground password submission to `POST /session` allows 28 seconds for response headers and 30 seconds total including verification. TLS negotiation has its own three-second limit. Earlier caller cancellation always wins. Key publication headers and logout remain independently bounded.
+Successful registration or extension keeps the approved CLI generation active at the issuer. One-time enrollment clears the mutable bearer buffer immediately after submission. For an active peer, [foreground WAVE renewal](../docs/WAVE_LOGIN.md) keeps the current short bearer in memory only while `netbranch login --extend --maintain` runs. No refresh credential is persisted. A failed peer submission requests retirement of its generation once, including after an ambiguous failure. If that logout is unconfirmed, reconcile the portal and the peer journal separately. Only the foreground password submission to `POST /session` allows 28 seconds for response headers and 30 seconds total including verification. TLS negotiation has its own three-second limit. Earlier caller cancellation always wins. Key publication headers and logout remain independently bounded.
 
 A CLI generation retirement withdraws the matching lease. The site also verifies the accompanying peer withdrawal and ignores it for an unrelated or superseding generation. Dashboard logout cannot end a CLI session. Use `netbranch login --extend` during a live session for new foreground approval. A Sync message may shorten the original peer deadline. Only a successful explicit renewal can advance it.
 

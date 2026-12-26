@@ -1,4 +1,4 @@
-// receipt.go | shared/management/client/receipt.go | rev 2.0.0
+// receipt.go | shared/management/client/receipt.go | rev 4.3.0
 package client
 
 import (
@@ -229,7 +229,7 @@ func (j journal) read(key wgtypes.Key) (*pendingMutation, error) {
 
 func (c *GrpcClient) beginMutation(ctx context.Context, kind string, server wgtypes.Key, request pb.Message) (*pendingMutation, error) {
 	j, ok := ctx.Value(journalKey{}).(journal)
-	if !ok || !filepath.IsAbs(j.dir) || !strings.HasPrefix(j.origin, "https://") || !j.deadline.After(time.Now()) || time.Until(j.deadline) > time.Hour {
+	if !ok || !filepath.IsAbs(j.dir) || !strings.HasPrefix(j.origin, "https://") || !j.deadline.After(time.Now()) || time.Until(j.deadline) > jwt.MaxPeerLease {
 		return nil, errUnresolved
 	}
 	peer := c.key.PublicKey().String()
