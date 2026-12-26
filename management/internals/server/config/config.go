@@ -1,6 +1,8 @@
+// config.go|management/internals/server/config/config.go|rev 4.3.0
 package config
 
 import (
+	"encoding/json"
 	"net/netip"
 
 	"github.com/bitwisexornot/netbranch/management/server/types"
@@ -35,6 +37,9 @@ type Config struct {
 	TURNConfigFile string
 
 	PeerAuth PeerAuth
+	// Parsed only for compatibility. Machine sessions have no timed lease.
+	// This field cannot commission a certificate or enable a grant.
+	MachineAuth *struct{ Lease json.RawMessage }
 
 	Datadir                string
 	DataStoreEncryptionKey string

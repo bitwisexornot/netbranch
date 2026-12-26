@@ -1,4 +1,4 @@
-// grpc.go | shared/management/client/grpc.go | rev 4.2.0
+// grpc.go | shared/management/client/grpc.go | rev 4.3.0
 package client
 
 import (
@@ -14,8 +14,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bitwisexornot/netbranch/shared/machine"
 	"google.golang.org/grpc/codes"
 	gstatus "google.golang.org/grpc/status"
+	pb "google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/cenkalti/backoff/v4"
@@ -71,6 +73,8 @@ type ConnStateNotifier interface {
 }
 
 type GrpcClient struct {
+	device                machineLogin
+	secureTransport       bool
 	key                   wgtypes.Key
 	authPub               ed25519.PublicKey
 	realClient            proto.ManagementServiceClient
@@ -155,6 +159,7 @@ func NewClient(ctx context.Context, addr string, ourPrivateKey wgtypes.Key, tlsE
 		ctx:                   ctx,
 		connStateCallbackLock: sync.RWMutex{},
 		serverURL:             addr,
+		secureTransport:       tlsEnabled,
 	}
 	for _, opt := range opts {
 		opt(c)
@@ -209,12 +214,19 @@ func (c *GrpcClient) SetConnStateListener(notifier ConnStateNotifier) {
 
 // defaultBackoff is a basic backoff mechanism for general issues
 func defaultBackoff(ctx context.Context) backoff.BackOff {
+	return streamBackoff(ctx, false)
+}
+func streamBackoff(ctx context.Context, device bool) backoff.BackOff {
+	limit := 90 * 24 * time.Hour
+	if device {
+		limit = 0
+	} // retain the map during an outage, until cancellation or explicit denial
 	return backoff.WithContext(&backoff.ExponentialBackOff{
 		InitialInterval:     800 * time.Millisecond,
 		RandomizationFactor: 1,
 		Multiplier:          1.7,
 		MaxInterval:         10 * time.Second,
-		MaxElapsedTime:      3 * 30 * 24 * time.Hour, // 3 months
+		MaxElapsedTime:      limit,
 		Stop:                backoff.Stop,
 		Clock:               backoff.SystemClock,
 	}, ctx)
@@ -248,7 +260,7 @@ func (c *GrpcClient) withMgmtStream(
 	ctx context.Context,
 	handler func(ctx context.Context, serverPubKey wgtypes.Key, backOff backoff.BackOff) error,
 ) error {
-	backOff := c.netMgr.QuickRetryBackoff(ctx, defaultBackoff(ctx))
+	backOff := c.netMgr.QuickRetryBackoff(ctx, streamBackoff(ctx, c.MachineAuthenticated()))
 	operation := func() error {
 		// suspend reconnect attempts while the OS reports no usable network.
 		// Wait only errors on a cancelled context, which means shutdown, so
@@ -519,6 +531,10 @@ func (c *GrpcClient) connectToSyncStream(ctx context.Context, serverPubKey wgtyp
 		return nil, err
 	}
 	syncReq := &proto.EncryptedMessage{WgPubKey: myPublicKey.String(), Body: encryptedReq}
+	ctx, err = c.machineSync(ctx, serverPubKey, encryptedReq)
+	if err != nil {
+		return nil, err
+	}
 	sync, err := c.realClient.Sync(ctx, syncReq)
 	if err != nil {
 		return nil, err
@@ -683,6 +699,13 @@ func (c *GrpcClient) login(ctx context.Context, req *proto.LoginRequest) (*proto
 	}
 
 	req.IdentityProtocol = nativeProtocol
+	if req.JwtToken != "" || req.SetupKey != "" {
+		key := c.key.PublicKey()
+		cred, e := machine.Load(key[:])
+		if e != nil || cred != nil || c.MachineAuthenticated() {
+			return nil, machineDenied()
+		}
+	}
 	var op *pendingMutation
 	if runtime.GOOS == "js" && runtime.GOARCH == "wasm" {
 		// The browser redeems a previously allocated temporary peer. Native
@@ -705,6 +728,13 @@ func (c *GrpcClient) login(ctx context.Context, req *proto.LoginRequest) (*proto
 
 	mgmCtx, cancel := admissionContext(ctx, op)
 	defer cancel()
+	mgmCtx, stamp, err := c.machineProof(mgmCtx, machine.Login, *serverKey, loginReq, 0)
+	if err != nil {
+		return nil, err
+	}
+	if stamp != 0 && (op != nil || req.JwtToken != "" || req.SetupKey != "" || req.OperationId != "" || len(req.DnsLabels) != 0) {
+		return nil, machineDenied()
+	}
 	resp, err := c.realClient.Login(mgmCtx, &proto.EncryptedMessage{WgPubKey: c.key.PublicKey().String(), Body: loginReq})
 	if err != nil {
 		if op != nil {
@@ -734,6 +764,16 @@ func (c *GrpcClient) login(ctx context.Context, req *proto.LoginRequest) (*proto
 
 	if op != nil && (ctx.Err() != nil || op.finish(c.key, loginResp.SessionExpiresAt, loginResp.PolicyExpiresAt) != nil) {
 		return nil, errUnresolved
+	}
+	if stamp != 0 {
+		if loginResp.SessionExpiresAt != nil || loginResp.GetEndpointPolicy() != 0 || loginResp.GetPolicyExpiresAt() != 0 {
+			return nil, machineDenied()
+		}
+		c.device.mu.Lock()
+		c.device.request = pb.Clone(req).(*proto.LoginRequest)
+		c.device.stamp = stamp
+		c.device.mu.Unlock()
+		return loginResp, nil
 	}
 	if !validPeerLease(loginResp.SessionExpiresAt) {
 		return nil, gstatus.Error(codes.PermissionDenied, "missing, expired or excessive peer lease")
@@ -787,6 +827,9 @@ func (c *GrpcClient) ExtendAuthSessionContext(ctx context.Context, sysInfo *syst
 		return nil, err
 	}
 
+	if c.MachineAuthenticated() {
+		return nil, machineDenied()
+	}
 	if jwtToken == "" {
 		return nil, gstatus.Error(codes.PermissionDenied, "native user enrollment required")
 	}
@@ -833,7 +876,7 @@ func validPeerLease(t *timestamppb.Timestamp) bool {
 		return false
 	}
 	d := time.Until(t.AsTime())
-	return d > 0 && d <= time.Hour
+	return d > 0 && d <= jwt.MaxPeerLease
 }
 
 // SyncMeta sends updated system metadata to the Management Service.

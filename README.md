@@ -5,9 +5,19 @@
 
 To reproduce the guest setup, start with the [QEMU lab guide](docs/qemu-lab.md), [role profiles](docs/qemu/profiles.tsv) and [native installation and failover runbook](docs/qemu-native.md). The [native caller](management/server/workload/README.md) measures actual client calls and issuer requests separately.
 
-NetBranch is a self-hosted WireGuard network for Linux sites. It is a fork of [NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended from NetBird HA. It runs as native systemd services on Debian and Ubuntu. PostgreSQL stores the authoritative site state. Redis coordinates replicas and Signal delivery. A third party vendor operates the sole identity authority.
+NetBranch is a self-hosted WireGuard network for Linux sites. It is a fork of [NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended from NetBird HA. It runs as native systemd services on Debian and Ubuntu. PostgreSQL stores the authoritative site state. Redis coordinates replicas and Signal delivery. WAVE can serve as the site's external identity authority. NetBranch owns the overlay and makes the final peer admission decision.
 
 **Start with an empty site.** The protocol, protobuf bindings, executable names, service identities, configuration paths and signing contexts are specific to NetBranch. Deploy the matching client, daemon, Dashboard and servers together. Stock NetBird and the parent NetBird HA are incompatible. There is no upgrade, rollback or parallel compatibility listener.
+
+## Pair with WAVE Platform 13.1.0
+
+Use the matching [WAVE integration](https://github.com/bitwisexornot/WAVE_Platform/pull/15). This is a coordinated commissioning change. Regenerate and approve the signed placement and identity profiles together. Keep older qualification evidence tied to its original versions.
+
+1. **Plan both racks.** Reserve distinct A and B addresses in the [site inventory](infrastructure_files/native/site_networks.md). Use [placement verification](infrastructure_files/native/placement.md) to reconcile the private zone, resolver pair, relay addresses and selected delivery model. NetBranch owns WireGuard and the overlay IPs. In NetBranch mode Wavenet runs no second tunnel. Choose routed delivery or one scoped TLS front per arm. Delegate only the approved DNS suffix to the dedicated Unbound resolvers. Test both failover directions and expired placement.
+2. **Enroll routing machines.** Follow [nb-cert and nb-cert-portal](nb-cert/README.md) for the separate site machine CA, native build, database migration and credential paths. Issue a different certificate to each peer. Pin the Management HTTPS origin locally. Use `nb-tunnel` to create a disabled grant, verify the installed identity, then enable it using the current generation. Test disable and reconnection before routing traffic. Issuing a certificate alone never enables a peer.
+3. **Enroll people.** Configure the [WAVE login and renewal path](docs/WAVE_LOGIN.md) for the CLI audience and both JWKS placements. An omitted JSON `peerLeaseSeconds` defaults to 28800. YAML requires a value. Zero is invalid and existing shorter settings remain in force. Choose a shorter explicit value if eight hours is too long for the site. For attended operation, run `netbranch login --extend --maintain` on an active peer. Keep the terminal in the foreground. Each short WAVE JWT must be verified and its peer-bound successor committed before the active cutoff.
+
+**Machine outage behavior.** Management rechecks the certificate and grant at Login, including after a transport drop. A proved machine has no human session deadline or kernel lease. A live stream closes when Management detects withdrawal. A disconnected routing peer can retain its last map beyond certificate expiry until reconnect, process exit or a clock discontinuity. For urgent isolation during an outage, stop the daemon or isolate that route locally and disable the grant at the writer. The legacy `MachineAuth.Lease` JSON setting has no effect. Keep general workload enrollment, Dashboard access and SSH independently controlled.
 
 ## How peers connect
 
@@ -35,7 +45,8 @@ For one TLS application, [publish a dedicated service on a direct peer](infrastr
 
 | Path | Required authority | What ends it |
 | --- | --- | --- |
-| Native network | Attended approval, `netbranch-cli` and a matching peer-key commitment | Matching CLI retirement, expiry, policy withdrawal or stale feed |
+| Machine routing | Dedicated peer, site certificate proof and enabled grant | Live withdrawal, refused reconnect, process exit or clock discontinuity |
+| Native human network | Attended approval, `netbranch-cli` and a matching peer-key commitment | Matching CLI retirement, expiry, policy withdrawal or stale feed |
 | Dashboard | `netbranch-dashboard`, active subject and account | Dashboard retirement or loss of rights |
 | SSH | Enrolled issuer, recent Dashboard JWT, authorized UUID, current generation, mapped OS user and destination opt-in | Session withdrawal, map removal, blocked inbound traffic or disabled listener |
 | VNC | Desktop rule, X25519 session key, Noise IK and local approval | Key removal, Dashboard retirement or closed peer |
@@ -57,7 +68,7 @@ Delegate just the reviewed private suffix to the two approved DNS servers throug
 
 ## Tested platforms
 
-Current-release qualification targets full-system Debian 13 (Trixie) guests with the standard PostgreSQL 17.12 package. The earlier 4.1.0 release also exercised Ubuntu 26.04; that prior result is not a test of this release. Review [the measured scope](docs/QUALIFICATION.md) before commissioning a site. Linux kernel enforcement is required for managed native clients.
+Qualification targets full-system Debian 13 (Trixie) guests and PostgreSQL 17.12. See the [4.3.0 integration PR](https://github.com/bitwisexornot/netbranch/pull/19) for the exact test scope and open items. The earlier 4.1.0 release also exercised Ubuntu 26.04; that prior result is not a test of this release. Review [the measured scope](docs/QUALIFICATION.md) before commissioning a site. Linux kernel enforcement is required for managed native clients.
 
 ## Fresh installation
 

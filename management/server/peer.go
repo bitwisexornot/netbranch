@@ -1358,6 +1358,10 @@ func commitAdmission(ctx context.Context, st store.Store, peer *nbpeer.Peer) err
 // If peer doesn't exist the function checks whether a setup key or a user is present and registers a new peer if so.
 func (am *DefaultAccountManager) LoginPeer(ctx context.Context, login types.PeerLogin) (*nbpeer.Peer, *types.Network, []*nmdata.PostureChecks, bool, error) {
 	claim, reconnect := authority.FromContext(ctx), authority.Reconnect(ctx)
+	machineSession := authority.Machine(ctx)
+	if machineSession != nil && (claim != nil || reconnect != nil || login.UserID != "" || login.SetupKey != "" || len(login.ExtraDNSLabels) != 0) {
+		return nil, nil, nil, false, authority.ErrDenied
+	}
 	if claim != nil || reconnect != nil {
 		if login.SetupKey != "" || login.AuthPubKey == "" || login.SSHKey == "" ||
 			(claim != nil) == (login.UserID == "") || claim != nil && reconnect != nil {
@@ -1366,7 +1370,7 @@ func (am *DefaultAccountManager) LoginPeer(ctx context.Context, login types.Peer
 	}
 	accountID, err := am.Store.GetAccountIDByPeerPubKey(ctx, login.WireGuardPubKey)
 	if err != nil {
-		if reconnect != nil || claim != nil && claim.Committed {
+		if machineSession != nil || reconnect != nil || claim != nil && claim.Committed {
 			// A lookup failure cannot start registration or invalidate an
 			// existing proof. Only an authoritative absence or a refusal can.
 			if reason, ok := status.FromError(err); ok && reason.Type() == status.Internal ||
@@ -1407,6 +1411,10 @@ func (am *DefaultAccountManager) LoginPeer(ctx context.Context, login types.Peer
 	}
 
 	switch {
+	case machineSession != nil:
+		if peer.AddedWithSSOLogin() || peer.AuthPubKey != login.AuthPubKey || peer.SSHKey != login.SSHKey || machineSession.Check(ctx, peer.Key) != nil {
+			return nil, nil, nil, false, authority.ErrDenied
+		}
 	case reconnect != nil:
 		if _, err := reconnect.Lease(ctx, peer.Key); err != nil {
 			return nil, nil, nil, false, err

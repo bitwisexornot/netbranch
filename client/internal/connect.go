@@ -49,6 +49,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ssh"
 	sshconfig "github.com/bitwisexornot/netbranch/client/ssh/config"
 	"github.com/bitwisexornot/netbranch/client/system"
+	"github.com/bitwisexornot/netbranch/shared/machine"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/hmac"
@@ -397,7 +398,12 @@ func (c *ConnectClient) run(mobileDependency MobileDependency, runningChan chan 
 		// login probe. Recheck the installed origin and resolve any interrupted
 		// operation before asking for the peer map.
 		var site *portal.Site
-		if c.browserGeneration == "" {
+		pub := myPrivateKey.PublicKey()
+		machineMode, deviceErr := machine.Enrolled(pub[:], c.config.ManagementURL.String())
+		if deviceErr != nil || machineMode && c.browserGeneration != "" {
+			return backoff.Permanent(wrapErr(machine.ErrDenied))
+		}
+		if c.browserGeneration == "" && !machineMode {
 			var loadErr error
 			site, loadErr = portal.Load(engineCtx, c.config.ManagementURL.String())
 			if loadErr != nil {
@@ -481,6 +487,10 @@ func (c *ConnectClient) run(mobileDependency MobileDependency, runningChan chan 
 			}
 		}
 		lease := newPeerLease()
+		lease.machine = mgmClient.MachineAuthenticated()
+		if lease.machine != machineMode {
+			return backoff.Permanent(wrapErr(machine.ErrDenied))
+		}
 		if loginResp.GetEndpointPolicy() > 1 || loginResp.GetEndpointPolicy() != 0 && loginResp.GetPolicyExpiresAt() <= 0 {
 			return backoff.Permanent(gstatus.Error(codes.PermissionDenied, "unsupported endpoint policy"))
 		}

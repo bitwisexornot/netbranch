@@ -138,7 +138,8 @@ func (s *Store) offerEndpoint(ctx context.Context, key string, hello *rpc.Endpoi
 			// browser enrollment omitted by this precheck receives no grant.
 			var browsers bool
 			if e := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM authority_browser_peers
-       WHERE account_id=$1 AND peer_key=ANY($2::text[]) AND activated)`, account, keys).Scan(&browsers); e != nil {
+       WHERE account_id=$1 AND peer_key=ANY($2::text[]) AND activated)
+       OR EXISTS(SELECT FROM peers WHERE account_id=$1 AND key=ANY($2::text[]) AND user_id='' AND NOT proxy_meta_embedded)`, account, keys).Scan(&browsers); e != nil {
 				return ErrUnavailable
 			}
 			remoteSQL := `SELECT peer_key,policy_deadline FROM authority_live_cli
