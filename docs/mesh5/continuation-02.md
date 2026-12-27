@@ -8,6 +8,10 @@ transition, database promotion, cache promotion and Qt runs in the
 [previous record](qualification.md) were not repeated. Their measurements
 do not establish current 100-site operation.
 
+[Selected guest results and input hashes](endpoint-02.json) retain the failed
+attempts. Only the last, narrower kernel run had a successful overall
+exit. No single run qualified the entire package.
+
 ## Focused checks
 
 Host builds were separated from installed checks. Debian 13.8 ran in a

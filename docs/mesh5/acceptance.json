@@ -141,7 +141,8 @@
         "evidence/guest.json",
         "evidence/direct-udp.json",
         "evidence/direct-tcp-udp.json",
-        "continuation-02.md"
+        "continuation-02.md",
+        "endpoint-02.json"
       ],
       "mandatory": true,
       "observed": "Earlier evidence. 100 kernel namespaces passed all 9,900 direct TCP, UDP and client-source paths in one guest. Revision 02. A signed topology was exchanged over TLS with a synthetic grant. Private Unbound delegations were applied, checked through its control socket and removed in a disposable guest. The guest installed and renewed an actual WireGuard interface, checked the private service route and source on both serials and confirmed interface removal in 2.72 seconds.",
@@ -205,7 +206,8 @@
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
-        "continuation-02.md"
+        "continuation-02.md",
+        "endpoint-02.json"
       ],
       "mandatory": true,
       "observed": "Earlier evidence. Guest tests covered machine boundaries, approval binding and isolated kernel deadlines. Revision 02. Three role units installed disabled. A disconnected attended agent enforced the local operator UID. Identity creation refused a second initialization. No live enrolled machine or unattended renewal was exercised.",
@@ -225,7 +227,7 @@
         "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Five inventory tests, subscriber scope checks and four unprivileged Qt fixtures passed with loopback test services, including Notes recovery and Audio readiness. Revision 02. Six synthetic desktop supervision checks and two commissioning projection checks ran in QEMU without a live Qt service session.",
+      "observed": "Earlier evidence. Five inventory tests, subscriber scope checks and four unprivileged Qt fixtures passed with loopback test services, including Notes recovery and Audio readiness. Revision 02. Six desktop inventory and synthetic destination selection checks and two commissioning projection checks ran in QEMU without a live Qt service session.",
       "blocker": "Use an installed Qt session with both transports, all companion services, browser, transcript, playback and committed audit."
     },
     {
@@ -238,7 +240,8 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "continuation-02.md"
+        "continuation-02.md",
+        "endpoint-02.json"
       ],
       "mandatory": true,
       "observed": "Earlier evidence. Route plan, endpoint policy and isolated kernel deadline checks ran. Revision 02. Resolver teardown was checked in the guest. Desktop tests used simulated tunnel observations.",
@@ -321,7 +324,8 @@
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
-        "continuation-02.md"
+        "continuation-02.md",
+        "endpoint-02.json"
       ],
       "mandatory": true,
       "observed": "Earlier evidence. The two Debian packages were installed, reinstalled and removed. Current producer checks ran against accepted and retired service names. Revision 02. The current host build produced coordinator, request and endpoint packages. Endpoint provisioning was exercised across successive guest builds. Only the earlier two-package baseline has independent reproduction evidence.",
