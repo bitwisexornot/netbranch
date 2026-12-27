@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh|infrastructure_files/native/build.sh|rev 5.0.1
+# build.sh|infrastructure_files/native/build.sh|rev 5.0.2
 # Build only on the host. The optional transport diagnostics do not ship.
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 || $1 != /* || $1 == / || -e $1 || -L $1 ||
@@ -43,12 +43,12 @@ go_flags=(-mod=readonly -trimpath -buildvcs=false -p 4 -ldflags="-s -w -X github
 native=infrastructure_files/native/mesh
 {
     find management/server/mesh management/tools/mesh shared/mesh "$native" \
-        client/cmd/mesh-agent client/internal/{meshagent,leaseguard,routemanager/routed} \
+        client/cmd/mesh-agent client/cmd/mesh-role client/internal/{meshagent,leaseguard,routemanager/routed} \
         shared/{leasewindow,management/endpoint,management/networkmap/routed,management/proto} -type f -print0
     printf '%s\0' go.mod go.sum nb-cert/Makefile nb-cert/vault.hpp nb-cert/pki.hpp infrastructure_files/native/build.sh
 } | LC_ALL=C sort -z | xargs -0 sha256sum > "$out/SOURCES.sha256"
 # The offline cache must cover every selected module. Do not download in tests.
-packages=(./management/tools/mesh ./client/cmd/mesh-agent)
+packages=(./management/tools/mesh ./client/cmd/mesh-agent ./client/cmd/mesh-role)
 if [[ $# == 2 ]]; then packages+=(./signal ./relay); fi
 go list -mod=readonly -p 4 -deps -f '{{if .Module}}{{.Module.Path}} {{.Module.Version}} {{.Module.Sum}}{{if .Module.Replace}} => {{.Module.Replace.Path}} {{.Module.Replace.Version}} {{.Module.Replace.Sum}}{{end}}{{end}}' "${packages[@]}" |
     LC_ALL=C sort -u > "$out/MODULES.txt"
@@ -58,7 +58,13 @@ go version -m "$out/bin/netbranch-mesh" >> "$out/BUILD.txt"
 go build "${go_flags[@]}" -o "$out/bin/netbranch-mesh-agent" ./client/cmd/mesh-agent
 go version -m "$out/bin/netbranch-mesh-agent" >> "$out/BUILD.txt"
 make -C nb-cert -f Makefile -f ../infrastructure_files/native/mesh/request.mk -j1 B="$out/bin" mesh-request >> "$out/BUILD.txt"
-for product in netbranch-mesh netbranch-request netbranch-mesh-agent; do
+roles=(mobile-client device-manager fleet-updater)
+for role in "${roles[@]}"; do
+    go build -mod=readonly -trimpath -buildvcs=false -p 4 -ldflags="-s -w -X main.kind=$role" \
+        -o "$out/bin/netbranch-$role" ./client/cmd/mesh-role
+    go version -m "$out/bin/netbranch-$role" >> "$out/BUILD.txt"
+done
+for product in netbranch-mesh netbranch-request netbranch-mesh-agent "${roles[@]/#/netbranch-}"; do
     readelf -h -d -V "$out/bin/$product" > "$out/$product.abi"
 done
 if [[ $# == 2 ]]; then

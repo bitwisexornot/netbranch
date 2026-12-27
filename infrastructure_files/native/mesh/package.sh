@@ -1,5 +1,5 @@
 #!/bin/bash
-# package.sh|infrastructure_files/native/mesh/package.sh|rev 5.0.1
+# package.sh|infrastructure_files/native/mesh/package.sh|rev 5.0.2
 # Called by the host builder. No executable from the payload runs on the host.
 set -euo pipefail
 umask 022
@@ -7,7 +7,8 @@ umask 022
 out=$1
 source_dir=infrastructure_files/native/mesh
 version=5.0.0
-for role in netbranch-mesh netbranch-request netbranch-mesh-agent; do
+for role in netbranch-mesh netbranch-request netbranch-mesh-agent \
+            netbranch-mobile-client netbranch-device-manager netbranch-fleet-updater; do
     root="$out/debian/$role"
     install -d -m 0755 "$root" "$root/DEBIAN" "$root/usr/share/doc/$role"
     install -Dm0755 "$out/bin/$role" "$root/usr/lib/netbranch/$version/$role"
@@ -50,14 +51,27 @@ for role in netbranch-mesh netbranch-request netbranch-mesh-agent; do
         for hook in postinst prerm; do
             install -m 0755 "$source_dir/agent.$hook" "$root/DEBIAN/$hook"
         done
-    else
+    elif [[ $role == netbranch-request ]]; then
         description="NetBranch station certificate request and verified leaf installation"
         dependencies="libc6 (>= 2.41), libssl3t64 (>= 3.0.0)"
+    else
+        application=${role#netbranch-}
+        description="NetBranch 5.0 local $application service"
+        dependencies="libc6 (>= 2.41), systemd (>= 257)"
+        install -d -m 0755 "$root/usr/lib/systemd/system" "$root/usr/lib/sysusers.d"
+        sed "s/@ROLE@/$application/g" "$source_dir/role.service.in" > "$root/usr/lib/systemd/system/$role.service"
+        printf 'u nb-%s - "NetBranch %s" /nonexistent /usr/sbin/nologin\n' "$application" "$application" > "$root/usr/lib/sysusers.d/$role.conf"
+        for hook in postinst prerm; do
+            sed "s/@ROLE@/$application/g" "$source_dir/role.$hook" > "$root/DEBIAN/$hook"
+            chmod 0755 "$root/DEBIAN/$hook"
+        done
+        install -m 0644 "$source_dir/ROLES.md" "$root/usr/share/doc/$role/ROLES.md"
     fi
-    if [[ $role == netbranch-mesh || $role == netbranch-mesh-agent ]]; then
+    if [[ $role != netbranch-request ]]; then
         python3 -IB "$source_dir/notices.py" "$out/bin/$role" "$out/MODULES.txt" \
             "$(go env GOMODCACHE)" "$root/usr/share/doc/$role/third-party"
     fi
+    python3 -IB "$source_dir/toolchain-notices.py" "$role" "$root/usr/share/doc/$role"
     cat > "$root/DEBIAN/control" <<CONTROL
 Package: $role
 Version: $version

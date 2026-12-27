@@ -1,0 +1,12 @@
+#!/bin/sh
+# role.postinst|infrastructure_files/native/mesh/role.postinst|rev 5.0.0
+set -eu
+if [ "$1" = configure ]; then
+    systemd-sysusers /usr/lib/sysusers.d/netbranch-@ROLE@.conf
+    for dir in /etc/netbranch /etc/netbranch/roles; do
+        if [ ! -e "$dir" ]; then install -d -m 0755 "$dir"; fi
+        [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(stat -c %u "$dir")" = 0 ]
+        [ -z "$(find "$dir" -maxdepth 0 -perm /022 -print)" ]
+    done
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+fi

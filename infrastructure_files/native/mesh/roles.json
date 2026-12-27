@@ -18,16 +18,21 @@
       "station-agent",
       "human-client",
       "machine-client"
+    ],
+    "netbranch-mobile-client": [
+      "mobile-client"
+    ],
+    "netbranch-device-manager": [
+      "device-manager"
+    ],
+    "netbranch-fleet-updater": [
+      "fleet-updater"
     ]
   },
   "separate_qualification": [
     "signal",
     "relay"
   ],
-  "missing_installable_roles": [
-    "mobile-client",
-    "device-manager",
-    "fleet-updater"
-  ],
+  "missing_installable_roles": [],
   "fleet_ready": false
 }

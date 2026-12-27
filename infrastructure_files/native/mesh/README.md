@@ -1,12 +1,12 @@
-<!-- README.md|infrastructure_files/native/mesh/README.md|rev 5.0.1 -->
+<!-- README.md|infrastructure_files/native/mesh/README.md|rev 5.0.2 -->
 # Debian 13 amd64 roles
 
-This builder stages three Debian packages. The coordinator package supplies
+This builder stages six Debian packages. The coordinator package supplies
 the HTTPS Site Manager, CLI, readers and schema installer. A separate station
 utility creates a local machine key and CSR and verifies the returned leaf.
 The Linux [endpoint package](ENDPOINTS.md) runs one of the station, attended
-or unattended roles. None installs a signing authority. Read `roles.json` for roles still
-requiring integration. Identity enrollment is a separate step.
+or unattended roles. None installs a signing authority. The [local services](ROLES.md) provide separate mobile,
+device manager and fleet updater packages. Read `roles.json` for the roster. Identity enrollment is a separate step.
 
 ## Build and inspect
 
@@ -24,6 +24,9 @@ cat roles.json
 dpkg-deb --contents netbranch-mesh_5.0.0_amd64.deb
 dpkg-deb --contents netbranch-request_5.0.0_amd64.deb
 dpkg-deb --contents netbranch-mesh-agent_5.0.0_amd64.deb
+for role in mobile-client device-manager fleet-updater; do
+    dpkg-deb --contents "netbranch-${role}_5.0.0_amd64.deb"
+done
 ```
 
 Supply a new absolute output directory outside the checkout for every attempt.
@@ -38,7 +41,7 @@ the repository BSD-3-Clause nb-cert helpers with OpenSSL as a shared library.
 
 ### Offline dependency notices
 
-The coordinator and endpoint packages include a separate
+Each Go package includes a separate
 `/usr/share/doc/<package>/third-party/modules.json` index and byte-exact
 notice files under `third-party/<module>@<version>/`. The builder checks
 each linked module against both `go.sum` and `MODULES.txt`, recomputes the
