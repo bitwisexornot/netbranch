@@ -1,0 +1,843 @@
+{
+  "declarations": {
+    "agent_actions": [
+      "attest",
+      "connect",
+      "disconnect",
+      "init",
+      "login",
+      "logout",
+      "pins",
+      "public",
+      "recover",
+      "renew",
+      "run",
+      "status"
+    ],
+    "agent_flags": [
+      "action",
+      "config",
+      "confirm",
+      "if-grant"
+    ],
+    "assignment_actions": [
+      "abort",
+      "advance",
+      "enroll",
+      "lookup",
+      "prepare",
+      "revoke"
+    ],
+    "coordinator_commands": [
+      "apply",
+      "digest",
+      "fingerprint",
+      "id",
+      "plan",
+      "project",
+      "readers",
+      "serve",
+      "status",
+      "submit",
+      "trust",
+      "verify",
+      "version"
+    ],
+    "coordinator_paths": [
+      "/v5/admin/operations",
+      "/v5/admin/preview",
+      "/v5/live",
+      "/v5/peer/command",
+      "/v5/peer/identity",
+      "/v5/ready",
+      "/v5/sites",
+      "/v5/sites/manager.css",
+      "/v5/sites/manager.js"
+    ],
+    "declared_sql_objects": [
+      "CONSTRAINT TRIGGER check_deadline",
+      "DOMAIN mesh.id",
+      "DOMAIN mesh.label",
+      "DOMAIN mesh.sha",
+      "DOMAIN mesh.wave_id",
+      "FUNCTION mesh.apply_plan",
+      "FUNCTION mesh.audit_change",
+      "FUNCTION mesh.check_deadline",
+      "FUNCTION mesh.enforce_withdrawal",
+      "FUNCTION mesh.fence",
+      "FUNCTION mesh.reserve_attestation",
+      "FUNCTION mesh.reserve_peer",
+      "INDEX actor_lookup",
+      "INDEX grant_lookup",
+      "INDEX outstanding",
+      "SCHEMA mesh",
+      "SCHEMA mesh_events",
+      "SEQUENCE mesh.plan_serial",
+      "TABLE mesh.authority",
+      "TABLE mesh.credential_history",
+      "TABLE mesh.device",
+      "TABLE mesh.feed_receipt",
+      "TABLE mesh.gateway_member",
+      "TABLE mesh.grant_event",
+      "TABLE mesh.key_history",
+      "TABLE mesh.key_reservation",
+      "TABLE mesh.machine",
+      "TABLE mesh.machine_attempt",
+      "TABLE mesh.machine_registration",
+      "TABLE mesh.network",
+      "TABLE mesh.network_grant",
+      "TABLE mesh.operation",
+      "TABLE mesh.outbox",
+      "TABLE mesh.peer",
+      "TABLE mesh.plan_delivery",
+      "TABLE mesh.prefix",
+      "TABLE mesh.route_plan",
+      "TABLE mesh.service",
+      "TABLE mesh.signing_key",
+      "TABLE mesh.site",
+      "TABLE mesh.stream",
+      "TABLE mesh_events.audit",
+      "TABLE mesh_events.installation",
+      "TRIGGER audit_change",
+      "TRIGGER feed_fence",
+      "TRIGGER gateway_attestation",
+      "TRIGGER issuer_fence",
+      "TRIGGER machine_attestation",
+      "TRIGGER reserve_peer",
+      "TRIGGER site_fence",
+      "TRIGGER stream_fence",
+      "UNIQUE INDEX one_grant",
+      "UNIQUE INDEX one_service_pool",
+      "VIEW mesh.gateway"
+    ],
+    "embedded_sha256": {
+      "events.sql": "6b3f0ab5ad35686bb7a332bfece93ebbd645586a90ae1f2dac3833bb1e47e0a7",
+      "feed/schema.sql": "30b0f51e5d4addd19e079e478846072ae1cfb318d69e8e1ad9e9df7f70e195e2",
+      "schema.sql": "fd9b07b536550d89562e16148f3ad63a934aa01f920ea3e311d1b7b607570acd",
+      "site/index.html": "4dcd66924e0e5b79830b63a68b317bc42b57ca0d5baca8280567f9caec17d02d",
+      "site/manager.css": "0dbd13dffed7d44cf5ef75dafa8fb7b23bf9f715495f6c4ccc60f7a53526e837",
+      "site/manager.js": "ef1b3567ba101424cbd8e5a42445b44fa8d665ff755b66b16b2c75356b155cdc"
+    },
+    "intent_actions": [
+      "authority.suspend",
+      "gateway.isolate",
+      "gateway.register",
+      "gateway.verify",
+      "machine.register",
+      "network.bootstrap",
+      "operation.status",
+      "service.publish",
+      "service.withdraw",
+      "site.enroll",
+      "site.list",
+      "site.plan",
+      "site.rename",
+      "site.reserve",
+      "site.transition"
+    ],
+    "local_commands": [
+      "serve",
+      "submit",
+      "version"
+    ],
+    "local_journal": "role, action, operation, applied or denial",
+    "peer_actions": [
+      "ack",
+      "credential",
+      "fetch",
+      "login",
+      "logout"
+    ],
+    "private_client_paths": [
+      "/private/ack",
+      "/private/admin-decision",
+      "/private/credential",
+      "/private/credential-check",
+      "/private/credential-status",
+      "/private/entitlements",
+      "/private/poll",
+      "/private/snapshot"
+    ],
+    "profile_checks": "TOML unknown-field rejection, contract and schema gates in reviewed sources",
+    "receipt_and_audit_inserts": {
+      "feed/reader.go": [
+        "mesh.feed_receipt",
+        "mesh.grant_event"
+      ],
+      "machine.go": [
+        "mesh.machine_attempt",
+        "mesh.credential_history"
+      ],
+      "operations.go": [
+        "mesh.operation"
+      ],
+      "schema.sql": [
+        "mesh.outbox"
+      ],
+      "store.go": [
+        "mesh_events.audit"
+      ]
+    },
+    "request_commands": [
+      "install",
+      "request",
+      "version"
+    ],
+    "site_actions": [
+      "authority.suspend",
+      "gateway.isolate",
+      "gateway.register",
+      "gateway.verify",
+      "machine.register",
+      "operation.status",
+      "service.publish",
+      "service.withdraw",
+      "site.enroll",
+      "site.list",
+      "site.plan",
+      "site.rename",
+      "site.reserve",
+      "site.transition"
+    ],
+    "site_posts": [
+      "/v5/admin/operations",
+      "/v5/admin/preview"
+    ],
+    "toml_fields_by_source": {
+      "agent": [
+        "attempt_ms",
+        "authority_id",
+        "ca_file",
+        "cluster_id",
+        "contract",
+        "credential_id",
+        "entry_origin",
+        "gateway_port",
+        "ha",
+        "interface",
+        "local",
+        "location_label",
+        "login_origin",
+        "management_key",
+        "mtu",
+        "network_id",
+        "operator_uid",
+        "origins",
+        "refresh_ms",
+        "revision",
+        "role",
+        "schema_version",
+        "site_id",
+        "subject"
+      ],
+      "approval_client": [
+        "approval_file",
+        "ca_file",
+        "ca_sha256",
+        "contract",
+        "intent_file",
+        "join_approval_file",
+        "origin",
+        "schema_version"
+      ],
+      "authority": [
+        "admin_epoch",
+        "admin_origin",
+        "admin_stream_id",
+        "authority_id",
+        "ca_file",
+        "ca_sha256",
+        "cli_epoch",
+        "cli_stream_id",
+        "contract",
+        "decision",
+        "deployment_id",
+        "issuer",
+        "jwks_epoch",
+        "jwks_sha256",
+        "jwks_url",
+        "login_origin",
+        "machine",
+        "management_key_file",
+        "management_key_sha256",
+        "org_id",
+        "schema_version",
+        "site_id",
+        "valid_until_ms"
+      ],
+      "channel": [
+        "address",
+        "ca_file",
+        "cert_file",
+        "client_sha256",
+        "crl_file",
+        "crl_floor",
+        "host",
+        "key_file",
+        "server_sha256",
+        "signing_key",
+        "signing_sha256",
+        "source_ip"
+      ],
+      "coordinator": [
+        "bootstrap_authority_id",
+        "bootstrap_id",
+        "bootstrap_intent_file",
+        "bootstrap_proof_file",
+        "bootstrap_site_id",
+        "bootstrap_trust_sha256",
+        "certificate_file",
+        "cluster_id",
+        "contract",
+        "events_dsn_file",
+        "ha",
+        "key_file",
+        "listen",
+        "management_dsn_file",
+        "member_origin",
+        "network_id",
+        "origins",
+        "overlay",
+        "redis_ca_file",
+        "redis_url_file",
+        "schema_version",
+        "topology_key_file",
+        "topology_key_sha256",
+        "trust_directory"
+      ],
+      "local_zone": [
+        "hosts",
+        "interface",
+        "service_prefix",
+        "zone"
+      ],
+      "readers": [
+        "audience",
+        "authority_id",
+        "channel",
+        "cluster_id",
+        "contract",
+        "management_dsn_file",
+        "network_id",
+        "schema_version",
+        "stream",
+        "trust_sha256"
+      ],
+      "service_roles": [
+        "arm",
+        "command_key",
+        "contract",
+        "contract_sha256",
+        "device_id",
+        "installation_id",
+        "network_id",
+        "release_key",
+        "role",
+        "schema_sha256",
+        "schema_version",
+        "site_id"
+      ]
+    },
+    "updater_actions": [
+      "activate",
+      "result",
+      "stage"
+    ]
+  },
+  "descriptor_residue": {
+    "absent": "generated service constructors, registration names and method paths",
+    "generated_services": [
+      "ProxyService",
+      "ManagementService"
+    ],
+    "message": "SSHConfig",
+    "package": "netbranch-mesh-agent"
+  },
+  "excluded_command_and_package_names": [
+    "dashboard",
+    "combined",
+    "roster",
+    "mcp",
+    "proxy",
+    "vnc",
+    "ssh",
+    "web-shell",
+    "host-access",
+    "serve-old",
+    "setup-key",
+    "personal-token",
+    "exit-node"
+  ],
+  "guest_comparison": {
+    "changed_payloads_except_sums": {
+      "usr/lib/netbranch/5.0.0/netbranch-mesh": {
+        "current": "c31d87bb32b28b4c2646660f385156d85ebe3368ffecfe2a9a6ee936164818c4",
+        "guest": "6cf48c684ddddd19bc54f167194f7461552c5b0ad41caf2cd1c324060554f19a"
+      },
+      "usr/share/doc/netbranch-mesh/README.md": {
+        "current": "96afd95e70330e9668230d8dc602459957085e8e4eb5e37f1636303a64b2750e",
+        "guest": "a9c6775e2aae2a6d5b3ad0eaa3f0b94a4b35004a9c4aef9504ee0f22d13bb56a"
+      }
+    },
+    "changed_sources_excluding_tests_and_testdata": [
+      "management/server/mesh/README.md",
+      "management/server/mesh/fixture_site.go",
+      "management/server/mesh/machine.go",
+      "management/server/mesh/operations.go",
+      "management/server/mesh/station.go"
+    ],
+    "guest_deb_sha256": {
+      "netbranch-device-manager": "2f70f77e7cb2cd8dd7e5fbe0e2686f735cb5f2cdb0b7b8b17d02f168deed5509",
+      "netbranch-fleet-updater": "4e98e094a6f5523ce1682552ab200de7c0ed866e478c6eda7eef61b61eab1087",
+      "netbranch-mesh": "f70f7e67b6e1e8725ba50e718515d7a7843b36f08c2bc1216385d731b8dad1de",
+      "netbranch-mesh-agent": "385e24f056686b4cfbea9aede0c9d56fe7cb8f6c94241d53bdd832e364d5b667",
+      "netbranch-mobile-client": "73b29a6b374d3efddddc0a5d7d36c934db9ede22b649a558b4c372a294b68a72",
+      "netbranch-request": "b6ecbe7a2c451bbd75375830356e5b18ca1b9913c9c989613c2c20efbe08eccc"
+    },
+    "identical_archives": [
+      "netbranch-device-manager",
+      "netbranch-fleet-updater",
+      "netbranch-mesh-agent",
+      "netbranch-mobile-client",
+      "netbranch-request"
+    ]
+  },
+  "module_pins": {
+    "github.com/cespare/xxhash/v2": [
+      "v2.3.0",
+      "h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs="
+    ],
+    "github.com/godbus/dbus/v5": [
+      "v5.2.2",
+      "h1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ="
+    ],
+    "github.com/google/nftables": [
+      "v0.3.0",
+      "h1:bkyZ0cbpVeMHXOrtlFc8ISmfVqq5gPJukoYieyVmITg="
+    ],
+    "github.com/google/uuid": [
+      "v1.6.0",
+      "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0="
+    ],
+    "github.com/jackc/pgpassfile": [
+      "v1.0.0",
+      "h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM="
+    ],
+    "github.com/jackc/pgservicefile": [
+      "v0.0.0-20240606120523-5a60cdf6a761",
+      "h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo="
+    ],
+    "github.com/jackc/pgx/v5": [
+      "v5.10.0",
+      "h1:VhSvgU2jSli8o3AqIEOTJr7rZwAEUVo4E4XhR94Zfr0="
+    ],
+    "github.com/jackc/puddle/v2": [
+      "v2.2.2",
+      "h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo="
+    ],
+    "github.com/mdlayher/genetlink": [
+      "v1.3.2",
+      "h1:KdrNKe+CTu+IbZnm/GVUMXSqBBLqcGpRDa0xkQy56gw="
+    ],
+    "github.com/mdlayher/netlink": [
+      "v1.7.3-0.20250113171957-fbb4dce95f42",
+      "h1:A1Cq6Ysb0GM0tpKMbdCXCIfBclan4oHk1Jb+Hrejirg="
+    ],
+    "github.com/mdlayher/socket": [
+      "v0.5.1",
+      "h1:VZaqt6RkGkt2OE9l3GcC6nZkqD3xKeQLyfleW/uBcos="
+    ],
+    "github.com/pelletier/go-toml/v2": [
+      "v2.2.4",
+      "h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0t5Ec4="
+    ],
+    "github.com/redis/go-redis/v9": [
+      "v9.24.1",
+      "h1:WZ9a1QO2mkLFLYyQ1IPFvS4xBuCuZy9eXtIxppdj/Z0="
+    ],
+    "github.com/vishvananda/netlink": [
+      "v1.3.1",
+      "h1:3AEMt62VKqz90r0tmNhog0r/PpWKmrEShJU0wJW6bV0="
+    ],
+    "github.com/vishvananda/netns": [
+      "v0.0.5",
+      "h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zdEY="
+    ],
+    "go.uber.org/atomic": [
+      "v1.12.0",
+      "h1:BvcXdFKuviU4fTL/f+SxdQ5qJX/Jix8pAkgdUcb3XOE="
+    ],
+    "golang.org/x/crypto": [
+      "v0.57.0",
+      "h1:3ZVCjf8Ggz7zneR/EHRVx68Ctf+2pmIMP2UFhh9cC6M="
+    ],
+    "golang.org/x/net": [
+      "v0.60.0",
+      "h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU="
+    ],
+    "golang.org/x/sync": [
+      "v0.23.0",
+      "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk="
+    ],
+    "golang.org/x/sys": [
+      "v0.50.0",
+      "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs="
+    ],
+    "golang.org/x/text": [
+      "v0.42.0",
+      "h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI="
+    ],
+    "golang.zx2c4.com/wireguard/wgctrl": [
+      "v0.0.0-20241231184526-a9ab2273dd10",
+      "h1:3GDAcqdIg1ozBNLgPy4SLT84nfcBjr6rhGtXYtrkWLU="
+    ],
+    "google.golang.org/genproto/googleapis/rpc": [
+      "v0.0.0-20260921155816-b14227669459",
+      "h1:b0xCahf3FK2m2Cv0p4vTozGPWncCvLfwV86UNg8xWU8="
+    ],
+    "google.golang.org/grpc": [
+      "v1.86.0",
+      "h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k="
+    ],
+    "google.golang.org/protobuf": [
+      "v1.36.12",
+      "h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc="
+    ]
+  },
+  "packages": {
+    "netbranch-device-manager": {
+      "active_sha256": {
+        "usr/lib/netbranch/5.0.0/netbranch-device-manager": "a630a6cb01cacb425b3e3592c451818d6eae553e449a84f8e696f32d36edaa02",
+        "usr/lib/systemd/system/netbranch-device-manager.service": "6094426a246a55e4a380039bbddba748ee25681cfce53d49422e8feafece905f",
+        "usr/lib/sysusers.d/netbranch-device-manager.conf": "701f2e5b27453b15fd652649df664fe73c3a01017e52076f38337c0f30c417f9"
+      },
+      "binary": {
+        "go": "go1.26.12",
+        "linked_source_directories": [
+          "client/cmd/mesh-role",
+          "shared/mesh",
+          "shared/mesh/maintenance",
+          "shared/mesh/mobile"
+        ],
+        "main": "client/cmd/mesh-role",
+        "modules": [
+          "github.com/pelletier/go-toml/v2",
+          "golang.org/x/crypto",
+          "golang.org/x/sys",
+          "golang.zx2c4.com/wireguard/wgctrl"
+        ]
+      },
+      "command": "usr/bin/netbranch-device-manager",
+      "controls": {
+        "control": "e9f909a642699d6c99716aa2a873f8846d64a0924bd4f271d952be4bb6506888",
+        "postinst": "ddd1b8aad9b514554662e2a57c31cd8dfb7fd380c1d2c8492b5599d75ec66a9e",
+        "prerm": "7f983ae7cefb71909f5163c1de9f8a37628374cbb0d3bcba53d5b1fb70126283"
+      },
+      "deb_sha256": "2f70f77e7cb2cd8dd7e5fbe0e2686f735cb5f2cdb0b7b8b17d02f168deed5509",
+      "notice_files": 10,
+      "owned_paths": 19,
+      "services": {
+        "device-manager": [
+          "ConditionPathExists=/etc/netbranch/roles/device-manager.toml",
+          "User=nb-device-manager",
+          "LoadCredential=profile:/etc/netbranch/roles/device-manager.toml",
+          "ExecStart=/usr/bin/netbranch-device-manager serve",
+          "CapabilityBoundingSet="
+        ]
+      },
+      "support_files": [
+        "INSTALL.md",
+        "ROLES.md",
+        "SHA256SUMS",
+        "copyright",
+        "roles.json"
+      ]
+    },
+    "netbranch-fleet-updater": {
+      "active_sha256": {
+        "usr/lib/netbranch/5.0.0/netbranch-fleet-updater": "efea38172135e55190b7708fcbd085c6784489b1f49ff3c44e68c7660824b366",
+        "usr/lib/systemd/system/netbranch-fleet-updater.service": "d37e8f3ecd43f64d07f0a12d2af87dfe9768b135b7b63744f153a45e40b5163d",
+        "usr/lib/sysusers.d/netbranch-fleet-updater.conf": "d4fb56e1e36aae0c0e9e9a8daf00e0e2eca94270672434e01351a2243a35dbff"
+      },
+      "binary": {
+        "go": "go1.26.12",
+        "linked_source_directories": [
+          "client/cmd/mesh-role",
+          "shared/mesh",
+          "shared/mesh/maintenance",
+          "shared/mesh/mobile"
+        ],
+        "main": "client/cmd/mesh-role",
+        "modules": [
+          "github.com/pelletier/go-toml/v2",
+          "golang.org/x/crypto",
+          "golang.org/x/sys",
+          "golang.zx2c4.com/wireguard/wgctrl"
+        ]
+      },
+      "command": "usr/bin/netbranch-fleet-updater",
+      "controls": {
+        "control": "16d7f49a6d03b644cd94d75c6a7a00f893fe00b71fffa052ce87ec7081b3360c",
+        "postinst": "d5aeb64e319a42c6450e97c4e12bdba9ba2a98a5501e805b2f4fe313003ebdec",
+        "prerm": "2881716fc20a914b1553747a9ce2f13e65848d08530b21f5372883a8e0ae0be4"
+      },
+      "deb_sha256": "4e98e094a6f5523ce1682552ab200de7c0ed866e478c6eda7eef61b61eab1087",
+      "notice_files": 10,
+      "owned_paths": 19,
+      "services": {
+        "fleet-updater": [
+          "ConditionPathExists=/etc/netbranch/roles/fleet-updater.toml",
+          "User=nb-fleet-updater",
+          "LoadCredential=profile:/etc/netbranch/roles/fleet-updater.toml",
+          "ExecStart=/usr/bin/netbranch-fleet-updater serve",
+          "CapabilityBoundingSet="
+        ]
+      },
+      "support_files": [
+        "INSTALL.md",
+        "ROLES.md",
+        "SHA256SUMS",
+        "copyright",
+        "roles.json"
+      ]
+    },
+    "netbranch-mesh": {
+      "active_sha256": {
+        "usr/lib/netbranch/5.0.0/netbranch-mesh": "c31d87bb32b28b4c2646660f385156d85ebe3368ffecfe2a9a6ee936164818c4",
+        "usr/lib/systemd/system/netbranch-mesh.service": "6d87afce730d41f0692572bb6031d39c4983c6a56207d39d69db59c9f8ed0d7a",
+        "usr/lib/systemd/system/netbranch-readers.service": "40a6495fbfb36e590b7993019b00a925f8ac3f246f3519dc1753951d21b2d942",
+        "usr/lib/sysusers.d/netbranch-mesh.conf": "5825e86904c5bc09bc737ab0c4eeaa2a4303016bae215d2a31a9d016a201a8b9",
+        "usr/lib/tmpfiles.d/netbranch-mesh.conf": "99a92341f7a74ebd6b7f6046146e3ad9a477d8b762bf8e96b13bb55f6fb9ec97"
+      },
+      "binary": {
+        "go": "go1.26.12",
+        "linked_source_directories": [
+          "management/server/mesh",
+          "management/server/mesh/exchange",
+          "management/server/mesh/feed",
+          "management/tools/mesh",
+          "shared/mesh"
+        ],
+        "main": "management/tools/mesh",
+        "modules": [
+          "github.com/cespare/xxhash/v2",
+          "github.com/google/uuid",
+          "github.com/jackc/pgpassfile",
+          "github.com/jackc/pgservicefile",
+          "github.com/jackc/pgx/v5",
+          "github.com/jackc/puddle/v2",
+          "github.com/pelletier/go-toml/v2",
+          "github.com/redis/go-redis/v9",
+          "go.uber.org/atomic",
+          "golang.org/x/crypto",
+          "golang.org/x/sync",
+          "golang.org/x/sys",
+          "golang.org/x/text",
+          "golang.zx2c4.com/wireguard/wgctrl"
+        ]
+      },
+      "command": "usr/bin/netbranch-mesh",
+      "controls": {
+        "control": "3548b9a282a9c5ec14c99a1fb903a3e05e7d6be64775a8ac11fd6e7fb0059a73",
+        "postinst": "2f938e0cdb8ee408cd222a0e6f5ae6114faf775ac6108c218443940574107b17",
+        "prerm": "370fdbc6ce1c9f1f849d7d8e6b6e284db8241a2b6a1eb97c680d28291947816e"
+      },
+      "deb_sha256": "b4ed381633cc21e4c11996e94c2f80a17c6acd8dcbf3bbbcd521c459325db316",
+      "notice_files": 22,
+      "owned_paths": 35,
+      "services": {
+        "mesh": [
+          "ConditionPathExists=/etc/netbranch/mesh/coordinator/runtime.toml",
+          "User=netbranch-mesh",
+          "ExecStartPre=/usr/bin/netbranch-mesh verify /etc/netbranch/mesh/coordinator/runtime.toml",
+          "ExecStart=/usr/bin/netbranch-mesh serve /etc/netbranch/mesh/coordinator/runtime.toml",
+          "CapabilityBoundingSet=CAP_NET_BIND_SERVICE"
+        ],
+        "readers": [
+          "ConditionPathExists=/etc/netbranch/mesh/readers/readers.toml",
+          "User=netbranch-readers",
+          "ExecStart=/usr/bin/netbranch-mesh readers /etc/netbranch/mesh/readers/readers.toml",
+          "CapabilityBoundingSet="
+        ]
+      },
+      "support_files": [
+        "AGPL-3",
+        "INSTALL.md",
+        "README.md",
+        "SHA256SUMS",
+        "copyright",
+        "roles.json",
+        "roles.sql"
+      ]
+    },
+    "netbranch-mesh-agent": {
+      "active_sha256": {
+        "usr/lib/netbranch/5.0.0/netbranch-mesh-agent": "c79b89a84ace41647deb0139e8d26fb77d530a36b99c78a2134eddba8431df4b",
+        "usr/lib/systemd/system/netbranch-human-client.service": "2e7827c34404208e674f8bff3ecef9a03cf09639744db26c0c2130ff5878a0b0",
+        "usr/lib/systemd/system/netbranch-machine-client.service": "cdcc74fc332f16a9f31e0c605cb95d3619b483cba4e483226d79b6f5170f0cab",
+        "usr/lib/systemd/system/netbranch-station-agent.service": "d3b1b969b4a0adaffccfccc98e2a198a032b7f599b07a2c24a8de308c5bcd5fa",
+        "usr/sbin/netbranch-mesh-resolver": "7bfaf99fa6d16d32db2bacbde4019498588af8cb584126818a46edb339f59ddc"
+      },
+      "binary": {
+        "go": "go1.26.12",
+        "linked_source_directories": [
+          "client/cmd/mesh-agent",
+          "client/internal/leaseguard",
+          "client/internal/meshagent",
+          "client/internal/routemanager/routed",
+          "shared/management/endpoint",
+          "shared/management/networkmap/routed",
+          "shared/management/proto",
+          "shared/mesh"
+        ],
+        "main": "client/cmd/mesh-agent",
+        "modules": [
+          "github.com/godbus/dbus/v5",
+          "github.com/google/nftables",
+          "github.com/google/uuid",
+          "github.com/mdlayher/genetlink",
+          "github.com/mdlayher/netlink",
+          "github.com/mdlayher/socket",
+          "github.com/pelletier/go-toml/v2",
+          "github.com/vishvananda/netlink",
+          "github.com/vishvananda/netns",
+          "golang.org/x/crypto",
+          "golang.org/x/net",
+          "golang.org/x/sync",
+          "golang.org/x/sys",
+          "golang.org/x/text",
+          "golang.zx2c4.com/wireguard/wgctrl",
+          "google.golang.org/genproto/googleapis/rpc",
+          "google.golang.org/grpc",
+          "google.golang.org/protobuf"
+        ]
+      },
+      "command": "usr/bin/netbranch-mesh-agent",
+      "controls": {
+        "control": "e2b34b8a57d66133118b52bbff021a37067f7465d45bb521d3c8c171971882cf",
+        "postinst": "534935b83d01769a6352cc68c446089f25a0717434b39f36b7f469bc5be6cb65",
+        "prerm": "8334306aa070be8eab3ccce66fa6073a11a9cf141df917de6d8df44dc5b44201"
+      },
+      "deb_sha256": "385e24f056686b4cfbea9aede0c9d56fe7cb8f6c94241d53bdd832e364d5b667",
+      "notice_files": 30,
+      "owned_paths": 44,
+      "services": {
+        "human-client": [
+          "ConditionPathExists=/etc/netbranch/human-client.toml",
+          "ConditionPathExists=!/etc/netbranch/machine-client.toml",
+          "ConditionPathExists=!/etc/netbranch/station-agent.toml",
+          "ConditionPathExists=/etc/unbound/unbound.conf.d/netbranch.conf",
+          "User=root",
+          "ExecStopPost=/usr/bin/rm -f /run/netbranch-dns/active.conf",
+          "ExecStart=/usr/bin/netbranch-mesh-agent -config /etc/netbranch/human-client.toml -action run",
+          "CapabilityBoundingSet=CAP_NET_ADMIN CAP_CHOWN"
+        ],
+        "machine-client": [
+          "ConditionPathExists=/etc/netbranch/machine-client.toml",
+          "ConditionPathExists=!/etc/netbranch/human-client.toml",
+          "ConditionPathExists=!/etc/netbranch/station-agent.toml",
+          "ConditionPathExists=/etc/unbound/unbound.conf.d/netbranch.conf",
+          "User=root",
+          "ExecStopPost=/usr/bin/rm -f /run/netbranch-dns/active.conf",
+          "ExecStart=/usr/bin/netbranch-mesh-agent -config /etc/netbranch/machine-client.toml -action run",
+          "CapabilityBoundingSet=CAP_NET_ADMIN CAP_CHOWN"
+        ],
+        "station-agent": [
+          "ConditionPathExists=/etc/netbranch/station-agent.toml",
+          "ConditionPathExists=!/etc/netbranch/machine-client.toml",
+          "ConditionPathExists=!/etc/netbranch/human-client.toml",
+          "ConditionPathExists=/etc/unbound/unbound.conf.d/netbranch.conf",
+          "User=root",
+          "ExecStopPost=/usr/bin/rm -f /run/netbranch-dns/active.conf",
+          "ExecStart=/usr/bin/netbranch-mesh-agent -config /etc/netbranch/station-agent.toml -action run",
+          "CapabilityBoundingSet=CAP_NET_ADMIN CAP_CHOWN"
+        ]
+      },
+      "support_files": [
+        "AGENT.md",
+        "ENDPOINTS.md",
+        "INSTALL.md",
+        "SHA256SUMS",
+        "copyright",
+        "netbranch.conf",
+        "roles.json",
+        "unbound.apparmor"
+      ]
+    },
+    "netbranch-mobile-client": {
+      "active_sha256": {
+        "usr/lib/netbranch/5.0.0/netbranch-mobile-client": "fc2e62872130edd0ab52125304b7c51181458fa818e2e44c2e47da18b909322a",
+        "usr/lib/systemd/system/netbranch-mobile-client.service": "8345c03dcdf74a4260118c941da74668560efe43ff595ef42d11f0db360b7dca",
+        "usr/lib/sysusers.d/netbranch-mobile-client.conf": "e011bdf802dffd8e1226be3fc5ed5d2e45ad278be691fe659b21d1e61b5868ce"
+      },
+      "binary": {
+        "go": "go1.26.12",
+        "linked_source_directories": [
+          "client/cmd/mesh-role",
+          "shared/mesh",
+          "shared/mesh/maintenance",
+          "shared/mesh/mobile"
+        ],
+        "main": "client/cmd/mesh-role",
+        "modules": [
+          "github.com/pelletier/go-toml/v2",
+          "golang.org/x/crypto",
+          "golang.org/x/sys",
+          "golang.zx2c4.com/wireguard/wgctrl"
+        ]
+      },
+      "command": "usr/bin/netbranch-mobile-client",
+      "controls": {
+        "control": "f61be0132175a4bfbcae3290cf333353916565e0c4c4f3f4586dc7fe9cf4ab9e",
+        "postinst": "7c612a469c4906c94d02bc44f1ece5effb4561654c19fd2462e3b362ea6524ea",
+        "prerm": "1cd0855827a425aa499114ec8f5d125851457af1d3b4f8eece8c7001338eb364"
+      },
+      "deb_sha256": "73b29a6b374d3efddddc0a5d7d36c934db9ede22b649a558b4c372a294b68a72",
+      "notice_files": 10,
+      "owned_paths": 19,
+      "services": {
+        "mobile-client": [
+          "ConditionPathExists=/etc/netbranch/roles/mobile-client.toml",
+          "User=nb-mobile-client",
+          "LoadCredential=profile:/etc/netbranch/roles/mobile-client.toml",
+          "ExecStart=/usr/bin/netbranch-mobile-client serve",
+          "CapabilityBoundingSet="
+        ]
+      },
+      "support_files": [
+        "INSTALL.md",
+        "ROLES.md",
+        "SHA256SUMS",
+        "copyright",
+        "roles.json"
+      ]
+    },
+    "netbranch-request": {
+      "active_sha256": {
+        "usr/lib/netbranch/5.0.0/netbranch-request": "85a672024483605ca88f624455eb7a4097b039da282f1423ad31b6dacbbf270b"
+      },
+      "binary": {
+        "source": "infrastructure_files/native/mesh/request.cpp"
+      },
+      "command": "usr/bin/netbranch-request",
+      "controls": {
+        "control": "d2ce2d235a290fe260b5aa7d2c14f5ff08ada3f5229716157befd9000f4a54c2"
+      },
+      "deb_sha256": "b6ecbe7a2c451bbd75375830356e5b18ca1b9913c9c989613c2c20efbe08eccc",
+      "notice_files": 3,
+      "owned_paths": 9,
+      "services": {},
+      "support_files": [
+        "INSTALL.md",
+        "SHA256SUMS",
+        "copyright",
+        "roles.json"
+      ]
+    }
+  },
+  "scope": "Static Debian archive and explicit dispatch checks. Descriptor names persist in the shared protobuf package. No runtime reachability proof, dependency call graph or claim of identical coordinator behavior.",
+  "source_manifest_sha256": {
+    "current": "47074f08953dc699d266fa3e2154a41e8495723fb826d6305128befe87688f90",
+    "guest": "8f1804b37e5e5144854019a3479fe736402ac2973abed4426c97ec4d3d67f3f9"
+  }
+}
