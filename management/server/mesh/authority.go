@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"math/big"
 	"net/http"
@@ -31,10 +32,33 @@ type jwk struct {
 	Y     string `json:"y"`
 }
 type keySet struct {
+	Issuer  string
 	Epoch   int64
 	Digest  string
 	Keys    map[string]*ecdsa.PublicKey
 	Fetched time.Time
+}
+
+// Match the published ES256 signing identifier profile in bytes.
+func signingID(kid string) bool {
+	if len(kid) < 1 || len(kid) > 128 {
+		return false
+	}
+	for i := range len(kid) {
+		if kid[i] < 0x21 || kid[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+// Require the same current issuer and configured floor at every use. The
+// transaction also applies the potentially higher durable database floor.
+func (k keySet) current(a Authority, now time.Time) bool {
+	return len(k.Keys) != 0 && k.Issuer == a.Issuer && a.JWKSEpoch > 0 &&
+		(k.Epoch > a.JWKSEpoch || k.Epoch == a.JWKSEpoch && k.Digest == a.JWKSDigest) &&
+		!k.Fetched.IsZero() && !k.Fetched.After(now) && now.Sub(k.Fetched) < 300*time.Second &&
+		now.UnixMilli() < a.ValidUntil
 }
 
 func segment(value string) []byte {
@@ -63,11 +87,11 @@ func publication(a Authority, headers http.Header, b []byte) (keySet, error) {
 		one("X-WAVE-JWKS-Purpose") != "sig" || one("X-WAVE-JWKS-Version") != "1" {
 		return keySet{}, ErrDenied
 	}
-	result := keySet{Epoch: epoch, Digest: h, Keys: make(map[string]*ecdsa.PublicKey)}
+	result := keySet{Issuer: a.Issuer, Epoch: epoch, Digest: h, Keys: make(map[string]*ecdsa.PublicKey)}
 	last := ""
 	for _, j := range keys.Keys {
 		x, y := segment(j.X), segment(j.Y)
-		if j.KID <= last || !label(j.KID) || strings.ContainsAny(j.KID, " \t") || j.KTY != "EC" || j.Alg != "ES256" || j.Use != "sig" ||
+		if j.KID <= last || !signingID(j.KID) || j.KTY != "EC" || j.Alg != "ES256" || j.Use != "sig" ||
 			j.Curve != "P-256" || len(x) != 32 || len(y) != 32 {
 			return keySet{}, ErrDenied
 		}
@@ -119,7 +143,7 @@ func (a Authority) fetch(ctx context.Context) (keySet, error) {
 	return k, e
 }
 func (a Authority) observe(ctx context.Context, tx pgx.Tx, k keySet) error {
-	if len(k.Keys) == 0 || k.Fetched.IsZero() || time.Since(k.Fetched) > 300*time.Second {
+	if !k.current(a, time.Now()) {
 		return ErrDenied
 	}
 	row, e := tx.Exec(ctx, `UPDATE mesh.authority SET jwks_epoch=$2,jwks_sha256=$3
@@ -202,8 +226,7 @@ func verifyCLI(a Authority, k keySet, compact, peerDigest string, now time.Time)
 		Username string   `json:"preferred_username"`
 		Groups   []string `json:"groups"`
 	}
-	if len(compact) > 7168 || !digest(peerDigest) || k.Fetched.After(now) || now.Sub(k.Fetched) > 300*time.Second ||
-		a.ValidUntil <= now.UnixMilli() {
+	if len(compact) > 7168 || !digest(peerDigest) || !k.current(a, now) {
 		return CLIClaims{}, ErrDenied
 	}
 	parts := strings.Split(compact, ".")
@@ -212,8 +235,24 @@ func verifyCLI(a Authority, k keySet, compact, peerDigest string, now time.Time)
 	}
 	sig := segment(parts[2])
 	sum := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
-	if len(sig) != 64 || !verifySignature(k.Keys[hdr.ID], sum[:], sig) || exchange.Decode(segment(parts[1]), &payload) != nil ||
-		payload.Username == "" || len(payload.Groups) > 64 {
+	raw := segment(parts[1])
+	if len(sig) != 64 || !verifySignature(k.Keys[hdr.ID], sum[:], sig) || exchange.Decode(raw, &payload) != nil ||
+		payload.Username == "" || strings.ContainsRune(payload.Username, 0) || strings.ContainsRune(payload.Name, 0) ||
+		strings.ContainsRune(payload.Email, 0) || payload.Groups == nil || len(payload.Groups) > 64 {
+		return CLIClaims{}, ErrDenied
+	}
+	seen := make(map[string]bool, len(payload.Groups))
+	for _, group := range payload.Groups {
+		if group == "" || strings.ContainsRune(group, 0) || seen[group] {
+			return CLIClaims{}, ErrDenied
+		}
+		seen[group] = true
+	}
+	// Decode already refuses duplicate, unknown, missing required and null
+	// fields. Distinguish omitted optional fields from explicit zero values.
+	var present map[string]json.RawMessage
+	if json.Unmarshal(raw, &present) != nil || present["name"] != nil && payload.Name == "" ||
+		present["previous_jti"] != nil && payload.Predecessor == "" || present["auth_time"] != nil && payload.AuthTime == 0 {
 		return CLIClaims{}, ErrDenied
 	}
 	p := payload.CLIClaims
