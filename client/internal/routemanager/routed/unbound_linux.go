@@ -1,4 +1,4 @@
-// unbound_linux.go|client/internal/routemanager/routed/unbound_linux.go|rev 5.0.0
+// unbound_linux.go|client/internal/routemanager/routed/unbound_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package routed
@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -198,11 +199,43 @@ func (d *ResolvedDNS) render(m *rpc.DNSConfig) ([]byte, []string, error) {
 	return buf.Bytes(), order, nil
 }
 
+// Use the dedicated local Unbound socket. Keep unbound-checkconf before
+// reload, and verify both live views. No input from the plan selects a
+// command, a socket or a response limit.
 func control(ctx context.Context, op string) (string, error) {
-	cmd := exec.CommandContext(ctx, "/usr/sbin/unbound-control", "-s", "/run/unbound.ctl", op)
-	cmd.Env = []string{"LC_ALL=C"}
-	b, e := cmd.Output()
-	if e != nil || len(b) > 1<<20 {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	c, err := (&net.Dialer{}).DialContext(ctx, "unix", "/run/unbound.ctl")
+	if err != nil {
+		return "", errDNS
+	}
+	defer c.Close()
+	return queryControl(ctx, c, op)
+}
+
+func queryControl(ctx context.Context, c net.Conn, op string) (string, error) {
+	switch op {
+	case "reload", "list_forwards", "list_local_zones", "list_local_data":
+	default:
+		return "", errDNS
+	}
+	deadline, ok := ctx.Deadline()
+	if !ok || ctx.Err() != nil || c.SetDeadline(deadline) != nil {
+		return "", errDNS
+	}
+	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
+	defer stop()
+	// Unbound protocol 1 separates the version from the command
+	// with a space, then adds a leading space for each argument.
+	frame := "UBCT1  " + op + "\n"
+	if n, e := io.WriteString(c, frame); e != nil || n != len(frame) {
+		return "", errDNS
+	}
+	const limit = 1 << 20
+	b, e := io.ReadAll(io.LimitReader(c, limit+1))
+	if e != nil || ctx.Err() != nil || len(b) > limit || bytes.HasPrefix(b, []byte("error")) ||
+		bytes.IndexByte(b, 0) >= 0 || len(b) > 0 && b[len(b)-1] != '\n' ||
+		op == "reload" && string(b) != "ok\n" || op == "list_local_zones" && len(b) == 0 {
 		return "", errDNS
 	}
 	return string(b), nil

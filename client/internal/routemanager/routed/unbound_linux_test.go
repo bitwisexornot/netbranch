@@ -1,4 +1,4 @@
-// unbound_linux_test.go|client/internal/routemanager/routed/unbound_linux_test.go|rev 5.0.0
+// unbound_linux_test.go|client/internal/routemanager/routed/unbound_linux_test.go|rev 5.0.1
 //go:build linux && !android
 
 package routed
@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
 	"net"
 	"net/netip"
 	"strings"
@@ -122,4 +123,57 @@ func TestStationLocalZone(t *testing.T) {
 		t.Fatal("restore", e)
 	}
 	lookup("app.west.wavenet.lan", false)
+}
+
+func TestBoundedResolverControl(t *testing.T) {
+	for _, tc := range []struct {
+		name, op, answer string
+		valid            bool
+	}{
+		{"reload", "reload", "ok\n", true},
+		{"empty forwards", "list_forwards", "", true},
+		{"live zones", "list_local_zones", "wavenet.lan. static\n", true},
+		{"local records", "list_local_data", "host.wavenet.lan. 60 IN A 10.0.0.1\n", true},
+		{"empty reload", "reload", "", false},
+		{"unknown reload", "reload", "failed\n", false},
+		{"server error", "list_forwards", "error failed\n", false},
+		{"missing guard", "list_local_zones", "", false},
+		{"partial", "list_local_data", "abc", false},
+		{"nul", "list_local_data", "a\x00b\n", false},
+		{"too large", "list_forwards", strings.Repeat("a", 1<<20) + "\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			a, b := net.Pipe()
+			defer a.Close()
+			sent := make(chan string, 1)
+			go func() {
+				defer b.Close()
+				frame := make([]byte, len("UBCT1  \n")+len(tc.op))
+				n, _ := io.ReadFull(b, frame)
+				sent <- string(frame[:n])
+				_, _ = io.WriteString(b, tc.answer)
+			}()
+			got, e := queryControl(ctx, a, tc.op)
+			a.Close()
+			if <-sent != "UBCT1  "+tc.op+"\n" || (e == nil) != tc.valid || tc.valid && got != tc.answer || !tc.valid && got != "" {
+				t.Fatal("invalid control response handling")
+			}
+		})
+	}
+	a, b := net.Pipe()
+	defer a.Close()
+	defer b.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	for _, op := range []string{"flush", "reload\nlist_forwards", "list_forwards "} {
+		if _, e := queryControl(ctx, a, op); !errors.Is(e, errDNS) {
+			t.Fatal("unexpected command accepted")
+		}
+	}
+	go func() { var one [1]byte; _, _ = b.Read(one[:]); cancel() }()
+	if _, e := queryControl(ctx, a, "reload"); !errors.Is(e, errDNS) || !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatal("cancellation ignored")
+	}
 }
