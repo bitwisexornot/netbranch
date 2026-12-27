@@ -1,0 +1,11 @@
+<!-- README.md|shared/mesh/maintenance/README.md|rev 5.0.0 -->
+
+# Application release contract
+
+The offline publisher signs the bytes returned by `Manifest.SigningBytes` using its independent Ed25519 release key. Encode the envelope with Go's canonical typed JSON encoding without a trailing newline. Verification pins the provisioned public key, network, role, exact contract and schema digests, platform, release sequence and 5.0 patch line. A manifest lists the single application binary for the provisioned role, followed optionally by the matching TOML file. The worker controller, its trust files, unit definition, OS and boot selection remain outside this file set.
+
+The issuer of a maintenance approval must bind it to the WAVE administrator decision and action. Persist each job mutation, owner fence, immutable operation digest and audit event under the deployment and site locks before dispatch. A reservation occupies the site through receipt reconciliation, even on timeout. Advance only after the required canaries and earlier waves complete. Before activation, require the current writer's decision for the exact lease, a healthy other arm and quiesced workloads.
+
+Use a separate, empty, privately owned Linux directory on the same filesystem as the application generations. Open one worker per site arm. The worker locks this directory, verifies signed content, uses a hidden partial directory for resumable copies, then publishes immutable digest-named generations. The protected state records the pending operation and monotonic floor before the current application link changes. The worker rechecks the local artifact and the live authorization on recovery. A failed application health check can restore a still-trusted prior artifact under the same deployment and schema. Failed recovery isolates the arm. Its release floor stays raised.
+
+The application host must supply a fixed role-to-unit mapping, a bounded authenticated content reader, WAVE approval verification, workload drain evidence, service identity and route health checks, isolation and durable job persistence. The package tests exercise a local filesystem and synthetic service adapter. They do not start privileged units or establish installed rollout qualification.
