@@ -118,6 +118,11 @@ func (c profile) cluster() mesh.Cluster {
 }
 func (p paths) load() (profile, *x509.CertPool, error) {
 	c := profile{MTU: 1380, Port: 51820, Attempt: 2000, Refresh: 4000}
+	// A human login may need to wait for a complete issuance poll.
+	// An explicit commissioned attempt budget always takes precedence.
+	if p.role == mesh.Human {
+		c.Attempt = 5000
+	}
 	if decode(p.config, &c) != nil || !c.valid(p) {
 		return profile{}, nil, errConfig
 	}
@@ -376,42 +381,117 @@ func (d device) public() map[string]string {
 }
 
 type checkpoint struct {
-	Contract     string         `toml:"contract"`
-	Installation string         `toml:"installation_id"`
-	Network      string         `toml:"network_id"`
-	Cluster      string         `toml:"cluster_id"`
-	Authority    string         `toml:"authority_id"`
-	Site         string         `toml:"site_id"`
-	Interface    string         `toml:"interface"`
-	UID          uint32         `toml:"operator_uid"`
-	Generation   uint64         `toml:"generation"`
-	Serial       uint64         `toml:"serial"`
-	Epoch        uint64         `toml:"epoch"`
-	Cursor       uint64         `toml:"cursor"`
-	Protected    []netip.Prefix `toml:"protected"`
-	Enrolled     int64          `toml:"enrolled_revision"`
-	Recovery     string         `toml:"uncertain_enrollment,omitempty"`
-	Pending      string         `toml:"pending_operation,omitempty"`
-	Kind         string         `toml:"pending_action,omitempty"`
-	PendingUntil int64          `toml:"pending_until_ms,omitempty"`
-	Grant        mesh.PeerGrant `toml:"grant,omitempty"`
+	Contract           string         `toml:"contract"`
+	Installation       string         `toml:"installation_id"`
+	Network            string         `toml:"network_id"`
+	Cluster            string         `toml:"cluster_id"`
+	Authority          string         `toml:"authority_id"`
+	Site               string         `toml:"site_id"`
+	Interface          string         `toml:"interface"`
+	UID                uint32         `toml:"operator_uid"`
+	Generation         uint64         `toml:"generation"`
+	Serial             uint64         `toml:"serial"`
+	Epoch              uint64         `toml:"epoch"`
+	Cursor             uint64         `toml:"cursor"`
+	Protected          []netip.Prefix `toml:"protected"`
+	Enrolled           int64          `toml:"enrolled_revision"`
+	CredentialBinding  string         `toml:"credential_binding,omitempty"`
+	CredentialRevision int64          `toml:"credential_revision,omitempty"`
+	Recovery           string         `toml:"uncertain_enrollment,omitempty"`
+	Pending            string         `toml:"pending_operation,omitempty"`
+	Kind               string         `toml:"pending_action,omitempty"`
+	PendingUntil       int64          `toml:"pending_until_ms,omitempty"`
+	Grant              mesh.PeerGrant `toml:"grant,omitempty"`
+}
+
+// Credential changes are accepted only with a new approved revision. A
+// pending proof must be reconciled under the profile which produced it.
+func (c profile) credentialBinding() string {
+	if c.Revision == 0 {
+		return ""
+	}
+	b, _ := json.Marshal([]any{mesh.Contract, c.Credential, c.Subject, c.Revision})
+	return fingerprint(b)
+}
+
+func validGrant(g mesh.PeerGrant) bool {
+	ip, e := netip.ParseAddr(g.Address)
+	return e == nil && ip.Is4() && mesh.ValidatePrefix(netip.PrefixFrom(ip, 32)) == nil &&
+		mesh.ValidID(g.PeerID) && waveID(g.Generation) && g.Cutoff > 0
+}
+
+// A durable operation ID, action and expiration form one record. Accepting
+// a torn record here could repeat first enrollment or drop a replay floor.
+func (v checkpoint) consistent(c profile, d device, role mesh.Role) bool {
+	if v.Serial == 0 {
+		if v.Generation != 0 || v.Epoch != 0 || v.Cursor != 0 || len(v.Protected) != 0 {
+			return false
+		}
+	} else if v.Generation == 0 || v.Epoch == 0 || v.Cursor == 0 || len(v.Protected) == 0 {
+		return false
+	}
+	if v.Pending == "" {
+		if v.Kind != "" || v.PendingUntil != 0 {
+			return false
+		}
+	} else if !mesh.ValidID(v.Pending) || v.PendingUntil <= 0 {
+		return false
+	}
+	hasGrant := v.Grant != (mesh.PeerGrant{})
+	if hasGrant && !validGrant(v.Grant) {
+		return false
+	}
+	if role == mesh.Human {
+		return v.Enrolled == 0 && v.CredentialRevision == 0 && v.CredentialBinding == "" && v.Recovery == "" &&
+			(v.Pending == "" || v.Kind == "login" || v.Kind == "renew" && hasGrant)
+	}
+	if v.Enrolled < 0 || v.Enrolled > v.CredentialRevision || v.CredentialRevision <= 0 || v.CredentialRevision > c.Revision || hasGrant != (v.Enrolled > 0) ||
+		hasGrant && v.Grant.PeerID != d.id.Peer || v.Serial > 0 && !hasGrant {
+		return false
+	}
+	if v.Recovery != "" && (v.Enrolled != 0 || !mesh.ValidID(v.Recovery) || v.Recovery == v.Pending) {
+		return false
+	}
+	digest, err := hex.DecodeString(v.CredentialBinding)
+	if err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != v.CredentialBinding {
+		return false
+	}
+	if v.CredentialRevision == c.Revision {
+		if v.CredentialBinding != c.credentialBinding() {
+			return false
+		}
+	} else if v.Enrolled == 0 || v.Pending != "" {
+		return false
+	}
+	if v.Pending == "" {
+		return true
+	}
+	if v.Enrolled == 0 && v.Recovery == "" {
+		return v.Kind == "machine_enroll"
+	}
+	return v.Kind == "machine_connect"
 }
 
 func (p paths) checkpoint(c profile, d device) (checkpoint, error) {
-	state := checkpoint{Contract: mesh.Contract, Installation: d.id.Installation, Network: c.Network, Cluster: c.Cluster, Authority: c.Authority, Site: c.Site, Interface: c.Interface, UID: c.UID}
+	state := checkpoint{Contract: mesh.Contract, Installation: d.id.Installation, Network: c.Network, Cluster: c.Cluster, Authority: c.Authority, Site: c.Site, Interface: c.Interface, UID: c.UID, CredentialBinding: c.credentialBinding(), CredentialRevision: c.Revision}
 	var v checkpoint
-	e := decode(p.state+"/checkpoint.toml", &v)
-	if e == nil && v.Contract == mesh.Contract && v.Installation == d.id.Installation && v.Network == "" && v.Serial == 0 && v.Enrolled == 0 && v.Pending == "" {
+	if decode(p.state+"/checkpoint.toml", &v) != nil || v.Contract != state.Contract || v.Installation != state.Installation {
+		return checkpoint{}, errState
+	}
+	if v.Network == "" {
+		if v.Cluster != "" || v.Authority != "" || v.Site != "" || v.Interface != "" || v.UID != 0 ||
+			v.Enrolled != 0 || v.CredentialRevision != 0 || v.CredentialBinding != "" || v.Recovery != "" || v.Serial != 0 || v.Generation != 0 || v.Cursor != 0 || v.Epoch != 0 ||
+			len(v.Protected) != 0 || v.Pending != "" || v.Kind != "" || v.PendingUntil != 0 || v.Grant != (mesh.PeerGrant{}) {
+			return checkpoint{}, errState
+		}
 		return state, p.save(state)
 	}
-	if e != nil || v.Contract != state.Contract || v.Installation != state.Installation || v.Network != c.Network || v.Cluster != c.Cluster || v.Authority != c.Authority || v.Site != c.Site || v.Interface != c.Interface || v.UID != c.UID ||
-		v.Enrolled < 0 || v.Enrolled > c.Revision || v.Pending != "" && !mesh.ValidID(v.Pending) ||
-		v.Recovery != "" && (v.Enrolled != 0 || p.role == mesh.Human || !mesh.ValidID(v.Recovery)) ||
-		v.Serial > 0 && (v.Generation == 0 || v.Epoch == 0 || v.Cursor == 0 || len(v.Protected) == 0) {
+	if v.Network != c.Network || v.Cluster != c.Cluster || v.Authority != c.Authority || v.Site != c.Site || v.Interface != c.Interface || v.UID != c.UID || !v.consistent(c, d, p.role) {
 		return checkpoint{}, errState
 	}
 	return v, nil
 }
+
 func (p paths) save(v checkpoint) error { return save(p.state+"/checkpoint.toml", &v, false) }
 
 type visibleSite struct {

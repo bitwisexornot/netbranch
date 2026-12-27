@@ -21,13 +21,15 @@ import (
 )
 
 type command struct {
-	action  string
-	confirm string
-	pid     int32
-	token   []byte
-	reply   chan status
+	action   string
+	expected string
+	confirm  string
+	pid      int32
+	token    []byte
+	reply    chan status
 }
 type status struct {
+	GrantHash  string `json:"grant_sha256,omitempty"`
 	Attended   bool   `json:"attended,omitempty"`
 	Continuity string `json:"continuity,omitempty"`
 	NextProbe  int64  `json:"next_probe_ms,omitempty"`
@@ -73,7 +75,29 @@ func (a *agent) pins() *pins {
 
 var errSelection = errors.New("commissioned selection differs from confirmation")
 
+// GrantHash identifies an issued grant without publishing a bearer or a subject.
+// The service loop compares it immediately before changing local state. A
+// concurrent login with the same endpoint and expiry has a different value.
+func (a *agent) grantHash() string {
+	if a.role != mesh.Human || a.state.Grant.Generation == "" {
+		return ""
+	}
+	return fingerprint([]byte(a.state.Grant.Generation))
+}
+
+func validPin(pin string) bool {
+	b, err := hex.DecodeString(pin)
+	return err == nil && len(b) == sha256.Size && hex.EncodeToString(b) == pin
+}
+
+func guarded(action string) bool {
+	return action == "renew" || action == "connect" || action == "logout"
+}
+
 func (a *agent) execute(ctx context.Context, cmd command) error {
+	if cmd.expected != "" && (cmd.confirm == "" || !guarded(cmd.action) || cmd.expected != a.grantHash()) {
+		return errSelection
+	}
 	if cmd.confirm != "" && (a.role != mesh.Human || cmd.confirm != a.pins().Confirm) {
 		return errSelection
 	}
@@ -94,7 +118,7 @@ func (a *agent) status(err error) status {
 	c := a.profile
 	s := status{OK: err == nil, Result: reason(err), Role: c.Role, Location: c.Location, Network: c.Network, Authority: c.Authority, Site: c.Site,
 		PeerDigest: a.device.public()["peer_sha256"], Origin: origin, State: a.reason, Generation: a.state.Generation, Serial: a.state.Serial,
-		GrantUntil: a.state.Grant.Cutoff, Deadline: a.deadline, Pending: a.state.Pending}
+		GrantHash: a.grantHash(), GrantUntil: a.state.Grant.Cutoff, Deadline: a.deadline, Pending: a.state.Pending}
 	if !changed.IsZero() {
 		s.Changed = changed.UnixMilli()
 	}
@@ -175,7 +199,7 @@ func (a *agent) command(ctx context.Context, action string, token []byte) error 
 			return e
 		}
 		if e = a.grant(ctx, origin, action, token); e != nil {
-			if a.state.Pending != "" || errors.Is(e, mesh.ErrIdentity) {
+			if a.state.Pending != "" || errors.Is(e, mesh.ErrIdentity) || errors.Is(e, mesh.ErrDenied) {
 				a.want, a.attended = false, false
 				if e := a.withdraw(); e != nil {
 					return errState
@@ -271,6 +295,8 @@ func listenCommands(ctx context.Context, path string, uid uint32) (<-chan comman
 	return commands, func() { cancel(); _ = listener.Close() }, nil
 }
 
+const controlPacket = 7168 + 1 + 16 + 2*(1+sha256.Size*2) + 1
+
 func receive(ctx context.Context, c *net.UnixConn, uid uint32, commands chan<- command) {
 	caller, e := peer(c)
 	if e != nil || caller.Uid != uid && caller.Uid != 0 {
@@ -279,25 +305,27 @@ func receive(ctx context.Context, c *net.UnixConn, uid uint32, commands chan<- c
 	if c.SetReadDeadline(time.Now().Add(2*time.Second)) != nil {
 		return
 	}
-	buf := make([]byte, 7280)
+	buf := make([]byte, controlPacket)
 	n, e := c.Read(buf)
 	if e != nil || n == 0 || n == len(buf) {
 		clear(buf)
 		return
 	}
 	op, token, ok := bytes.Cut(buf[:n], []byte{'\n'})
-	if !ok || len(op) > 81 || len(token) > 7168 {
+	if !ok || len(op) > 16+2*(1+sha256.Size*2) || len(token) > 7168 {
 		clear(buf)
 		return
 	}
 	name, confirmation, present := bytes.Cut(op, []byte{' '})
+	confirmation, expected, guardedRequest := bytes.Cut(confirmation, []byte{' '})
 	action := string(name)
-	if caller.Uid != uid && action != "status" && action != "pins" || (action == "login" || action == "renew") != (len(token) > 0) ||
-		present && (len(confirmation) != 64 || !confirmable(action)) {
+	if guardedRequest && (!guarded(action) || !validPin(string(expected))) ||
+		caller.Uid != uid && action != "status" && action != "pins" || (action == "login" || action == "renew") != (len(token) > 0) ||
+		present && (!validPin(string(confirmation)) || !confirmable(action)) {
 		clear(buf)
 		return
 	}
-	cmd := command{action: action, confirm: string(confirmation), pid: caller.Pid, token: token, reply: make(chan status, 1)}
+	cmd := command{action: action, expected: string(expected), confirm: string(confirmation), pid: caller.Pid, token: token, reply: make(chan status, 1)}
 	select {
 	case commands <- cmd:
 	case <-ctx.Done():
@@ -315,16 +343,20 @@ func receive(ctx context.Context, c *net.UnixConn, uid uint32, commands chan<- c
 
 // Local CLI exchanges exactly one packet in each direction. It does not
 // need read access to the daemon profile, signing keys or credential files.
-func (p paths) control(action, confirm string, in io.Reader, out io.Writer) error {
+func (p paths) control(action, confirm, expected string, in io.Reader, out io.Writer) error {
 	if !secureDir(p.runtime, 0755) {
 		return errState
 	}
-	packet := make([]byte, 0, 7280)
+	packet := make([]byte, 0, controlPacket)
 	defer clear(packet[:cap(packet)])
 	packet = append(packet, action...)
 	if confirm != "" {
 		packet = append(packet, ' ')
 		packet = append(packet, confirm...)
+	}
+	if expected != "" {
+		packet = append(packet, ' ')
+		packet = append(packet, expected...)
 	}
 	packet = append(packet, '\n')
 	if action == "login" || action == "renew" {
@@ -370,16 +402,14 @@ func (p paths) control(action, confirm string, in io.Reader, out io.Writer) erro
 func confirmable(action string) bool {
 	return action == "login" || action == "renew" || action == "connect" || action == "logout"
 }
-func Execute(ctx context.Context, config, action, confirm string, in io.Reader, out io.Writer) error {
+func Execute(ctx context.Context, config, action, confirm, expected string, in io.Reader, out io.Writer) error {
 	p, e := locations(config)
 	if e != nil {
 		return e
 	}
-	if confirm != "" {
-		b, err := hex.DecodeString(confirm)
-		if err != nil || len(b) != 32 || hex.EncodeToString(b) != confirm || p.role != mesh.Human || !confirmable(action) {
-			return errSelection
-		}
+	if confirm != "" && (!validPin(confirm) || p.role != mesh.Human || !confirmable(action)) ||
+		expected != "" && (confirm == "" || !guarded(action) || !validPin(expected)) {
+		return errSelection
 	}
 	switch action {
 	case "run":
@@ -413,7 +443,7 @@ func Execute(ctx context.Context, config, action, confirm string, in io.Reader, 
 				}
 			}
 		}
-		return p.control(action, confirm, in, out)
+		return p.control(action, confirm, expected, in, out)
 	default:
 		return errCommand
 	}

@@ -150,3 +150,82 @@ func TestOutageAdmission(t *testing.T) {
 		t.Fatal("retry on denial")
 	}
 }
+
+func TestStationRecoveryFloor(t *testing.T) {
+	const first = "00000000-0000-4000-a000-000000000001"
+	const second = "00000000-0000-4000-a000-000000000002"
+	c := profile{Credential: first, Subject: second, Revision: 3}
+	d := device{id: identity{Peer: first}}
+	current := checkpoint{CredentialRevision: 3, CredentialBinding: c.credentialBinding()}
+	valid := func(v checkpoint, c profile) bool { return v.consistent(c, d, mesh.Station) }
+	if !valid(current, c) {
+		t.Fatal("fresh assignment refused")
+	}
+	current.Kind, current.Pending, current.PendingUntil = "machine_enroll", second, 100
+	if !valid(current, c) {
+		t.Fatal("interrupted enrollment refused")
+	}
+	changed := c
+	changed.Subject = first
+	if valid(current, changed) {
+		t.Fatal("pending enrollment changed subject")
+	}
+	current.Recovery = second
+	current.Pending, current.Kind, current.PendingUntil = "", "", 0
+	if !valid(current, c) {
+		t.Fatal("enrollment reconciliation refused")
+	}
+	current.Pending, current.Kind, current.PendingUntil = first, "machine_connect", 120
+	if !valid(current, c) {
+		t.Fatal("recovery connect refused")
+	}
+	current.Pending, current.Kind, current.PendingUntil, current.Recovery = "", "", 0, ""
+	current.Enrolled = 3
+	current.Grant = mesh.PeerGrant{PeerID: first, Generation: second, Cutoff: 200, Address: "100.90.0.1"}
+	if !valid(current, c) || valid(current, changed) {
+		t.Fatal("enrolled identity binding")
+	}
+	changed.Revision++
+	if !valid(current, changed) {
+		t.Fatal("new revision refused")
+	}
+	for _, change := range []func(*checkpoint){
+		func(v *checkpoint) { v.Grant.PeerID = second },
+		func(v *checkpoint) { v.Grant.Address = "203.0.113.1" },
+		func(v *checkpoint) { v.Pending = second },
+		func(v *checkpoint) { v.Kind = "machine_connect" },
+		func(v *checkpoint) { v.Pending, v.Kind, v.PendingUntil = second, "machine_enroll", 100 },
+		func(v *checkpoint) { v.Enrolled = 0 },
+		func(v *checkpoint) { v.Serial = 1 },
+		func(v *checkpoint) { v.Epoch = 1 },
+		func(v *checkpoint) { v.CredentialRevision++ },
+		func(v *checkpoint) { v.CredentialBinding = "" },
+	} {
+		v := current
+		change(&v)
+		if valid(v, c) {
+			t.Fatal("inconsistent station state accepted")
+		}
+	}
+	current.Kind, current.Pending, current.PendingUntil = "machine_connect", second, 100
+	if !valid(current, c) || valid(current, changed) {
+		t.Fatal("uncertain outcome crossed a rotation")
+	}
+	current.CredentialRevision, current.CredentialBinding = changed.Revision, changed.credentialBinding()
+	if valid(current, c) || !valid(current, changed) {
+		t.Fatal("lost attempted revision floor")
+	}
+	next := current.Grant
+	next.Cutoff++
+	if successor(current.Grant, next) {
+		t.Fatal("extended old decision")
+	}
+	next.Generation = first
+	if !successor(current.Grant, next) {
+		t.Fatal("valid successor rejected")
+	}
+	next.Address = "100.90.0.2"
+	if successor(current.Grant, next) {
+		t.Fatal("accepted reassignment")
+	}
+}

@@ -55,7 +55,7 @@ Use mode 0600 or 0400 for the root-owned TOML. Every ancestor must be root-owned
 | --- | --- | --- |
 | `mtu` | 1380 | 1280–9000 |
 | `gateway_port` | 51820 | 1–65535, consistent at every endpoint. Only stations bind the fixed port. |
-| `attempt_ms` | 2000 | 100–5000 per coordinator attempt |
+| `attempt_ms` | 5000 for human clients, 2000 otherwise | 100–5000 per coordinator attempt |
 | `refresh_ms` | 4000 | 250–8000, additionally capped at half the remaining installation window with up to 10% early jitter |
 
 ## Register unattended roles
@@ -81,6 +81,17 @@ Import the resulting signed intent unchanged into Site Manager. Select the match
 
 Start the corresponding `netbranch-<role>.service`. The first unattended request asks WAVE for enrollment. Each subsequent grant requires a fresh machine decision. Station registration, machine enrollment, gateway verification and site activation are separate operations. An accepted installation acknowledgment renews gateway liveness. A lapsed health window requires fresh administrative verification. Use `-action connect` after correcting a denial. For an ambiguous first enrollment, check the recorded operation with the coordinator. After the original 30-second proof and a five-second margin expire, `-action recover` requests a new connection against the registered machine. It will never submit another enrollment.
 
+The fresh-install checkpoint binds the credential ID and subject to the
+attempted revision before a machine proof leaves the device. Keep that
+profile intact while an operation is unresolved. Once enrolled, apply a
+coordinator-approved replacement credential with a **higher** revision and
+restart the same installation. A failed attempt still pins the attempted
+revision. Roll forward with a corrected approval instead of restoring an
+older profile. This does not rotate the WireGuard or attestation keys.
+A machine reconnect must return a new decision for the same peer and
+address. After a successor grant arrives, losing the subsequent map
+withdraws the predecessor even if its former deadline is still ahead.
+
 ## Connect an attended user
 
 The configured Linux user runs the CLI. The service checks Unix peer credentials and the CLI verifies that the daemon runs as root. The CLI cannot read private keys or the service profile. Root can inspect status. Use a terminal in the active local logind session. The system D-Bus, logind and its delay inhibitor for sleep must be available. Login, renewal and reconnect require the same unlocked local session. Remote shells, background tasks and user services without a corresponding caller session cannot authorize a connection. Disconnected status, pin review, stations and machines have no interactive session requirement.
@@ -98,6 +109,8 @@ First review the authorized issuer and entry site. Check `authority_id`, `site_i
 ```
 
 For each login or renewal, connect file descriptor 3 to a fresh one-use pipe from the approved attended sign-in helper. Request the `netbranch-cli` audience with the exact `peer_sha256` from status. Standard input accepts one compact JWT up to 7168 bytes with optional final LF. Terminal input is refused. Keep the JWT out of arguments, environment, shell history and files. The service never accepts passwords or factors. Renewal needs the issuer's approved successor grant. The CLI does not implement the issuer's interactive browser flow.
+
+The attended helper checks `grant_sha256`, the lowercase SHA-256 of the canonical JWT ID, after login and every renewal. For a conditional renewal, reconnect or logout supply both `-confirm` and `-if-grant <grant_sha256>`. The service compares the current grant on the same loop that applies the command. A stale helper cannot withdraw a replacement session, even if both grants expire at the same instant. A definitive renewal denial closes the local route. A grant fingerprint is an identifier only. Never pass a bearer as a command argument.
 
 Disconnect removes transport while preserving a current grant in that daemon session. Connect requests a fresh map. Logout first disconnects locally and then withdraws the network grant at Management. An unconfirmed logout remains visible. A restart never silently reconnects a human. End a surviving grant with logout before obtaining a new one. An ambiguous attended request blocks replay until the issuer's maximum one-hour JWT lifetime plus one minute has passed.
 
@@ -175,3 +188,13 @@ remote administration. A station using the short machine decision may lose
 remote access before the next probe. Remove the local table when the LAN
 assignment is retired. Explicit disconnect or stopping the agent clears
 its temporary names. A successful fresh map replaces them.
+
+## Fresh CLI issuance
+
+A verified sign-in may arrive immediately after a withdrawal reader poll.
+The coordinator allows up to three seconds for the exact acknowledged
+issuance before taking the network lock. Reader scheduling alone can
+consume 2.1 seconds. The request, token and transport deadlines still
+apply. The protected transaction repeats its admission checks. An explicit
+shorter client budget can end a first attempt before the receipt arrives.
+Reconcile any uncertain operation before a fresh sign-in.

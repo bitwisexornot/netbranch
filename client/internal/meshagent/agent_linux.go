@@ -250,6 +250,8 @@ func (a *agent) grant(ctx context.Context, origin, action string, token []byte) 
 	state.PendingUntil = time.Now().Add(time.Hour + time.Minute).UnixMilli()
 	if a.role != mesh.Human {
 		state.PendingUntil = time.Now().Add(35 * time.Second).UnixMilli()
+		state.CredentialBinding = a.profile.credentialBinding()
+		state.CredentialRevision = a.profile.Revision
 	}
 	if e = a.commit(state); e != nil {
 		return e
@@ -280,8 +282,9 @@ func (a *agent) grant(ctx context.Context, origin, action string, token []byte) 
 		}
 		return e
 	}
-	if !waveID(g.Generation) || !mesh.ValidID(g.PeerID) || g.Cutoff <= time.Now().UnixMilli() ||
-		a.role != mesh.Human && g.PeerID != a.device.id.Peer || action == "renew" && (g.PeerID != state.Grant.PeerID || g.Generation == state.Grant.Generation || g.Address != state.Grant.Address) {
+	if !validGrant(g) || g.Cutoff <= time.Now().UnixMilli() ||
+		a.role != mesh.Human && g.PeerID != a.device.id.Peer ||
+		(action == "renew" || action == "machine_connect" && state.Enrolled != 0) && !successor(state.Grant, g) {
 		return mesh.ErrIdentity
 	}
 	state.Pending, state.Kind, state.PendingUntil = "", "", 0
@@ -295,6 +298,13 @@ func (a *agent) grant(ctx context.Context, origin, action string, token []byte) 
 	}
 	a.client.PeerID, a.client.GrantGeneration = g.PeerID, g.Generation
 	return nil
+}
+
+// Both human renewals and unattended reconnects replace one decision on
+// the same attachment. Neither a reused decision nor a reassignment can
+// masquerade as a renewal.
+func successor(old, next mesh.PeerGrant) bool {
+	return old.PeerID == next.PeerID && old.Address == next.Address && old.Generation != next.Generation
 }
 
 func (a *agent) clearExpired() error {
@@ -495,7 +505,11 @@ func (a *agent) failure(e error) error {
 	}
 	a.reason = reason(e)
 	until := time.Unix(a.deadline, 0).Add(-250 * time.Millisecond)
-	if !errors.Is(e, mesh.ErrUnavailable) || !time.Now().Before(until) {
+	// Once a new grant has been issued, the predecessor is terminal even
+	// if the subsequent map fetch failed. Only an unchanged grant can
+	// continue through transport loss.
+	superseded := a.current.GrantGeneration != "" && a.current.GrantGeneration != a.state.Grant.Generation
+	if superseded || !errors.Is(e, mesh.ErrUnavailable) || !time.Now().Before(until) {
 		if a.deadline > 0 || a.dns != nil && !(a.local && errors.Is(e, mesh.ErrUnavailable)) {
 			if a.withdraw() != nil {
 				return errState
