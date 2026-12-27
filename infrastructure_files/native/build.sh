@@ -42,19 +42,23 @@ go_flags=(-mod=readonly -trimpath -buildvcs=false -p 4 -ldflags="-s -w -X github
 } > "$out/BUILD.txt"
 native=infrastructure_files/native/mesh
 {
-    find management/server/mesh management/tools/mesh shared/mesh "$native" -type f -print0
+    find management/server/mesh management/tools/mesh shared/mesh "$native" \
+        client/cmd/mesh-agent client/internal/{meshagent,leaseguard,routemanager/routed} \
+        shared/{leasewindow,management/endpoint,management/networkmap/routed,management/proto} -type f -print0
     printf '%s\0' go.mod go.sum nb-cert/Makefile nb-cert/vault.hpp nb-cert/pki.hpp infrastructure_files/native/build.sh
 } | LC_ALL=C sort -z | xargs -0 sha256sum > "$out/SOURCES.sha256"
 # The offline cache must cover every selected module. Do not download in tests.
-packages=(./management/tools/mesh)
+packages=(./management/tools/mesh ./client/cmd/mesh-agent)
 if [[ $# == 2 ]]; then packages+=(./signal ./relay); fi
 go list -mod=readonly -p 4 -deps -f '{{if .Module}}{{.Module.Path}} {{.Module.Version}} {{.Module.Sum}}{{if .Module.Replace}} => {{.Module.Replace.Path}} {{.Module.Replace.Version}} {{.Module.Replace.Sum}}{{end}}{{end}}' "${packages[@]}" |
     LC_ALL=C sort -u > "$out/MODULES.txt"
 go mod verify >> "$out/BUILD.txt"
 go build "${go_flags[@]}" -o "$out/bin/netbranch-mesh" ./management/tools/mesh
 go version -m "$out/bin/netbranch-mesh" >> "$out/BUILD.txt"
+go build "${go_flags[@]}" -o "$out/bin/netbranch-mesh-agent" ./client/cmd/mesh-agent
+go version -m "$out/bin/netbranch-mesh-agent" >> "$out/BUILD.txt"
 make -C nb-cert -f Makefile -f ../infrastructure_files/native/mesh/request.mk -j1 B="$out/bin" mesh-request >> "$out/BUILD.txt"
-for product in netbranch-mesh netbranch-request; do
+for product in netbranch-mesh netbranch-request netbranch-mesh-agent; do
     readelf -h -d -V "$out/bin/$product" > "$out/$product.abi"
 done
 if [[ $# == 2 ]]; then

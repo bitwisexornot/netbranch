@@ -1,0 +1,4 @@
+# unbound.apparmor|infrastructure_files/native/mesh/unbound.apparmor|rev 5.0.0
+# Extend only the local Debian unbound profile for the generated fragment.
+/run/netbranch-dns/ r,
+/run/netbranch-dns/active.conf r,

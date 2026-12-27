@@ -7,7 +7,7 @@ umask 022
 out=$1
 source_dir=infrastructure_files/native/mesh
 version=5.0.0
-for role in netbranch-mesh netbranch-request; do
+for role in netbranch-mesh netbranch-request netbranch-mesh-agent; do
     root="$out/debian/$role"
     install -d -m 0755 "$root" "$root/DEBIAN" "$root/usr/share/doc/$role"
     install -Dm0755 "$out/bin/$role" "$root/usr/lib/netbranch/$version/$role"
@@ -29,6 +29,27 @@ for role in netbranch-mesh netbranch-request; do
             install -Dm0644 "$source_dir/$config.conf" "$root/usr/lib/$config.d/netbranch-mesh.conf"
         done
         install -m 0755 "$source_dir/postinst" "$source_dir/prerm" "$root/DEBIAN/"
+    elif [[ $role == netbranch-mesh-agent ]]; then
+        description="NetBranch 5.0 Linux station, attended and unattended routed endpoints"
+        dependencies="libc6 (>= 2.41), systemd (>= 257), unbound (>= 1.22), iproute2"
+        install -m 0644 "$source_dir/netbranch.conf" "$root/usr/share/doc/$role/"
+        install -m 0644 "$source_dir/unbound.apparmor" "$root/usr/share/doc/$role/"
+        install -Dm0755 "$source_dir/install-resolver" "$root/usr/sbin/netbranch-mesh-resolver"
+        install -m 0644 "$source_dir/ENDPOINTS.md" "$root/usr/share/doc/$role/"
+        install -m 0644 client/internal/meshagent/README.md "$root/usr/share/doc/$role/AGENT.md"
+        for agent in station-agent human-client machine-client; do
+            unit="$root/usr/lib/systemd/system/netbranch-$agent.service"
+            install -Dm0644 "$source_dir/agent.service.in" "$unit"
+            sed -i "s/@ROLE@/$agent/g" "$unit"
+            for other in station-agent human-client machine-client; do
+                if [[ $agent != "$other" ]]; then
+                    sed -i "/^ConditionPathExists=\/etc\/netbranch/a ConditionPathExists=!/etc/netbranch/$other.toml" "$unit"
+                fi
+            done
+        done
+        for hook in postinst prerm; do
+            install -m 0755 "$source_dir/agent.$hook" "$root/DEBIAN/$hook"
+        done
     else
         description="NetBranch station certificate request and verified leaf installation"
         dependencies="libc6 (>= 2.41), libssl3t64 (>= 3.0.0)"
