@@ -1,110 +1,95 @@
-<!-- README.md|README.md|rev 4.3.0 -->
-# NetBranch 4.3.0
+<!-- README.md|README.md|rev 5.0.0 -->
+# NetBranch 5.0.0
 
-**4.3.0 integration branch**. The last qualified source release is 4.2.0. The [qualification report](docs/QUALIFICATION.md) and [release changelog](docs/CHANGELOG-4.2.0.md) distinguish measured lab controls from independently commissioned field acceptance. Keep uncommissioned duties disabled.
+**Development preview for fresh installations.** The Debian 13 amd64 packages
+provide a WAVE-authorized coordinator, a small Site Manager and a station
+certificate request utility. They do not yet install a working WireGuard mesh.
+Use an isolated lab. Keep production networks and their stores separate.
 
-To reproduce the guest setup, start with the [QEMU lab guide](docs/qemu-lab.md), [WAVE integration tests](docs/qemu/wave-4.3.md), [role profiles](docs/qemu/profiles.tsv) and [native installation and failover runbook](docs/qemu-native.md). The [native caller](management/server/workload/README.md) measures actual client calls and issuer requests separately.
+[NetBranch](https://github.com/bitwisexornot/netbranch) is a fork of
+[NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended
+from NetBird HA. Its 5.0 design connects users and machines to private WAVE
+services across sites. A user's issuing site and the site they enter can
+differ. Services retain their own authorization. A network grant never
+supplies a host account or permission to call an application.
 
-NetBranch is a self-hosted WireGuard network for Linux sites. It is a fork of [NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended from NetBird HA. It runs as native systemd services on Debian and Ubuntu. PostgreSQL stores the authoritative site state. Redis coordinates replicas and Signal delivery. WAVE can serve as the site's external identity authority. NetBranch owns the overlay and makes the final peer admission decision.
+## What runs today
 
-**Start with an empty site.** The protocol, protobuf bindings, executable names, service identities, configuration paths and signing contexts are specific to NetBranch. Deploy the matching client, daemon, Dashboard and servers together. Stock NetBird and the parent NetBird HA are incompatible. There is no upgrade, rollback or parallel compatibility listener.
+| Component | Scope |
+| --- | --- |
+| `netbranch-mesh` | Installs fresh schemas, runs the HTTPS coordinator and Site Manager, consumes separate WAVE feeds, and submits administrative requests. |
+| `netbranch-request` | Generates a station key and certificate signing request locally. Checks the returned leaf against a pinned CA. Certificate issuance and machine approval are separate steps. |
+| PostgreSQL | Stores site and location labels, address reservations, issuer history, grants and operation receipts. A durable outbox delivers audit records to a separate Events database. |
+| A/B control and Redis | Two configured HTTPS origins share the installation, PostgreSQL stores and a dedicated TLS Redis database for cluster binding and change notifications. Single-member mode omits Redis. Installed failover remains unqualified. |
 
-## Pair with WAVE Platform 13.1.0
+[WAVE Platform](https://github.com/bitwisexornot/WAVE_Platform) can run
+independently. Pairing is optional for WAVE. NetBranch requires a matching
+WAVE authority and Exchange services for enrollment and administration.
+There is no NetBranch password database, independent administrator list or
+local recovery login. **A current WAVE platform administrator at any trusted
+issuer can administer the entire network.** Trusting another site expands
+who can change every site.
 
-Use the matching [WAVE integration](https://github.com/bitwisexornot/WAVE_Platform/pull/15). This is a coordinated commissioning change. Regenerate and approve the signed placement and identity profiles together. Keep older qualification evidence tied to its original versions.
+## Start a lab
 
-1. **Plan both racks.** Reserve distinct A and B addresses in the [site inventory](infrastructure_files/native/site_networks.md). Use [placement verification](infrastructure_files/native/placement.md) to reconcile the private zone, resolver pair, relay addresses and selected delivery model. NetBranch owns WireGuard and the overlay IPs. In NetBranch mode Wavenet runs no second tunnel. Choose routed delivery or one scoped TLS front per arm. Delegate only the approved DNS suffix to the dedicated Unbound resolvers. Test both failover directions and expired placement.
-2. **Enroll routing machines.** Follow [nb-cert and nb-cert-portal](nb-cert/README.md) for the separate site machine CA, native build, database migration and credential paths. Issue a different certificate to each peer. Pin the Management HTTPS origin locally. Use `nb-tunnel` to create a disabled grant, verify the installed identity, then enable it using the current generation. Test disable and reconnection before routing traffic. Issuing a certificate alone never enables a peer.
-3. **Enroll people.** Configure the [WAVE login and renewal path](docs/WAVE_LOGIN.md) for the CLI audience and both JWKS placements. An omitted JSON `peerLeaseSeconds` defaults to 28800. YAML requires a value. Zero is invalid and existing shorter settings remain in force. Choose a shorter explicit value if eight hours is too long for the site. For attended operation, run `netbranch login --extend --maintain` on an active peer. Keep the terminal in the foreground. Each short WAVE JWT must be verified and its peer-bound successor committed before the active cutoff.
+Use contract `netbranch-5.0` and schema `5`. Create new stores, identities,
+TOML profiles and enrollments. There is no import, in-place upgrade or
+compatibility listener for earlier installations. Use only the following
+5.0 instructions for this package set.
 
-**Machine outage behavior.** Management rechecks the certificate and grant at Login, including after a transport drop. A proved machine has no human session deadline or kernel lease. A live stream closes when Management detects withdrawal. A disconnected routing peer can retain its last map beyond certificate expiry until reconnect, process exit or a clock discontinuity. For urgent isolation during an outage, stop the daemon or isolate that route locally and disable the grant at the writer. The legacy `MachineAuth.Lease` JSON setting has no effect. Keep general workload enrollment, Dashboard access and SSH independently controlled.
+1. Follow the [native build and package guide](infrastructure_files/native/mesh/README.md).
+   Build on a prepared Linux amd64 host using a new output directory outside
+   the checkout. Review the [role manifest](infrastructure_files/native/mesh/roles.json).
 
-## How peers connect
+   ```sh
+   infrastructure_files/native/build.sh /srv/build/netbranch-5.0-001
+   (cd /srv/build/netbranch-5.0-001 && sha256sum --check SHA256SUMS)
+   ```
 
-Management distributes encrypted network maps and peer-bound authorizations. Signal exchanges connection offers. ICE tries a direct path, and an authenticated Relay can carry encrypted traffic when a direct path is unavailable. Traffic stays encrypted between the WireGuard peers. Management and Signal can run separately or in the Combined server.
+2. Authenticate the manifest and verify transferred artifacts on the target.
+   As root, install the coordinator from the verified package directory.
 
-```mermaid
-flowchart TD
-  Issuer["External issuer"] -->|Signed grants and retirements| Reader["Private readers"]
-  Reader --> DB[("PostgreSQL")]
-  Browser["Dashboard"] -->|HTTPS| Edge["TLS edge"]
-  Edge --> Management["Management replicas"]
-  Management --> DB
-  Management --> Redis[("Redis")]
-  Signal["Signal replicas"] --> Redis
-  Client["Linux peer"] -->|Login and Sync| Management
-  Client -->|Offers| Signal
-  Client <-->|Direct WireGuard| Host["Enrolled host"]
-  Client <-->|Encrypted| Relay["Relay"]
-  Relay <-->|Encrypted| Host
-```
+   ```sh
+   dpkg -i ./netbranch-mesh_5.0.0_amd64.deb
+   (cd / && sha256sum --check /usr/share/doc/netbranch-mesh/SHA256SUMS)
+   netbranch-mesh version
+   ```
 
-For one TLS application, [publish a dedicated service on a direct peer](infrastructure_files/native/SERVICE_FRONTS.md). Two independent approvals bind its exact overlay listener to one reviewed LAN destination. Management limits the callers and port. Clients still verify the original service name and certificate. The peer advertises no new subnet.
+3. Prepare dedicated databases and [enroll the first WAVE authority](docs/IDENTITY_TRUST.md).
+   The package creates service accounts and directories. The operator supplies
+   the protected profiles and completes bootstrap before starting either unit.
+4. Open `/v5/sites` at a configured origin. Follow the [approval and site
+   workflow](docs/WAVE_LOGIN.md). A working WAVE approval issuer is required.
+   Installing a coordinator alone cannot create an administrator.
+5. For a station, install the separate request package on the destination
+   and follow [station certificate handling](infrastructure_files/native/mesh/README.md#station-certificate-handling).
+   Keep the machine private key on that host.
 
-## Identity and access
+## Deployment limits
 
-| Path | Required authority | What ends it |
-| --- | --- | --- |
-| Machine routing | Dedicated peer, site certificate proof and enabled grant | Live withdrawal, refused reconnect, process exit or clock discontinuity |
-| Native human network | Attended approval, `netbranch-cli` and a matching peer-key commitment | Matching CLI retirement, expiry, policy withdrawal or stale feed |
-| Dashboard | `netbranch-dashboard`, active subject and account | Dashboard retirement or loss of rights |
-| SSH | Enrolled issuer, recent Dashboard JWT, authorized UUID, current generation, mapped OS user and destination opt-in | Session withdrawal, map removal, blocked inbound traffic or disabled listener |
-| VNC | Desktop rule, X25519 session key, Noise IK and local approval | Key removal, Dashboard retirement or closed peer |
-| Private application | Current peer, reviewed backend, exact resource audience and operation ID | Withdrawal, exhausted budget or failed online decision |
-| Inspection | Dedicated assertion, reviewed projection and current owner scope | Expiry, terminal stop or unavailable source |
-| Workload | Separately enrolled family, device proof, sponsor snapshot and exact operation | Terminal credential event, stale sequence or expired proof |
+Site Manager records approved intent and signed gateway evidence. It cannot
+install remote hosts, enforce firewall rules, publish DNS records or prove
+traffic reached a WAVE service. The installable set lacks the station agent,
+human and machine VPN clients, mobile client, device manager and fleet
+updater. Signal and Relay require separate qualification. The builder's
+optional transport checks produce diagnostic binaries only.
 
-For read-only maintenance, the [private MCP endpoint](docs/MCP.md) implements the 2026-07-28 request model. Operators can inspect peers, access, routes and groups, then check replicas, database lag, withdrawal, gateway, policy, placement, certificate, lease and audit status. The server exposes 18 individually controlled tools, three JSON resources, one per-peer URI template and three operator prompts. The same authorization and freshness checks apply to the resource and tool paths. Authenticated `server/discover` describes this endpoint only. Model input cannot select a shell, SQL query, generic network target or action to execute.
+This profile omits the general Dashboard, Combined launcher, browser desktop,
+VNC, embedded SSH and MCP interfaces. Ordinary OpenSSH uses a site firewall
+rule and the destination host's own authentication. Broad access to published
+services is the routing goal. It does not expose every LAN or remove
+application-level access checks.
 
-The peer map decides which OS account a user may request. A display name or JWT group cannot select that account. A Dashboard login can join only the temporary browser peer created for that exact principal and authorization. Dashboard logout leaves normal CLI network leases intact. A stop assertion cannot open a shell. See [host access](docs/Host_Access.md) for host flags, policy, port translation and approval.
+A single-member Debian 13 guest exercised package installation, bootstrap,
+both feeds, approved site changes and removal with a synthetic WAVE session
+and key publication. The guest fetched the web assets. Interactive WAVE login,
+browser operation, installed A/B failover and end-to-end routed service access
+remain separate checks. See the [acceptance catalog](docs/mesh5/acceptance.json)
+and [coordinator protocol](management/server/mesh/README.md).
 
-There is no embedded identity system, identity discovery, device grant, PKCE, silent native or host-session renewal or generic setup-key login. Ordinary Dashboard sessions can rotate within the enrolled session limit. Browser RDP, interactive application proxying and mixed credential activation remain closed. Managed offline enforcement is restricted to the qualified Linux kernel path. A separate browser peer has a short online lifetime and cannot request a native managed lease.
-
-## Connect sites and services
-
-Use a [signed site inventory](infrastructure_files/native/site_networks.md) to plan distinct site networks inside an account. Keep site identifiers stable when adding a location. Limit each approved [application listener](infrastructure_files/native/SERVICE_FRONTS.md) to its enrolled overlay interface and one fixed protected destination. Authorize the client group to reach only the receiving peer and TCP port. This supports an application on another site without distributing a general subnet route to managed endpoints.
-
-Delegate just the reviewed private suffix to the two approved DNS servers through a non-primary nameserver group. Check collisions with existing DNS zones, disable search expansion, verify group membership, and read the saved configuration back before activating the pilot. A name or address never replaces certificate verification or application authorization. Remove the TCP policy when a service is retired even if DNS has already been withdrawn. A direct application front stops accepting traffic when its protected approval expires or becomes unavailable; verified TLS application authorization remains independent.
-
-## Tested platforms
-
-Qualification targets full-system Debian 13 (Trixie) guests and PostgreSQL 17.12. See the [4.3.0 integration PR](https://github.com/bitwisexornot/netbranch/pull/19) for the exact test scope and open items. The earlier 4.1.0 release also exercised Ubuntu 26.04; that prior result is not a test of this release. Review [the measured scope](docs/QUALIFICATION.md) before commissioning a site. Linux kernel enforcement is required for managed native clients.
-
-## Fresh installation
-
-[Commission one time service](infrastructure_files/native/time-sync/README.md) per host before enrolling identities. Verify the approved source and the measured clock offset after each reboot.
-
-Use a glibc amd64 host with systemd, Python 3.11 or later, PyYAML and PostgreSQL client tools. Prepare an existing PostgreSQL 17.11 or newer server, separate UTF-8 Management and events databases and SCRAM login roles. Require read committed isolation, a writable primary, durable commits, and verified TLS for network connections. Give each database role creation and usage privileges only in its assigned schema. Use a Redis ACL and TLS for replica communication.
-
-1. Follow [the native build guide](docs/BUILD_DEPLOY.md) on the build host. Verify the pinned downloads and compile with the standard Go optimizer and `-O2` for native code.
-2. Enroll the site using [commissioning](docs/COMMISSIONING.md). Obtain the role approvals independently and protect each service's keys.
-3. Install the [Dashboard and portal guard](infrastructure_files/native/dashboard/README.md), the [readers](docs/ISSUER_STATE.md) and selected units. Check [native installation](infrastructure_files/native/INSTALLER.md) for ownership, permissions, profiles and health probes.
-4. Verify fresh login, Sync, removal of an active grant, and service behavior with one replica unavailable. [Qualification](docs/QUALIFICATION.md) distinguishes tested behavior from site-specific acceptance.
-
-A protected Management HA selector contains references to secrets. Keep usernames, credentials and encryption keys out of command lines, logs and the source tree.
-
-```yaml
-clusterID: site-one
-postgresDSNFile: /etc/netbranch/secrets/management.dsn
-eventPostgresDSNFile: /etc/netbranch/secrets/events.dsn
-redisURLFile: /etc/netbranch/secrets/management.redis
-```
-
-Set `ManagementHAConfigFile` in the [standalone JSON](infrastructure_files/native/management.example.json) or `server.managementHAConfigFile` in Combined mode. Do not mix inline endpoints with this file. Use the same approved deployment, store identity, peer signer and encryption key on both replicas. Assign different Signal instance IDs.
-
-```sh
-sudo python3 infrastructure_files/native/install.py --config /etc/netbranch/install.json check
-sudo python3 infrastructure_files/native/install.py --config /etc/netbranch/install.json prepare
-sudo python3 infrastructure_files/native/install.py --config /etc/netbranch/install.json activate
-```
-
-## Operations
-
-- [Identity trust](docs/IDENTITY_TRUST.md) describes key publication and local trust.
-- [Private inspection](docs/MCP.md) describes read-only tools, owner controls and the restricted label operation.
-- [Workload commissioning](management/server/workload/README.md) covers setup, machine and one-peer status decisions. These services stay off without independent qualification.
-- [Changes from upstream](ALTERATIONS.md) identifies every changed path and preserves the original comparison point.
-- Report defects to [this repository](https://github.com/bitwisexornot/netbranch/issues). Remove credentials, peer IDs and identifying traffic from public reports.
+For fork history see [changes from upstream](ALTERATIONS.md). Report defects
+to [the fork issue tracker](https://github.com/bitwisexornot/netbranch/issues)
+without credentials, identities or private traffic.
 
 ## Licenses and acknowledgements
 

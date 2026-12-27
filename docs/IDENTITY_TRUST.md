@@ -1,78 +1,133 @@
-<!-- IDENTITY_TRUST.md|docs/IDENTITY_TRUST.md|rev 4.3.0 -->
+<!-- IDENTITY_TRUST.md|docs/IDENTITY_TRUST.md|rev 5.0.0 -->
+# Enroll WAVE trust for NetBranch 5.0.0
 
-# Enroll the third-party identity service
+Start with an empty network using `contract = "netbranch-5.0"` and
+`schema_version = 5`. WAVE owns sign-in, keys, sessions, administrator
+roles and machine decisions. NetBranch owns site inventory, reservations,
+peer bindings and operational receipts. WAVE works without NetBranch.
+Pairing requires the WAVE services for this contract. An issuer URL and a
+public signing key alone cannot authorize a site.
 
-This fork has a single human identity contract. The Dashboard signs in at its own HTTPS origin. Native clients sign in at a second, independently enrolled origin. Each origin has one fixed audience, an independent service grant and a separate TLS identity. Both portals must issue under one approved issuer, public signing set and organization. Neither the external token nor a user-supplied Management URL can select a tenant, sign-in origin or key endpoint.
+## Prepare the stores and identities
 
-Use [fresh commissioning](COMMISSIONING.md) with the signed deployment and distinct reviewer roles.
+1. Install the [Debian coordinator package](../infrastructure_files/native/mesh/README.md).
+   Synchronize clocks. Create two empty, differently named UTF-8 databases on
+   PostgreSQL 17.11 or a later 17.x build. Use separate restricted database
+   owners, verified TLS 1.3, durable commits and a fenced writable primary.
+   Run the packaged [role script](../infrastructure_files/native/mesh/roles.sql)
+   once per database as the cluster administrator. It revokes public access
+   in the selected database. Never point it at an existing installation.
+2. Configure `mesh_runtime` and `mesh_feed` for Management and `mesh_events`
+   for Events. Use separate client certificates or SCRAM credentials. Keep
+   each connection URI in its own protected file with `sslmode=verify-full`
+   and an explicit CA. The installer uses owner credentials only for planning
+   and applying the schema. Runtime roles must have no owner rights.
+3. Choose one HTTPS origin with `ha = false` and omit both Redis paths, or
+   two distinct HTTPS hostnames with `ha = true`. Both members must agree
+   on the ordered origins, network, cluster, overlay and bootstrap commitments.
+   Give each member its own listener, DNS certificate and private key. HA
+   requires a fresh dedicated Redis DB 0 over TLS with a non-default ACL,
+   AOF, `appendfsync always` and `noeviction`. PostgreSQL remains authoritative.
+4. Run `netbranch-mesh id` separately for the network, cluster, first site,
+   first authority and bootstrap operation. Keep those UUIDv4 values stable
+   across retries and members. Preserve WAVE-assigned organization, deployment
+   and stream IDs exactly. Never derive identity from a location label.
 
-## Enroll one site
+## Bind each issuing site
 
-Use [identity.example.json](../infrastructure_files/native/identity.example.json) as the complete ten-field object. In Combined YAML put it under `server.identity`. In [standalone Management JSON](../infrastructure_files/native/management.example.json) put it under `Identity`. The profile is embedded in the service file. The separate identity file below is an input to the offline converter.
+Use the [coordinator TOML and approval examples](../management/server/mesh/README.md)
+or the installed `/usr/share/doc/netbranch-mesh/README.md`. Protect all
+profiles, DSNs, proofs and private keys with mode 0400 or 0600. Use absolute
+paths without symlinks or writable ancestors. Give each service access only
+to its own files. Keep credentials out of arguments and environment variables.
 
-```yaml
-server:
-  deploymentFile: /opt/netbranch/service-config/deployment.json
-  managementHAConfigFile: /etc/netbranch/secrets/management-ha.yaml
-  identity:
-    version: 1
-    issuer: https://auth.example
-    jwksURL: https://auth.example/.well-known/jwks.json
-    caFile: /etc/netbranch/trust/issuer.pem
-    dashboardOrigin: https://console.example
-    clientOrigin: https://login.example
-    tenant: site-one
-    refreshSeconds: 240
-    maxStaleSeconds: 300
-    peerLeaseSeconds: 28800
-```
+| Input | Verify before enrolling |
+| --- | --- |
+| `<authority_id>.toml` in `trust_directory` | Bind the authority to its NetBranch site ID, WAVE organization and deployment, exact issuer, separate login and admin origins, and a future `valid_until_ms` in UTC. Use canonical HTTPS origins with lowercase DNS names and no trailing slash. |
+| Public JWKS | Pin `jwks_url` independently at the approved origin with path `/.well-known/jwks.json`. Record the exact CA file hash, positive epoch and publication digest. Authenticate pins outside the connection being enrolled. |
+| Private `[decision]` | Enroll the administrator decision listener, fixed source and destination, DNS name, CA, CRL and floor, mTLS leaf pins and Ed25519 response key. WAVE must approve the exact coordinator origins and network. |
+| Readers | Configure one `[[stream]]` for each authority and audience, `netbranch-admin` and `netbranch-cli`. Bind both to the authority digest. Use distinct channel identities and signing keys. Each feed starts blocked until committed history is acknowledged. |
+| Gateway authority | If required, include the independent `[machine]` channel and Management signing seed reference and public-key digest before computing trust. Keep the seed off station hosts. |
 
-This fragment needs the rest of the service settings. Both launchers require the [protected Management database and Redis profile](../infrastructure_files/native/management-ha.example.yaml), including a single-node deployment. The [generation-two deployment](ISSUER_STATE.md) is mandatory alongside the public identity profile. Use `ManagementHAConfigFile` and `DeploymentFile` for standalone JSON. Supply an explicit canonical unicast IP plus port for each service listener. Collect Management metrics on the local IPv4 loopback interface. Keep the primary PostgreSQL and activity databases distinct. Omit a separate cache Redis URL. Preserve the existing 32-byte datastore encryption key as standard base64. An existing encrypted site cannot recover its data from a newly generated key.
+Each site has one authority. Use distinct issuer names, JWKS endpoints and
+signing keys across issuers. NetBranch scopes a principal by authority,
+organization and WAVE subject. Matching display names or UUIDs from different
+authorities never merge user identities. Enrolling an issuer delegates
+network-wide administration to its current WAVE administrators. The trust
+registry contains issuers, without a second user directory.
 
-| Field | Contract |
-|---|---|
-| `version` | Integer 1. Reject incomplete or unknown identity settings. |
-| `issuer` | In a paired deployment use exactly `https://` followed by a lowercase DNS name with at least two labels and an alphabetic final label of 2–63 characters. An optional decimal port must be 1–65535 without leading zeros. Limit the complete identifier to 128 ASCII bytes. Omit credentials, paths, trailing slash, query and fragment. Omit the default port before signing a new site. The commissioned Management JWKS origin rejects explicit `:443`. Do not rewrite any signed issuer. |
-| `tenant` | Use 1–512 visible ASCII bytes and map exactly one reviewed external organization to the local tenant. MCP requires a tenant of 1–128 ASCII letters, digits or characters from `_.:-`. |
-| `dashboardOrigin`, `clientOrigin` | Two distinct canonical HTTPS origins. Lowercase DNS host or canonical IP literal, optional explicit non-default port, no credentials, slash, query or fragment. The audience is fixed to `netbranch-dashboard` or `netbranch-cli` by route. |
-| `jwksURL` | For commissioned Management, append `/.well-known/jwks.json` to the exact issuer origin. A native client can instead use that path on a separate approved HTTPS mirror. |
-| `caFile` | Absolute clean path to a PEM bundle containing only trusted CA certificates. Every verifier needs trust for the server names it contacts. No discovery, public client certificate or automatic redirect. |
-| `refreshSeconds`, `maxStaleSeconds` | Integers satisfying `1 <= refreshSeconds < maxStaleSeconds <= 300`. Verified admissions trigger refresh on demand. The hard deadline runs from the beginning of a successful fetch. |
-| `peerLeaseSeconds` | Integer 15–28800. Omitted JSON defaults to 28800. YAML requires the field. See [foreground renewal](WAVE_LOGIN.md). Further limited by the signed expiry and local policy. A new login generation alone cannot extend an existing tunnel lease. |
+## Bootstrap once
 
-Check every identity profile, deployment, feed scope, resource policy and MCP trust file against the same signed HTTPS issuer before commissioning. The examples use `https://auth.example`. Never rewrite an issuer or normalize a received token.
-
-Sign in through the enrolled portal, using `POST /session` on `dashboardOrigin` for the browser or `clientOrigin` for native enrollment. The issuer identifies the signer and supplies no login route. The Dashboard and native gateways use separate service identities and origins. The native gateway requires a fresh one-time code.
-
-### File ownership and credentials
-
-Keep absolute paths under administrator-controlled directories. Avoid symlinks, writable path components and user-provided trust roots. The following placement matches the [native installer](../infrastructure_files/native/INSTALLER.md).
-
-| Location | Access and contents |
-|---|---|
-| `/etc/netbranch/server.yaml` | Root-owned `0600` source. The installer prepares the service copy as `root:nb-server` mode `0640`. A standalone service needs a similarly protected JSON file readable only by its owner and service group. |
-| `/etc/netbranch/trust/issuer.pem` | Public CA bundle, root-owned `0644`, parent `0755` or stricter with service traversal. Never include a private key. All Management nodes must load identical trust bytes. |
-| `/etc/netbranch/secrets/management-ha.yaml` | Service-owned `0400` or `0600`. Give its referenced DSN and Redis URL files the same protections. Use one nonempty line per secret file. Require verified TLS and the approved CA for remote PostgreSQL. |
-| Linux native client | Enroll `/etc/netbranch-portal/portal.json` with `managementOrigin`, the canonical expected `subject` UUID and the same `identity` object using a client-local CA path. Use root ownership through the path with no group or other writes. Limit read access to the authorized local account. The client's private `.netbranch-portal` directory in its home holds the issuer epoch record. |
-| Windows and Android client layouts | Windows resolves `NetBranch-Portal` from the ProgramData and LocalAppData known folders for enrollment and private state respectively. Restrict writes to the designated administrators and enforce per-user state ACLs. The Android binding expects the app's private `no_backup` directory, private `portal.json` and CA files, and an `epochs` directory. These layouts do not establish platform qualification. |
-
-## Verification boundaries and operations
-
-Management fetches the public signing keys over TLS 1.3 with a verified server name and dedicated CA pool. The request has no service credentials, proxy from the process environment or redirects. The total timeout is ten seconds. Require an untransformed response with no redirect location or cookie. An HTTP Age header must be absent or a single zero. A downstream cache must revalidate at the source. Validate a JSON body of at most 128 KiB, including the terminating LF. The configured public mirror must preserve the five publication headers defined in [publication.go](../shared/auth/jwt/publication.go), exact issuer, signing purpose, version 1, canonical positive signed 64-bit epoch and lowercase SHA-256 over those exact bytes. TLS authenticates the server. The digest detects byte disagreement.
-
-Accept 1–256 strictly ordered unique key IDs with ES256 signing keys on P-256 and fixed-width 32-byte coordinates. A malformed publication suspends new admissions. Transient provider unavailability allows an already verified snapshot only through its original hard deadline. Requests for unrecognized keys share a bounded refresh and a 30-second cooldown. Failed fetches have a five-second cooldown. Stage a replacement public key at every mirror before using it to sign. Retain the previous public key through the last approved lifetime unless emergency policy requires withdrawal.
-
-Each Management admission checks the issuer epoch and digest against PostgreSQL `authority_site`. A lower epoch, different bytes at the same epoch or a lost authority connection prevents admission. Secure the client epoch record and its parent. A stale `.lock` directory after an interrupted file update requires operator reconciliation with the highest confirmed issuer epoch before recovery. Never discard it and silently trust an older key set. A restarted verifier must fetch fresh authenticated keys. Keep system clocks synchronized. Investigate a clock refusal before restarting.
-
-The verifier accepts only a compact ES256 credential of at most 7,168 bytes. It checks the protected header, unique JSON names, canonical unpadded encoding, signature, immutable issuer, canonical subject and generation UUIDs, scalar route-specific audience, integer times, a signed lifetime of 15 to 28,800 seconds, preferred username and a distinct string array of up to 64 groups. Names and email are optional display data. The CLI requires a [peer commitment](ISSUER_STATE.md#withdrawal-scope). Other audiences reject that field. Directory order carries no privilege. Management sorts a copy, refuses duplicates and checks the complete mapped generation against the local policy. No name, label or email confers local ownership. An approved principal binding and current account policy are separate checks.
-
-**Withdrawal limit.** Signature validation alone cannot observe remote logout. The paired reader consumes generation retirement and a correlated peer event to end only the matching lease. Local erasure of the credential is independent of remote session revocation. Until a terminal record arrives, short map horizons and the original lease expiry bound access. Verify actual packet denial independently.
-
-## Repeat the focused guest checks
-
-Inside full-system Debian 13 QEMU, provision Python 3, PyYAML and the public CA package. The offline tests use a temporary configuration tree, a synthetic datastore key and one local trust certificate. No live service or deployment credentials are needed.
+The paths below are examples under a protected installer directory. Set
+`trust_directory` to the directory holding the UUID-named authority profile.
+Use the actual generated UUID in place of the filename placeholder.
 
 ```sh
+netbranch-mesh trust /etc/netbranch/authorities/AUTHORITY_UUID.toml
 ```
 
-Compile `./shared/auth/jwt` as an amd64 race-enabled Go test binary with the matching fork toolchain and the guest ABI. Record its digest before transfer and after arrival. In the guest run the complete binary with `-test.v -test.timeout 15m`. The local TLS fixture covers strict claims, route isolation, publication validation, failed refresh, rotation, rollback, file protection and concurrency. Qualify real third-party TLS, two enrolled origins, PostgreSQL admission, peer lifecycle and actual packet withdrawal separately.
+Copy that digest to `bootstrap_trust_sha256` and into both reader entries.
+Complete the installer profile with the owner DSN and bootstrap file paths.
+
+```sh
+netbranch-mesh fingerprint /etc/netbranch/install/installer.toml
+```
+
+Use the printed fingerprint as `installation_sha256` in the
+`network.bootstrap` intent. Include `label`, `location_label`, a stable slug,
+the station origin, private zone and two distinct resolver addresses. The
+first operation uses revision zero.
+
+```sh
+netbranch-mesh digest /etc/netbranch/install/bootstrap.json
+netbranch-mesh plan /etc/netbranch/install/installer.toml
+```
+
+Planning stages fresh schema changes in transactions and rolls them back.
+After the plan succeeds, obtain a [one-use WAVE approval](WAVE_LOGIN.md)
+for that exact intent and member origin. Place it at `bootstrap_proof_file`.
+Stop here if the WAVE approval workflow is unavailable.
+
+```sh
+netbranch-mesh apply /etc/netbranch/install/installer.toml
+```
+
+Events may commit before Management. After an interruption retain the original
+IDs, digests and intent. Resume only that installation, obtaining a new
+approval if Management has no receipt. Never erase installation markers or
+bootstrap an independent second writer.
+
+## Activate and verify
+
+Remove installer credentials and temporary proofs from the service host.
+Switch to the runtime DSN files and omit `bootstrap_intent_file` and
+`bootstrap_proof_file`. Install `coordinator/runtime.toml` for `netbranch-mesh`
+and `readers/readers.toml` for `netbranch-readers` under `/etc/netbranch/mesh/`.
+Repeat online verification on each member against the same installation.
+
+```sh
+runuser -u netbranch-mesh -- netbranch-mesh verify /etc/netbranch/mesh/coordinator/runtime.toml
+systemctl enable --now netbranch-readers.service netbranch-mesh.service
+runuser -u netbranch-mesh -- netbranch-mesh status /etc/netbranch/mesh/coordinator/runtime.toml
+```
+
+Allow the readers to synchronize. `/v5/live` checks process liveness.
+`/v5/ready` checks store identity and at least one usable administrator
+stream. Check every issuer and audience separately. A green readiness probe
+cannot establish CLI admission, gateway health, DNS, routing or safe failover.
+
+## Preserve signing history
+
+The [verifier](../management/server/mesh/authority.go) requires TLS 1.3,
+an uncompressed JSON body of at most 128 KiB ending in LF, and ordered,
+distinct ES256 P-256 signing keys. Preserve exactly one of each header
+`X-WAVE-JWKS-Issuer`, `X-WAVE-JWKS-Purpose` (`sig`), `X-WAVE-JWKS-Version`
+(`1`), `X-WAVE-JWKS-Epoch` and `X-WAVE-JWKS-SHA256`. Hash the complete bytes,
+including the final LF. Redirects, cookies and nonzero cache age are refused.
+
+Publish a replacement key before signing with it. An older epoch, altered
+bytes at the same epoch or a signing key previously bound to another issuer
+prevents acceptance. Preserve the PostgreSQL key history, stream cursors and
+receipts through recovery. Editing a TOML file cannot replace a committed
+trust digest. Plan expiry and key changes before enabling a site. The current
+Site Manager has no general trust-renewal workflow.
