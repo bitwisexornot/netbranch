@@ -1,0 +1,13 @@
+{
+  "component": "netbranch",
+  "contract": "netbranch-5.0",
+  "schema_version": 5,
+  "surfaces": {
+    "administration": "431025b7303f5897e6fa908c35f7ee9b9ef993928223da9e0a97bd7211d5070a",
+    "audit": "0c43ef59a0934fc2dd77b3ef8d3b0ddcae590d3fc9667d2a94ad665bc6dfd6a8",
+    "credentials": "92bfed242c2d12542467fbd8ad9a909c47b8e2dab75a5433c7d4e595625ec592",
+    "desktop": "708df7c2e828d668ca07432b85bbd8c8be9996408fdc0cbd12353a02603ac8a1",
+    "exchange": "ba89ad6db80d2bb8c7a79431e2a97f290c52e5e4ca28b9f54626ab07ca6af9ec",
+    "issuer": "48da6efc992dc34f96c9f5988d6a3ef67a723c08e2007231ddb21234b8642919"
+  }
+}

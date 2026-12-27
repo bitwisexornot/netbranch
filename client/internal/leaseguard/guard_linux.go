@@ -1,4 +1,4 @@
-// guard_linux.go|client/internal/leaseguard/guard_linux.go|rev 4.3.0
+// guard_linux.go|client/internal/leaseguard/guard_linux.go|rev 5.0.0
 //go:build linux && !android
 
 // Package leaseguard bounds the lifetime of the tunnel separately from the
@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -29,9 +30,10 @@ var errGate = errors.New("kernel lease enforcement unavailable")
 const nftMetaTimeNS expr.MetaKey = 30
 
 type Gate struct {
-	name  string
-	table string
-	lock  net.Listener
+	name      string
+	table     string
+	lock      net.Listener
+	protected []netip.Prefix
 }
 
 func Clock() (time.Duration, error) {
@@ -43,6 +45,10 @@ func Clock() (time.Duration, error) {
 }
 
 func New(name string) (*Gate, error) {
+	return newGate(name, nil)
+}
+
+func newGate(name string, protected []netip.Prefix) (*Gate, error) {
 	if name == "" || name == "." || name == ".." || len(name) >= unix.IFNAMSIZ || strings.ContainsAny(name, "\x00/ \t\r\n:") {
 		return nil, errGate
 	}
@@ -53,7 +59,7 @@ func New(name string) (*Gate, error) {
 	if err != nil {
 		return nil, errGate
 	}
-	g := &Gate{name: name, table: table, lock: lock}
+	g := &Gate{name: name, table: table, lock: lock, protected: protected}
 	if err := g.replace(time.Time{}, 0); err != nil {
 		_ = lock.Close()
 		return nil, err
@@ -105,7 +111,7 @@ func (g *Gate) replace(until time.Time, remaining time.Duration) error {
 	return g.install(until, remaining, nil)
 }
 
-func (g *Gate) install(until time.Time, remaining time.Duration, policy *direct) error {
+func (g *Gate) install(until time.Time, remaining time.Duration, policy restriction) error {
 	conn, err := nftables.New()
 	if err != nil {
 		return err
@@ -159,6 +165,9 @@ func (g *Gate) install(until time.Time, remaining time.Duration, policy *direct)
 		{"guard_forward", nftables.ChainHookForward, []expr.MetaKey{expr.MetaKeyIIFNAME, expr.MetaKeyOIFNAME}},
 	} {
 		chain := conn.AddChain(&nftables.Chain{Name: h.name, Table: table, Hooknum: h.hook, Priority: nftables.ChainPriorityRef(-301), Type: nftables.ChainTypeFilter})
+		if h.name != "guard_input" {
+			g.blockFallback(conn, table, chain, name, marker)
+		}
 		for _, key := range h.directions {
 			add := func(checks ...expr.Any) {
 				rules := []expr.Any{&expr.Meta{Key: key, Register: 1}, &expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: name}}

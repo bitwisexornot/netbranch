@@ -1,0 +1,65 @@
+{
+  "scope": "Synthetic offline schedule only. No packet timing or deployed capacity measurement.",
+  "controls": [
+    "missing_reverse",
+    "duplicate",
+    "wrong_dns",
+    "invalid_limits",
+    "overlapping_interval",
+    "unfenced_promotion"
+  ],
+  "results": [
+    {
+      "sites": 100,
+      "measured_window_polls": 180000,
+      "virtual_burst_slots": 2200,
+      "old_owner_refusals": 2,
+      "restored": 100,
+      "retry": {
+        "after_return_ms": [
+          3286,
+          7598,
+          8779,
+          9276
+        ],
+        "local_only_site_ms": 2079613,
+        "max_gap_ms": 9987,
+        "min_gap_ms": 5001,
+        "outage_ms": 32000,
+        "peak_per_second": 26,
+        "probe_count": 480
+      },
+      "ordered_each_protocol": {
+        "direct": 9900,
+        "forced-fallback": 9900,
+        "post-failover": 9900
+      }
+    },
+    {
+      "sites": 101,
+      "measured_window_polls": 181800,
+      "virtual_burst_slots": 2222,
+      "old_owner_refusals": 2,
+      "restored": 101,
+      "retry": {
+        "after_return_ms": [
+          3290,
+          7598,
+          8779,
+          9276
+        ],
+        "local_only_site_ms": 2101723,
+        "max_gap_ms": 9987,
+        "min_gap_ms": 5001,
+        "outage_ms": 32000,
+        "peak_per_second": 26,
+        "probe_count": 486
+      },
+      "ordered_each_protocol": {
+        "direct": 10100,
+        "forced-fallback": 10100,
+        "post-failover": 10100
+      }
+    }
+  ]
+}

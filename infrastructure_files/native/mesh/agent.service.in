@@ -1,0 +1,47 @@
+# agent.service.in|infrastructure_files/native/mesh/agent.service.in|rev 5.0.1
+[Unit]
+Description=NetBranch 5.0 @ROLE@
+After=network-online.target unbound.service
+Wants=network-online.target
+Requires=unbound.service
+ConditionPathExists=/etc/netbranch/@ROLE@.toml
+ConditionPathExists=/etc/unbound/unbound.conf.d/netbranch.conf
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=root
+SupplementaryGroups=unbound
+UMask=0077
+StateDirectory=netbranch/@ROLE@
+StateDirectoryMode=0700
+RuntimeDirectory=netbranch/@ROLE@
+# The permanent DNS guard needs its include directory before Unbound starts.
+ReadWritePaths=/run/netbranch-dns
+ExecStopPost=/usr/bin/rm -f /run/netbranch-dns/active.conf
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/netbranch-mesh-agent -config /etc/netbranch/@ROLE@.toml -action run
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_CHOWN
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+InaccessiblePaths=-/etc/netbranch/mesh
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

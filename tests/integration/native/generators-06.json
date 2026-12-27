@@ -1,0 +1,36 @@
+{
+  "files_sha256": {
+    "generate.sh": "b73805032472dbe1decac9748c3c460d68f41c6196acd612f6b12f9595e5098a",
+    "management.pb.go": "7d8ba691e6c7d961d3dd79692a8534448adfe58df4c59cf96255b8aab9709094",
+    "management.proto": "90cd4fa541677b53b239e6c47c74247711a9d09dd863c90c67707f281a22d2cf",
+    "management_grpc.pb.go": "c0fd61232765fb784c5e7d416a64a58247f62484ebcc975c52e8c4979bfdcf40",
+    "proxy_service.pb.go": "5731deb009947b3c5d05893241105199b59bc9f124ae320479d76002fc686542",
+    "proxy_service.proto": "7d593d263dcb6bd07d907b00fc2d83b2c58aca798a787a66b70b255e540a250b",
+    "proxy_service_grpc.pb.go": "a1cd0186a15729cfdb545c459db4f74825c75c04b3013a1070a3ec3a79dc8ad2"
+  },
+  "observations": {
+    "altered_tools": "PASS. Appending one byte to each executable separately caused refusal before generation.",
+    "clean_all": "PASS. Two clean generations. Each of the four bindings matched both the other run and its checked-in counterpart.",
+    "pair_predicate": "PASS. Both listed pairs accepted by digest and both cross-pairs refused. Original pair not executed.",
+    "proxy_only": "PASS. Both proxy bindings identical. No management bindings emitted."
+  },
+  "original_pair_sha256": {
+    "protoc-gen-go": "7ced22bdc9dc30793b712dbffc31181e0fa9a992415d9006dc7232956fce8b99",
+    "protoc-gen-go-grpc": "3c7f1d5361b0562a3c516010ee17ae9b8cf0e6ee41fb9fa9c2557931dea553f9"
+  },
+  "scope": "Offline generation of shared/management/proto on Linux amd64. Other protobuf families and OpenAPI excluded.",
+  "tool_sha256": {
+    "bin/protoc": "3d6aef252f3851bdee5a7e7a2c8c927d4980e014d8ac0f18c8ba2d6f084a0504",
+    "bin/protoc-gen-go": "824bbd5d7aea02e845a08f61c590a35ac81db4315c4495ff442779f32e02664f",
+    "bin/protoc-gen-go-grpc": "409117acc6763c52245e586c4a7754ae31bfe4b87bf6bfc0e8f54b84ece5b167",
+    "include/google/protobuf/duration.proto": "a3f7301ff2956ec2e30c2241ece07197e4a86c752348d5607224819d4921c9fe",
+    "include/google/protobuf/timestamp.proto": "fa6c44dca2c90a2aaf3a1e4776cef2e9177f70fba365f236269f0f41ac166c96",
+    "tools.zip": "af27ea66cd26938fe48587804ca7d4817457a08350021a1c6e23a27ccc8c6904"
+  },
+  "tools": {
+    "plugin_go": "go1.26.12",
+    "protoc": "34.1",
+    "protoc-gen-go": "v1.26.0",
+    "protoc-gen-go-grpc": "v1.1.0"
+  }
+}

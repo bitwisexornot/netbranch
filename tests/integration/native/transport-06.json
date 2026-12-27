@@ -1,0 +1,224 @@
+{
+  "first_unresolved": [
+    {
+      "archive_h1": "h1:4bKlzhKdsR+2oNkgef9mqb4n11ICow8VK88RfzJPzN8=",
+      "archive_present": false,
+      "go_mod_h1": "h1:RLoeQrwrCGIEF8gO5nV5b/gMD0QIy7bzQhBUgpp1EqE=",
+      "metadata": "verified",
+      "module": "github.com/DeRuina/timberjack",
+      "version": "v1.4.2"
+    },
+    {
+      "archive_h1": "h1:fYwH0sWEsBSMPG7t4e/PEfTFzrWrpjyygXyUnWiSwEw=",
+      "archive_present": false,
+      "go_mod_h1": "h1:qupehSf/Y0TUTsxKywqRt/vJjN5nz6vauiYEUUr8P4U=",
+      "metadata": "verified",
+      "module": "github.com/caarlos0/env/v11",
+      "version": "v11.4.1"
+    },
+    {
+      "archive_h1": "h1:pqRRry3yuB4CWBVq9+cUqu+Y6E2z8TswbhNx1AZeYm0=",
+      "archive_present": false,
+      "go_mod_h1": "h1:Zq6pklO9nVRl3DIFUw9gVUfXKdpc/0qwTUAQMBlfgtI=",
+      "metadata": "verified",
+      "module": "github.com/caddyserver/certmagic",
+      "version": "v0.21.3"
+    },
+    {
+      "archive_h1": "h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA=",
+      "archive_present": false,
+      "go_mod_h1": "h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=",
+      "metadata": "verified",
+      "module": "github.com/coder/websocket",
+      "version": "v1.8.15"
+    },
+    {
+      "archive_h1": "h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=",
+      "archive_present": false,
+      "go_mod_h1": "h1:lnTiLA8Wa4RWRcIUkrtSVa5nRhsEGBg48fD6rSs7xps=",
+      "metadata": "verified",
+      "module": "github.com/golang/protobuf",
+      "version": "v1.5.4"
+    },
+    {
+      "archive_h1": "h1:0LW5HrUJXgGr9zF5gITP/HaFXN9/LsMiwlgVJAK75l0=",
+      "archive_present": false,
+      "go_mod_h1": "h1:Ej13Jr05rRJrjWvrrFhfh6gGYXtfibuukOs3Tl3Y7QQ=",
+      "metadata": "verified",
+      "module": "github.com/grafana/pyroscope-go",
+      "version": "v1.4.2"
+    },
+    {
+      "archive_h1": "h1:H5DkEtf6CXdFp0N0Em5UCwQpXMWke8IA0+lD48awMYo=",
+      "archive_present": false,
+      "go_mod_h1": "h1:iw975J/qwKPdAO1clOe2L8331t/9/fmwbPZ6JB6eMoM=",
+      "metadata": "verified",
+      "module": "github.com/hashicorp/go-multierror",
+      "version": "v1.1.1"
+    },
+    {
+      "archive_h1": "h1:5tqGy27NaOTB8yJKUZELlFAS/LTKJkrmONwQKeRZfjY=",
+      "archive_present": false,
+      "go_mod_h1": "h1:fltr4n8CU8Ke44wwGCBoEymUuxUHl09ZGVZPK5anwXA=",
+      "metadata": "verified",
+      "module": "github.com/hashicorp/go-version",
+      "version": "v1.7.0"
+    },
+    {
+      "archive_h1": "h1:2SKdpPFl/qgWsXQvsLNJJAoX7rSxlk7zgoL4jnWdXVA=",
+      "archive_present": false,
+      "go_mod_h1": "h1:joT4hKmaTNKHEwb7GmZ65eoDz1whTu7KKYPS8ZqIh6Q=",
+      "metadata": "verified",
+      "module": "github.com/libdns/route53",
+      "version": "v1.5.0"
+    },
+    {
+      "archive_h1": "h1:bS1jjT3tGWZ4UPmIUeyalOylamTMTFg1OvXtY/r6seM=",
+      "archive_present": false,
+      "go_mod_h1": "h1:egmx1CUcfSSGJxQCOjtVlomfPqmQ58BibPyuOWNGQEU=",
+      "metadata": "verified",
+      "module": "github.com/pion/stun/v3",
+      "version": "v3.1.0"
+    },
+    {
+      "archive_h1": "h1:Je96obch5RDVy3FDMndoUsjAhG5Edi49h0RJWRi/o0o=",
+      "archive_present": false,
+      "go_mod_h1": "h1:Tb1a6LWHB3/SPIzCoaDXI4I8UHKeFTEQ1YCr+0Gyqmg=",
+      "metadata": "verified",
+      "module": "github.com/prometheus/client_golang",
+      "version": "v1.23.2"
+    },
+    {
+      "archive_h1": "h1:dlUpiyp9+7UrbbuhLvV7CJ9F8uoZxXf/vi2h8tkuuoA=",
+      "archive_present": false,
+      "go_mod_h1": "h1:RAro2j2yN9a9EiPACLHT9IB2NXCvGQmmo/alT0yYI0w=",
+      "metadata": "verified",
+      "module": "github.com/quic-go/quic-go",
+      "version": "v0.64.0"
+    },
+    {
+      "archive_h1": "h1:TsZE7l11zFCLZnZ+teH4Umoq5BhEIfIzfRDZ1Uzql2w=",
+      "archive_present": false,
+      "go_mod_h1": "h1:ftWc9WdOfJ0a92nsE2jF5u5ZwH8Bv2zdeOC42RjbV2g=",
+      "metadata": "verified",
+      "module": "github.com/sirupsen/logrus",
+      "version": "v1.9.4"
+    },
+    {
+      "archive_h1": "h1:JIAuq3EEf9cgbU6AtGPK4CTG3Zf6CKMNqf0MHTggAUA=",
+      "archive_present": false,
+      "go_mod_h1": "h1:sUM3LWHvSMaG192sy56D9F7CNvL7jUJVXoqM1QKLnog=",
+      "metadata": "verified",
+      "module": "github.com/skratchdot/open-golang",
+      "version": "v0.0.0-20200116055534-eef842397966"
+    },
+    {
+      "archive_h1": "h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=",
+      "archive_present": false,
+      "go_mod_h1": "h1:7C1pvHqHw5A4vrJfjNwvOdzYu0Gml16OCs2GRiTUUS4=",
+      "metadata": "verified",
+      "module": "github.com/spf13/cobra",
+      "version": "v1.10.2"
+    },
+    {
+      "archive_h1": "h1:4EBh2KAYBwaONj6b2Ye1GiHfwjqyROoF4RwYO+vPwFk=",
+      "archive_present": false,
+      "go_mod_h1": "h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg=",
+      "metadata": "verified",
+      "module": "github.com/spf13/pflag",
+      "version": "v1.0.10"
+    },
+    {
+      "archive_h1": "h1:yI1/OhfEPy7J9eoa6Sj051C7n5dvpj0QX8g4sRchg04=",
+      "archive_present": false,
+      "go_mod_h1": "h1:NoUCKYWK+3ecatC4HjkRktREheMeEtrXoQxrqYFeHSc=",
+      "metadata": "verified",
+      "module": "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc",
+      "version": "v0.67.0"
+    },
+    {
+      "archive_h1": "h1:j7ALJ/zgkS7Z6aeJW09p8VC9804bC+PpeTfCD4XPnOM=",
+      "archive_present": false,
+      "go_mod_h1": "h1:8wS9O2qfXrYrzp6hIF/HOYJJf/wIhFPhR2xLuP+iXQU=",
+      "metadata": "verified",
+      "module": "go.opentelemetry.io/otel",
+      "version": "v1.47.0"
+    },
+    {
+      "archive_h1": "h1:g0LRDXMX/G1SEZtK8zl8Chm4K6GBwRkjPKE36LxiTYs=",
+      "archive_present": false,
+      "go_mod_h1": "h1:UrgcjnarfdlBDP3GjDIJWe6HTprwSazNjwsI+Ru6hro=",
+      "metadata": "verified",
+      "module": "go.opentelemetry.io/otel/exporters/prometheus",
+      "version": "v0.64.0"
+    },
+    {
+      "archive_h1": "h1:4PptaldXx3Eat1XjMZ68pPJEs5wrhlemctZE9a3UdWY=",
+      "archive_present": false,
+      "go_mod_h1": "h1:ADGSXxRrXM6bjbvLo535EstVFlPpPYZm4LBKixjDHwU=",
+      "metadata": "verified",
+      "module": "go.opentelemetry.io/otel/metric",
+      "version": "v1.47.0"
+    },
+    {
+      "archive_h1": "h1:lfISg2j93VT6yqdk9OfUaZmw/GfcZqCCV3jdXtsPnKw=",
+      "archive_present": false,
+      "go_mod_h1": "h1:ypLp+mW1Nt2x+Szt3b5/i1syodyts49lMOwxpDI3VGw=",
+      "metadata": "verified",
+      "module": "go.opentelemetry.io/otel/sdk/metric",
+      "version": "v1.47.0"
+    },
+    {
+      "archive_h1": "h1:aJMhYGrd5QSmlpLMr2MftRKl7t8J8PTZPA732ud/XR8=",
+      "archive_present": false,
+      "go_mod_h1": "h1:GB2qFLM7cTU87MWRP2mPIjqfIDnGu+VIO4V/SdhGo2E=",
+      "metadata": "verified",
+      "module": "go.uber.org/zap",
+      "version": "v1.27.0"
+    },
+    {
+      "archive_h1": "h1:bbrp8t3bGUeFOx08pvsMYRTCVSMk89u4tKbNOZbp88U=",
+      "archive_present": false,
+      "go_mod_h1": "h1:Y4YMaQmXwGQZoFaVFk4YpCt4FLQMYKZe9oeV/f4MSno=",
+      "metadata": "verified",
+      "module": "golang.org/x/time",
+      "version": "v0.15.0"
+    },
+    {
+      "archive_h1": "h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=",
+      "archive_present": false,
+      "go_mod_h1": "h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=",
+      "metadata": "verified",
+      "module": "gopkg.in/yaml.v3",
+      "version": "v3.0.1"
+    }
+  ],
+  "first_unresolved_count": 24,
+  "go": {
+    "CGO_ENABLED": "1",
+    "GOAMD64": "v1",
+    "GOARCH": "amd64",
+    "GOOS": "linux",
+    "GOVERSION": "go1.26.12"
+  },
+  "go_args": [
+    "list",
+    "-mod=readonly",
+    "-p",
+    "4",
+    "-deps",
+    "-f",
+    "{{.ImportPath}}",
+    "./signal",
+    "./relay"
+  ],
+  "graph_complete": false,
+  "list_exit": 1,
+  "mod_verify_exit": null,
+  "scope": "optional transport diagnostics, graph only",
+  "source_sha256": {
+    "go.mod": "0d95aca66b7910a8b58bc48b156767eb79eabdcb7abb42e6ab4d0ba459befa16",
+    "go.sum": "6f0a6acf9b5156292b2c6462dbffb09ba1328d7750d5e4b3a4b717ade44f213c",
+    "infrastructure_files/native/build.sh": "75c1b9196e5aebe3aac472298f380bb89a603f9d68d55c2782f98b32750de4ff"
+  }
+}

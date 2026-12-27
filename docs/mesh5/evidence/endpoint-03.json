@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-27",
+  "method": "QEMU TCG, Debian 13.8 amd64, two vCPUs, 1024 MiB",
+  "guest_image_sha512": "95353a3ba8480eb3560ccbb6cff82738d9d0fb066cc30fff9ce8d6978468f8cb82d5b935b8f150d3f481f33dba62be6b2236e7a79111e33569762269867a2e42",
+  "scope": "Synthetic credentials and traffic. Test-specific outcomes only.",
+  "early_attempt": "Guest process killed during boot. No case executed.",
+  "guest_exit": 1,
+  "reason": "Subsequent offline workload simulator failed on a missing field. The corrected analysis ran separately.",
+  "sha256": {
+    "mesh": "28bc416329c9aaf5a726f13703e139430d617d59cbc4feffd0ade99e58c12193",
+    "meshagent": "b6ca7c15b8bfb52d1fedfd1593c06485b0d2889c0ea66c80ee8991495071e779",
+    "routed": "93afcf06b422ec1331e313f7632978aeb497deeb7ff3f730318067b3f982d121",
+    "cutover": "1156ef4d318e5ddcbb8a1f6018c7d02cb77c032949bccd382591d0863722bc67",
+    "netbranch-mesh-agent_5.0.0_amd64.deb": "a6c7855e877c1ed2437c7aa6b577df9a656cf1d6106205c0491db2df53afa05b"
+  },
+  "passed_seconds": {
+    "TestCoordinatorChoice": 0.03,
+    "TestOutageProbeWindow": 0.0,
+    "TestPublicationContinuity": 0.01,
+    "TestOutageAdmission": 0.01,
+    "TestManagedLeaseGuest": 10.22,
+    "TestStationLocalZone": 2.55,
+    "TestCoordinatorCutover": 10.52
+  }
+}

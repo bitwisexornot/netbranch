@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- index.html|management/server/mesh/site/index.html|rev 5.0.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NetBranch | Site Manager</title>
+  <link rel="stylesheet" href="/v5/sites/manager.css">
+  <script src="/v5/sites/manager.js" defer></script>
+</head>
+<body data-network="{{.Network}}">
+  <header>
+    <strong>NETBRANCH / 5.0</strong>
+    <span>{{.Member}}</span>
+    <button id="clear" class="secondary" type="button">Clear session</button>
+  </header>
+  <main>
+    <article>
+      <div class="row"><h1>Sites</h1>
+        <button type="button" id="refresh">Load sites</button>
+        <button type="button" id="add" class="secondary">Plan site</button>
+      </div>
+      <div class="row filters">
+        <label>Issuing WAVE authority UUID<input type="text" id="issuer" autocomplete="off" spellcheck="false" placeholder="Approved authority ID"></label>
+        <label>Find a site<input type="search" id="filter" autocomplete="off" placeholder="Label, location or slug"></label>
+      </div>
+      <p id="empty">Enter the issuing authority ID and select Load sites. WAVE checks your administrator role for each request.</p>
+      <div id="sites"></div>
+      <button type="button" class="secondary" id="next" hidden>Next 100 sites</button>
+    </article>
+    <article>
+      <h2>Prepare a request</h2>
+      <form id="compose" autocomplete="off">
+        <div class="grid">
+          <label>Action<select id="action">
+            <option value="site.list">List sites</option><option value="site.plan">Plan site</option>
+            <option value="site.reserve">Reserve networks</option><option value="site.enroll">Enroll authority</option>
+            <option value="site.rename">Edit labels</option><option value="site.transition">Change site state</option>
+            <option value="service.publish">Publish service rule</option><option value="service.withdraw">Withdraw service rule</option>
+            <option value="gateway.register">Register gateway</option><option value="gateway.verify">Verify gateway</option>
+            <option value="machine.register">Register machine</option>
+            <option value="gateway.isolate">Record isolation</option><option value="authority.suspend">Revoke issuer trust</option>
+            <option value="operation.status">Look up a receipt</option>
+          </select></label>
+          <label>Operation ID<input id="operation" readonly></label>
+          <label><span id="target">Site ID</span><input id="resource" required></label>
+          <label>Expected revision<input id="revision" type="number" min="0" max="9007199254740991" required></label>
+          <div id="fields" class="grid"></div>
+        </div>
+        <button type="submit">Review request</button>
+      </form>
+    </article>
+    <article id="review" hidden>
+      <h2>Confirm with WAVE</h2>
+      <p>Verify the issuing authority, target, revision and action. Request a single-use approval at that authority using the exact request below. Never upload a password, certificate or private key.</p>
+      <pre id="intent"></pre>
+      <button class="secondary" type="button" id="save">Save approval request</button>
+      <form id="send" autocomplete="off">
+        <label>WAVE approval file<input type="file" id="approval" accept=".json" required></label>
+        <label id="join" hidden>Joining WAVE approval file<input type="file" id="joining" accept=".json"></label>
+        <label class="confirm"><input type="checkbox" id="confirm" required>I reviewed this exact operation and its target.</label>
+        <button type="submit" id="commit">Submit once</button>
+        <button class="secondary" type="button" id="cancel">Cancel</button>
+      </form>
+    </article>
+    <article id="report" hidden aria-live="polite">
+      <h2 id="outcome"></h2><pre id="receipt"></pre>
+      <button class="secondary" type="button" id="lookup">Look up original operation</button>
+    </article>
+  </main>
+  <footer>Network <code>{{.Network}}</code> · WAVE authorization required</footer>
+</body>
+</html>

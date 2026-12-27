@@ -1,0 +1,111 @@
+{
+  "contract": "netbranch-5.0",
+  "date": "2026-12-27",
+  "scope": "Selected Debian guest attempts. The coordinator and resolver filenames are test binaries. E adds diagnostics to the test binary while retaining the D package. F runs only the managed lease test with the new package.",
+  "guest": "Debian 13.8 amd64, QEMU TCG, 2 vCPUs, 3328 MiB",
+  "synthetic": true,
+  "release_ready": false,
+  "runs": [
+    {
+      "attempt": "C",
+      "guest_exit": 1,
+      "sha256": {
+        "netbranch-mesh-agent_5.0.0_amd64.deb": "bfaa6e9909ae6d70626d4be2344674f30975664cadb0b7933e17f9e39767ec2a",
+        "resolver": "067f289f7ceeac0ffc6814358026c7c3a46fa5e305dba15035f3d9eb6d685a98",
+        "meshagent.test": "00ac9b3d19106a194d5ee6e745d460374afe845db684d1cb72726c4d50481705",
+        "coordinator": "8a953a33d5684ac6c233a7d4ec460941e7e41255d9736f225115b2d123bd4dba"
+      },
+      "checks": [
+        {
+          "case": "TestProtectedCheckpointEncoding",
+          "status": "PASS",
+          "seconds": 0.04
+        },
+        {
+          "case": "TestHumanProfileAndPeerPin",
+          "status": "PASS",
+          "seconds": 0.01
+        },
+        {
+          "case": "TestPublicationContinuity",
+          "status": "PASS",
+          "seconds": 0.0
+        },
+        {
+          "case": "TestAuthenticatedTopologyExchange",
+          "status": "PASS",
+          "seconds": 0.51
+        },
+        {
+          "case": "TestResolverBoundaries",
+          "status": "PASS",
+          "seconds": 0.0
+        },
+        {
+          "case": "TestResolverGuest",
+          "status": "FAIL",
+          "seconds": 0.54
+        }
+      ],
+      "markers": [
+        "INSTALL station-agent PASS",
+        "INSTALL machine-client PASS",
+        "INSTALL human-client PASS",
+        "IPC PASS"
+      ]
+    },
+    {
+      "attempt": "D",
+      "guest_exit": 1,
+      "sha256": {
+        "netbranch-mesh-agent_5.0.0_amd64.deb": "f763980e4fbc607b0d7795d45a67317aa410ad407aef57fb79b4db121ce25d82",
+        "resolver": "3cca72954da8edfad0c20fa0e25593a6a0c3747ce97f447549d36caf5d441831"
+      },
+      "checks": [
+        {
+          "case": "TestManagedLeaseGuest",
+          "status": "FAIL",
+          "seconds": 1.18
+        },
+        {
+          "case": "TestResolverGuest",
+          "status": "PASS",
+          "seconds": 0.69
+        }
+      ],
+      "markers": []
+    },
+    {
+      "attempt": "E",
+      "guest_exit": 1,
+      "sha256": {
+        "netbranch-mesh-agent_5.0.0_amd64.deb": "f763980e4fbc607b0d7795d45a67317aa410ad407aef57fb79b4db121ce25d82",
+        "resolver": "5f4f15626c6571e5328ef68eaff9852dd26dca0132457eac8e59f774255cf52d"
+      },
+      "checks": [
+        {
+          "case": "TestManagedLeaseGuest",
+          "status": "FAIL",
+          "seconds": 1.26
+        }
+      ],
+      "markers": []
+    },
+    {
+      "attempt": "F",
+      "guest_exit": 0,
+      "sha256": {
+        "netbranch-mesh-agent_5.0.0_amd64.deb": "11f160f6a8454d8dac1f80a997b66282bfa846602632ada403845ec525d5bdfe",
+        "resolver": "52fc7b4a00ea479579ef74943f692b6b11b79c986d34a5537869dae5b7f18c77"
+      },
+      "checks": [
+        {
+          "case": "TestManagedLeaseGuest",
+          "status": "PASS",
+          "seconds": 2.72
+        }
+      ],
+      "markers": []
+    }
+  ]
+}

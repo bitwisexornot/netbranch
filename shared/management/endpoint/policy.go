@@ -1,6 +1,6 @@
-// policy.go|shared/management/endpoint/policy.go|rev 2.1.0
+// policy.go|shared/management/endpoint/policy.go|rev 5.0.0
 
-// Package endpoint defines deterministic generation-two installation proofs.
+// Package endpoint defines deterministic installation proofs.
 package endpoint
 
 import (
@@ -45,7 +45,7 @@ type Host struct {
 // Snapshot accepts only fully described policies for directly addressed
 // peers. The digest covers the ordered map after expansion, including rules.
 func Snapshot(m *rpc.NetworkMap, local string) ([]Host, []byte, error) {
-	if m == nil || len(m.Routes) != 0 || len(m.RemotePeers) > 4096 ||
+	if m == nil || len(m.RoutedPlan) != 0 || len(m.Routes) != 0 || len(m.RemotePeers) > 4096 ||
 		m.FirewallRulesIsEmpty != (len(m.FirewallRules) == 0) ||
 		m.RoutesFirewallRulesIsEmpty != (len(m.RoutesFirewallRules) == 0) ||
 		m.RemotePeersIsEmpty != (len(m.RemotePeers) == 0) {

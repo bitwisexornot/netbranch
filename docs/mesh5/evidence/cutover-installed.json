@@ -1,0 +1,48 @@
+{
+  "test": "TestInstalledCutover",
+  "scope": "kernel WireGuard direct traffic only",
+  "stages": [
+    {
+      "phase": "installed-A",
+      "select_us": 0,
+      "tcp_forward": 1,
+      "tcp_reverse": 1,
+      "udp_roundtrips": 2
+    },
+    {
+      "phase": "installed-A-down",
+      "select_us": 0,
+      "tcp_forward": 135,
+      "tcp_reverse": 133,
+      "udp_roundtrips": 266
+    },
+    {
+      "phase": "installed-B",
+      "select_us": 0,
+      "tcp_forward": 381,
+      "tcp_reverse": 379,
+      "udp_roundtrips": 760
+    }
+  ],
+  "streams": [
+    {
+      "direction": 0,
+      "attempted": 381,
+      "acknowledged": 381,
+      "udp_roundtrips": 381,
+      "max_rtt_us": 501336,
+      "max_udp_us": 315743
+    },
+    {
+      "direction": 1,
+      "attempted": 379,
+      "acknowledged": 379,
+      "udp_roundtrips": 379,
+      "max_rtt_us": 399162,
+      "max_udp_us": 391085
+    }
+  ],
+  "synthetic": true,
+  "release_ready": false,
+  "records_sha256": "7d5565824fc864ceb99b1daf10151e282a0a764e3806ed066b3bf994003ff4de"
+}

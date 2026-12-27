@@ -1,0 +1,11 @@
+=== RUN   TestCoordinatorCutover
+CUTOVER_STAGE phase=A select_us=402709 tcp_forward=1 tcp_reverse=1 udp_roundtrips=2
+CUTOVER_STAGE phase=B select_us=98043 tcp_forward=3 tcp_reverse=3 udp_roundtrips=6
+CUTOVER_STAGE phase=offline select_us=5107 tcp_forward=4 tcp_reverse=4 udp_roundtrips=8
+CUTOVER_STAGE phase=offline-held select_us=0 tcp_forward=70 tcp_reverse=70 udp_roundtrips=140
+CUTOVER_STAGE phase=recovered-A select_us=401300 tcp_forward=84 tcp_reverse=84 udp_roundtrips=168
+CUTOVER_RECOVERY first_probe_us=7617515 outage_to_recovery_us=8104320 ready_a=2 ready_b=1 identity_a=2 identity_b=1
+CUTOVER_STREAM direction=0 attempted=84 acknowledged=84 udp_roundtrips=84 max_rtt_us=104298 max_udp_us=86450
+CUTOVER_STREAM direction=1 attempted=84 acknowledged=84 udp_roundtrips=84 max_rtt_us=96970 max_udp_us=58119
+COORDINATOR_CUTOVER_PASS
+--- PASS: TestCoordinatorCutover (10.52s)

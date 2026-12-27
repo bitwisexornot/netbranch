@@ -1,4 +1,4 @@
-<!-- README.md | management | rev 4.1.0 -->
+<!-- README.md|management/README.md|rev 4.1.1 -->
 
 # NetBranch Management
 
@@ -28,4 +28,34 @@ An empty HTTP 204 from `GET /api/health/management` confirms the handler is reac
 
 ## Protocol development
 
-Use the [shared protobuf generator](../shared/management/proto/generate.sh) from the repository root with Go and `protoc` installed. Review the generated diff against both Management and client compatibility requirements.
+The [shared generator](../shared/management/proto/generate.sh) requires
+an immutable Linux amd64 tool directory containing `bin/protoc` 34.1,
+`bin/protoc-gen-go` v1.26.0, `bin/protoc-gen-go-grpc` v1.1.0 and the
+compiler distribution’s matching `include` directory. The compiler SHA-256
+pin is unchanged. The two Go plugins must match either the original pair
+or the pair built with Go 1.26.12. Mixing the two pairs fails before
+compilation. Matching version strings alone never selects a pair.
+
+From the repository root, compare both fresh generations with the four
+checked-in bindings. This check writes only to a new scratch directory.
+
+```bash
+set -euo pipefail
+tools=/absolute/protobuf-toolchain
+src=shared/management/proto
+work=$(mktemp -d)
+for round in a b; do
+    mkdir "$work/$round"
+    cp "$src"/{generate.sh,management.proto,proxy_service.proto} "$work/$round/"
+    bash "$work/$round/generate.sh" "$tools" --all
+    for file in {management,proxy_service}{,_grpc}.pb.go; do
+        cmp "$src/$file" "$work/$round/$file"
+    done
+done
+diff -r "$work/a" "$work/b"
+```
+
+To update reviewed schema changes, run the script in the source tree with
+`--all` or `--proxy-only` and inspect the generated diff for both Management
+and client compatibility. These pins apply only to Management and proxy
+protobufs. Other schema families use their own generators.

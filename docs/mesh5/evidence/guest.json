@@ -1,0 +1,227 @@
+{
+  "toolchain": "go1.26.12 linux/amd64, CGO, ordinary optimizer, -mod=readonly, GCC native -O2",
+  "binaries": [
+    {
+      "name": "coordinator.test",
+      "sha256": "055bdccaf3f6e88c03ad66db713ae95d7bfffa2f369eac0ace51bfb7c13114b6",
+      "passed": [
+        "TestSiteManager",
+        "TestMachineBoundaries",
+        "TestOpenSSHRule",
+        "TestIntent",
+        "TestDecisionBinding",
+        "TestBootstrapShape",
+        "TestCLI",
+        "TestAdmissionSurface"
+      ]
+    },
+    {
+      "name": "coordinator-race.test",
+      "sha256": "b7466ab1328f69ac42585d767302d9b37289f5b52132bf0497fbb8f162729219",
+      "passed": [
+        "TestSiteManager",
+        "TestMachineBoundaries",
+        "TestOpenSSHRule",
+        "TestIntent",
+        "TestDecisionBinding",
+        "TestBootstrapShape",
+        "TestCLI",
+        "TestAdmissionSurface"
+      ]
+    },
+    {
+      "name": "endpoint.test",
+      "sha256": "aff5de419423fba09fe2998cd4e08fe0631a59bcac3378e67da40aec422d345c",
+      "passed": [
+        "TestRoutedFrame"
+      ]
+    },
+    {
+      "name": "endpoint-race.test",
+      "sha256": "c87f21ea8af48454fbc3b711caf49c971f3cc91b2e34798e12b9df672cac2dde",
+      "passed": [
+        "TestRoutedFrame"
+      ]
+    },
+    {
+      "name": "feed.test",
+      "sha256": "9ea30bc7ab3cad224604c89fcfb4d6b46f9f139d148730dcbc244d700fb2f35c",
+      "passed": [
+        "TestCurrentSnapshot",
+        "TestChainAndExpiry"
+      ]
+    },
+    {
+      "name": "feed-race.test",
+      "sha256": "efe9315263abe1f1c6688235ccaece1a12117a9d973d76d129b66958e811eaa7",
+      "passed": [
+        "TestCurrentSnapshot",
+        "TestChainAndExpiry"
+      ]
+    },
+    {
+      "name": "leaseguard.test",
+      "sha256": "0c42e328e7da85e17ccaefc0683eb8854132483cbdf1cda981273896f73146a7",
+      "passed": [
+        "TestIsolatedKernelDeadline"
+      ]
+    },
+    {
+      "name": "leaseguard-race.test",
+      "sha256": "7166150f3b10166ce3ee44874f54c207d77c5381a6d73b60cbcebc6e81aaac76",
+      "passed": [
+        "TestIsolatedKernelDeadline"
+      ]
+    },
+    {
+      "name": "maintenance.test",
+      "sha256": "5012e8cccd89232710035cd65143b157b6d8459826c4e27ae157af09c3e6e154",
+      "passed": [
+        "TestReleaseBindings",
+        "TestCanaryAndFencing",
+        "TestStagingAndInterruptedActivation",
+        "TestStagingRefusesForeignState"
+      ]
+    },
+    {
+      "name": "maintenance-race.test",
+      "sha256": "9b5d0fb4a11e906d50a6e59e92e5d7e7315f38b82884d2de4c5be1d2b98dfb2e",
+      "passed": [
+        "TestReleaseBindings",
+        "TestCanaryAndFencing",
+        "TestStagingAndInterruptedActivation",
+        "TestStagingRefusesForeignState"
+      ]
+    },
+    {
+      "name": "mesh.test",
+      "sha256": "32f5f6620d57143349a75054a8f4907930bb04aa47add3c95ded343a59d3c40b",
+      "passed": [
+        "TestIdentity",
+        "TestDisjointReservations",
+        "TestCoordinatorChoice",
+        "TestOrderedMatrix100",
+        "TestPlanRolesAndValidation",
+        "TestCoalescingAndFallback"
+      ]
+    },
+    {
+      "name": "mesh-race.test",
+      "sha256": "fb9783e4183f091f482c739c3e221fa38b6c4037c5ca3b3d408e8d48b05b7bf6",
+      "passed": [
+        "TestIdentity",
+        "TestDisjointReservations",
+        "TestCoordinatorChoice",
+        "TestOrderedMatrix100",
+        "TestPlanRolesAndValidation",
+        "TestCoalescingAndFallback"
+      ]
+    },
+    {
+      "name": "mobile.test",
+      "sha256": "6bbfe5fabc4752ca00a5e776b8f87bf4bf42b55c225b28034a1b676ef37d65f0",
+      "passed": [
+        "TestHandoffFences",
+        "TestLostWithdrawalReceipt",
+        "TestVirtualSchedules",
+        "TestSeparateConsentLossAndSelection",
+        "TestReorderAndPacketLimit",
+        "TestBoundedQueueAndIndependentSessions"
+      ]
+    },
+    {
+      "name": "mobile-race.test",
+      "sha256": "1cd3e4e72395c9553aa6e5ada4f8fbf0ab7991d0469be84348f620461dab4b2f",
+      "passed": [
+        "TestHandoffFences",
+        "TestLostWithdrawalReceipt",
+        "TestVirtualSchedules",
+        "TestSeparateConsentLossAndSelection",
+        "TestReorderAndPacketLimit",
+        "TestBoundedQueueAndIndependentSessions"
+      ]
+    },
+    {
+      "name": "routed.test",
+      "sha256": "d87a24cc634c1b4a5af714be9e532722b2c5bb9cbd4cc0f73fe65c808b606bf3",
+      "passed": [
+        "TestInstallationBarrier"
+      ]
+    },
+    {
+      "name": "routed-race.test",
+      "sha256": "a56237fc127ab6a4a388a4ce476d2f8b0b6470bdf526d8ba11137d1e27e32c97",
+      "passed": [
+        "TestInstallationBarrier"
+      ]
+    }
+  ],
+  "serial_sha256": "b50cc2ce634e48635a04ca1af04298bf9c1195db40265e94e773fbd6a6b9f451",
+  "aggregate": "FAIL due to independent first kernel trial. This extract reports the 16 completed subtests only.",
+  "installation_trial": {
+    "netbranch-mesh_5.0.0_amd64.deb": "f3066964fd30c20a67b02eb20a769fe39fc0d71c85bdbca6c1c1954eb363f9f3",
+    "netbranch-request_5.0.0_amd64.deb": "5b70aedcd1e5576d2c5b46e537aeb21c434d9241d072c41ee0c5a4af0ac18b95"
+  },
+  "build_epoch": 1767225600,
+  "repeat_build": {
+    "netbranch-mesh_5.0.0_amd64.deb": "e5f9812dd4b20116fbe8b0a9c08015e45b4ee67a48974c3fe49c9fe25327e5ca",
+    "netbranch-request_5.0.0_amd64.deb": "b37ac5bfd3a46b7495a0f43f2ecf1d8ce37b648e528937342cb6e5c8c525a912",
+    "bin/netbranch-request": "85a672024483605ca88f624455eb7a4097b039da282f1423ad31b6dacbbf270b",
+    "bin/netbranch-mesh": "591607a6fa5a6435a45aa3451e9fbb573ddb8014c729e597cd1d1c8bd7160eb3"
+  },
+  "manifest_sha256": {
+    "go.mod": "0d95aca66b7910a8b58bc48b156767eb79eabdcb7abb42e6ab4d0ba459befa16",
+    "go.sum": "6f0a6acf9b5156292b2c6462dbffb09ba1328d7750d5e4b3a4b717ade44f213c",
+    "infrastructure_files/native/sources.lock.json": "5ea3258ec39049626433bd2c3afc1026c9e573cf7af511b9a78d6b8274175bc8"
+  },
+  "kernel_runs": [
+    {
+      "serial_sha256": "0b0522df1a3a6412d0b0dec30a498900b23ac78b79f861b0f2f7852a33c54a7b",
+      "test_sha256": "ec440a26e4186d4e372341a90e3c0aedc043dd19a032e868c7089470ffc73ea0",
+      "rounds_completed": 0,
+      "records": [
+        "matrix_linux_test.go:538: confirmed sites=4 ordered=12 pairs=6 protocols=TCP,UDP relay-to-direct-to-relay-to-direct",
+        "matrix_linux_test.go:556: verified survivors=3 after withdrawal ordered=6",
+        "--- PASS: TestKernelMatrix (5.28s)",
+        "RESULT 1"
+      ]
+    },
+    {
+      "serial_sha256": "60ddc4fd8d490d29f647a24263389e4be59e9866bcff07428feaa1407169e6be",
+      "test_sha256": "caddbe7576bbacbf28a0f6a9a19c87803b26c6aa52f04d9ac896dcc472c0fb0d",
+      "rounds_completed": 10,
+      "records": [
+        "DIRECT_READY sites=100 time_ms=1798389642853",
+        "--- FAIL: TestDirectCoverage (96.61s)",
+        "matrix_linux_test.go:602: direct exchange incomplete",
+        "RESULT 1"
+      ]
+    },
+    {
+      "serial_sha256": "ef4d7aaab1544bfcb6a57b8ce099f160079ff38370acdd067b7e129c7a95ed38",
+      "test_sha256": "caddbe7576bbacbf28a0f6a9a19c87803b26c6aa52f04d9ac896dcc472c0fb0d",
+      "rounds_completed": 99,
+      "records": [
+        "net.ipv4.neigh.default.gc_thresh3 = 32768",
+        "net.ipv4.neigh.default.gc_thresh2 = 24576",
+        "net.ipv4.neigh.default.gc_thresh1 = 16384",
+        "DIRECT_READY sites=100 time_ms=1798389773836",
+        "DIRECT_PASS sites=100 ordered=9900 protocol=UDP time_ms=1798389800449",
+        "RESULT 0"
+      ]
+    },
+    {
+      "serial_sha256": "a4ed54a26fef89e258a9698748e201f5e6a3f9e0f41f9d641403ae6f5360828a",
+      "test_sha256": "1a5f8652f66271266cb7eaca22e452a0bd35bf659294c22e700e8641069c391b",
+      "rounds_completed": 99,
+      "records": [
+        "net.ipv4.neigh.default.gc_thresh3 = 32768",
+        "net.ipv4.neigh.default.gc_thresh2 = 24576",
+        "net.ipv4.neigh.default.gc_thresh1 = 16384",
+        "DIRECT_READY sites=100 time_ms=1798390091749",
+        "DIRECT_PASS sites=100 ordered=9900 protocol=TCP,UDP time_ms=1798390174754",
+        "RESULT 1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,676 @@
+{
+  "binaries": {
+    "netbranch-mesh": {
+      "build_image_elf_closure": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6"
+      ],
+      "debian": {
+        "archive": "netbranch-mesh_5.0.0_amd64.deb",
+        "archive_sha256": "72feb29d481d5227a28090be7f613f8f273d1fd925f61bdbd70cd16623c8ff2b",
+        "control_entries": 4,
+        "depends": "libc6 (>= 2.41), systemd (>= 257)",
+        "installed_path": "/usr/lib/netbranch/5.0.0/netbranch-mesh",
+        "manifest_sha256": "946a51dafb90965cf8f725410d7d23aa73cc89d329dadd13245c96e8ff477fb3",
+        "notices_sha256": {
+          "AGPL-3": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+          "copyright": "8343fe949e32a30e2261c4f0967365271d08c4644e879dec5b998d1af666fdb3"
+        },
+        "payload_entries": 76,
+        "source_notice_comparison": {
+          "exact_copies_in_package_docs": [
+            "github.com/cespare/xxhash/v2@v2.3.0/LICENSE.txt",
+            "github.com/google/uuid@v1.6.0/LICENSE",
+            "github.com/jackc/pgpassfile@v1.0.0/LICENSE",
+            "github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761/LICENSE",
+            "github.com/jackc/pgx/v5@v5.10.0/LICENSE",
+            "github.com/jackc/puddle/v2@v2.2.2/LICENSE",
+            "github.com/pelletier/go-toml/v2@v2.2.4/LICENSE",
+            "github.com/redis/go-redis/v9@v9.24.1/LICENSE",
+            "go.uber.org/atomic@v1.12.0/LICENSE.txt",
+            "golang.org/x/crypto@v0.57.0/LICENSE",
+            "golang.org/x/crypto@v0.57.0/PATENTS",
+            "golang.org/x/sync@v0.23.0/LICENSE",
+            "golang.org/x/sync@v0.23.0/PATENTS",
+            "golang.org/x/sys@v0.50.0/LICENSE",
+            "golang.org/x/sys@v0.50.0/PATENTS",
+            "golang.org/x/text@v0.42.0/LICENSE",
+            "golang.org/x/text@v0.42.0/PATENTS",
+            "golang.zx2c4.com/wireguard/wgctrl@v0.0.0-20241231184526-a9ab2273dd10/LICENSE.md"
+          ],
+          "index_sha256": "f41f70736b339aa8140b95967f742ea2aed2c2f1d98fcb3fd9f0a65fdc22e9e8",
+          "module_files": 18
+        }
+      },
+      "elf_needed": [
+        "libc.so.6"
+      ],
+      "go": {
+        "main_module": "github.com/bitwisexornot/netbranch",
+        "modules": [
+          "github.com/cespare/xxhash/v2",
+          "github.com/google/uuid",
+          "github.com/jackc/pgpassfile",
+          "github.com/jackc/pgservicefile",
+          "github.com/jackc/pgx/v5",
+          "github.com/jackc/puddle/v2",
+          "github.com/pelletier/go-toml/v2",
+          "github.com/redis/go-redis/v9",
+          "go.uber.org/atomic",
+          "golang.org/x/crypto",
+          "golang.org/x/sync",
+          "golang.org/x/sys",
+          "golang.org/x/text",
+          "golang.zx2c4.com/wireguard/wgctrl"
+        ],
+        "package": "github.com/bitwisexornot/netbranch/management/tools/mesh",
+        "toolchain": "go1.26.12"
+      },
+      "sha256": "c4593ec1f90e17ba1fda0a9b43c5b75e8f4313b568e34381c1c23f40397a135d"
+    },
+    "netbranch-mesh-agent": {
+      "build_image_elf_closure": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6"
+      ],
+      "debian": {
+        "archive": "netbranch-mesh-agent_5.0.0_amd64.deb",
+        "archive_sha256": "6b7f1d49facbc96894dfff83ada9b9980c8174364df1e7308bee5424aec7b9e2",
+        "control_entries": 4,
+        "depends": "libc6 (>= 2.41), systemd (>= 257), unbound (>= 1.22), iproute2",
+        "installed_path": "/usr/lib/netbranch/5.0.0/netbranch-mesh-agent",
+        "manifest_sha256": "759310892383f40fc551759247284c35b6e709b135f9307550d9e963a773dd1b",
+        "notices_sha256": {
+          "copyright": "8343fe949e32a30e2261c4f0967365271d08c4644e879dec5b998d1af666fdb3"
+        },
+        "payload_entries": 87,
+        "source_notice_comparison": {
+          "exact_copies_in_package_docs": [
+            "github.com/godbus/dbus/v5@v5.2.2/LICENSE",
+            "github.com/google/nftables@v0.3.0/LICENSE",
+            "github.com/google/uuid@v1.6.0/LICENSE",
+            "github.com/mdlayher/genetlink@v1.3.2/LICENSE.md",
+            "github.com/mdlayher/netlink@v1.7.3-0.20250113171957-fbb4dce95f42/LICENSE.md",
+            "github.com/mdlayher/socket@v0.5.1/LICENSE.md",
+            "github.com/pelletier/go-toml/v2@v2.2.4/LICENSE",
+            "github.com/vishvananda/netlink@v1.3.1/LICENSE",
+            "github.com/vishvananda/netns@v0.0.5/LICENSE",
+            "golang.org/x/crypto@v0.57.0/LICENSE",
+            "golang.org/x/crypto@v0.57.0/PATENTS",
+            "golang.org/x/net@v0.60.0/LICENSE",
+            "golang.org/x/net@v0.60.0/PATENTS",
+            "golang.org/x/sync@v0.23.0/LICENSE",
+            "golang.org/x/sync@v0.23.0/PATENTS",
+            "golang.org/x/sys@v0.50.0/LICENSE",
+            "golang.org/x/sys@v0.50.0/PATENTS",
+            "golang.org/x/text@v0.42.0/LICENSE",
+            "golang.org/x/text@v0.42.0/PATENTS",
+            "golang.zx2c4.com/wireguard/wgctrl@v0.0.0-20241231184526-a9ab2273dd10/LICENSE.md",
+            "google.golang.org/genproto/googleapis/rpc@v0.0.0-20260921155816-b14227669459/LICENSE",
+            "google.golang.org/grpc@v1.86.0/AUTHORS",
+            "google.golang.org/grpc@v1.86.0/LICENSE",
+            "google.golang.org/grpc@v1.86.0/NOTICE.txt",
+            "google.golang.org/protobuf@v1.36.12/LICENSE",
+            "google.golang.org/protobuf@v1.36.12/PATENTS"
+          ],
+          "index_sha256": "78afd7be35c561d6de8167c9ca07a323982b3fc5ce4e3465a82535b2cc16480e",
+          "module_files": 26
+        }
+      },
+      "elf_needed": [
+        "libc.so.6"
+      ],
+      "go": {
+        "main_module": "github.com/bitwisexornot/netbranch",
+        "modules": [
+          "github.com/godbus/dbus/v5",
+          "github.com/google/nftables",
+          "github.com/google/uuid",
+          "github.com/mdlayher/genetlink",
+          "github.com/mdlayher/netlink",
+          "github.com/mdlayher/socket",
+          "github.com/pelletier/go-toml/v2",
+          "github.com/vishvananda/netlink",
+          "github.com/vishvananda/netns",
+          "golang.org/x/crypto",
+          "golang.org/x/net",
+          "golang.org/x/sync",
+          "golang.org/x/sys",
+          "golang.org/x/text",
+          "golang.zx2c4.com/wireguard/wgctrl",
+          "google.golang.org/genproto/googleapis/rpc",
+          "google.golang.org/grpc",
+          "google.golang.org/protobuf"
+        ],
+        "package": "github.com/bitwisexornot/netbranch/client/cmd/mesh-agent",
+        "toolchain": "go1.26.12"
+      },
+      "sha256": "e9745b6461c6aacb61de8a15ccfdf8cc297ff5dba4b89c59cdb825b18d5c45c1"
+    },
+    "netbranch-request": {
+      "build_image_elf_closure": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libcrypto.so.3",
+        "libz.so.1",
+        "libzstd.so.1"
+      ],
+      "debian": {
+        "archive": "netbranch-request_5.0.0_amd64.deb",
+        "archive_sha256": "7334f8d50291d498862b2edb4753bbd7f0694c0cf19dd0111647bcba437eb723",
+        "control_entries": 2,
+        "depends": "libc6 (>= 2.41), libssl3t64 (>= 3.0.0)",
+        "installed_path": "/usr/lib/netbranch/5.0.0/netbranch-request",
+        "manifest_sha256": "ba1d9c315e611b28cc0c0a94b9bf9bbd973c37729389a346c1bcd0cf45194705",
+        "notices_sha256": {
+          "copyright": "8343fe949e32a30e2261c4f0967365271d08c4644e879dec5b998d1af666fdb3"
+        },
+        "payload_entries": 15
+      },
+      "elf_needed": [
+        "libcrypto.so.3",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "sha256": "85a672024483605ca88f624455eb7a4097b039da282f1423ad31b6dacbbf270b"
+    }
+  },
+  "checks": "Embedded Go dependencies match pins and cached module ZIP h1. Root LICENSE* files match those archives. Common license, notice, authorship and patent filenames at every depth match the cached sources. Optional build profiles identify separate inputs.",
+  "debian": {
+    "build_manifest_sha256": "3f260a6441c37521f6acfc8f08696eb78d635ef2fa6a56a8ea6645f0251bf5aa",
+    "roles": {
+      "architecture": "amd64",
+      "contract": "netbranch-5.0",
+      "debian": 13,
+      "fleet_ready": false,
+      "missing_installable_roles": [
+        "mobile-client",
+        "device-manager",
+        "fleet-updater"
+      ],
+      "packages": {
+        "netbranch-mesh": [
+          "coordinator",
+          "readers",
+          "site-manager",
+          "approval-client"
+        ],
+        "netbranch-mesh-agent": [
+          "station-agent",
+          "human-client",
+          "machine-client"
+        ],
+        "netbranch-request": [
+          "station-csr",
+          "station-leaf-verification"
+        ]
+      },
+      "schema_version": 5,
+      "separate_qualification": [
+        "signal",
+        "relay"
+      ]
+    },
+    "roles_sha256": "2d083f2f9677d6d4110c5162d977238e64afda63a46cd35a5653feb5c47fb727"
+  },
+  "debian_go": {
+    "copyright_sha256": {
+      "golang-1.26-go": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+      "golang-1.26-src": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503"
+    },
+    "scope": "Entire unpacked Go source tree including command tools and tests.",
+    "source_notices_sha256": {
+      "cmd/compile/internal/ssa/_gen/vendor/golang.org/x/tools/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/compile/internal/ssa/_gen/vendor/golang.org/x/tools/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/github.com/google/pprof/AUTHORS": "8a196dfd9252ad9cb0670365e680d6b19560c688776fa76f0203854ae2c0e29c",
+      "cmd/vendor/github.com/google/pprof/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "cmd/vendor/github.com/google/pprof/third_party/svgpan/LICENSE": "154c946c17de61ca71d28e13673d76a5798e6e25995a7397fbae157afc8f62b4",
+      "cmd/vendor/github.com/ianlancetaylor/demangle/LICENSE": "b73277f7730993ef8e7f80aed83e5309762fed4d77eced982abb2c00657c074d",
+      "cmd/vendor/golang.org/x/arch/LICENSE": "8cda009bd927676a95ee7ce2dae921442ac4d9584d041b56ecfcba6839032f0b",
+      "cmd/vendor/golang.org/x/arch/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/build/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/build/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/mod/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/mod/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/sync/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/sync/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/sys/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/sys/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/telemetry/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/telemetry/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/term/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/term/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/text/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/text/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/golang.org/x/tools/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "cmd/vendor/golang.org/x/tools/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "cmd/vendor/rsc.io/markdown/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+      "crypto/internal/boring/LICENSE": "56210f826b8f0fbac3160dfe55c97f4019eb6cdda3963b5a0eab8a8bdb62360e",
+      "runtime/testdata/testgoroutineleakprofile/goker/LICENSE": "f99df8ae6da6de047ed002d9dbe8682d9a19c88e9a7473abdadf3ac206621a85",
+      "vendor/golang.org/x/crypto/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "vendor/golang.org/x/crypto/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "vendor/golang.org/x/net/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "vendor/golang.org/x/net/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "vendor/golang.org/x/sys/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "vendor/golang.org/x/sys/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "vendor/golang.org/x/text/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "vendor/golang.org/x/text/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+    },
+    "tool_sha256": {
+      "bin/go": "9a69a2f3b23aa5f3b924afb65ecfaa4091cecf1340620e1e7f3b4f853b7d7d9a",
+      "pkg/tool/linux_amd64/asm": "bd75dc3d1ce352109c611e23ad20f3a44856db7ce4be530db349102b1e50ee92",
+      "pkg/tool/linux_amd64/cgo": "9c1874d6732d52acafc7c8987f582b8dd8551d7a8b9bb7621da847ac2db79626",
+      "pkg/tool/linux_amd64/compile": "981a51f60d67a69f0cfa62f4348292a5524b7e95c7c459ac1ded0cba90359ae3",
+      "pkg/tool/linux_amd64/link": "7e546acae4971cb648cd91dab7b840d8bb6a15080a43ba50495d7049387d5629"
+    },
+    "version": "go1.26.12"
+  },
+  "debian_native": {
+    "elf_libraries": {
+      "ld-linux-x86-64.so.2": {
+        "copyright": "libc6",
+        "copyright_sha256": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "elf_needed": [],
+        "file": "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+        "sha256": "b2df024c2ba0a5885e975534a53531a4af5294a1427deb5518ceea2280e8fdd5"
+      },
+      "libc.so.6": {
+        "copyright": "libc6",
+        "copyright_sha256": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "elf_needed": [
+          "ld-linux-x86-64.so.2"
+        ],
+        "file": "usr/lib/x86_64-linux-gnu/libc.so.6",
+        "sha256": "c66a84daaeb6dc9e981282f22685037ba36914860f749c45dff6ab4273f4ffde"
+      },
+      "libcrypto.so.3": {
+        "copyright": "libssl3t64",
+        "copyright_sha256": "6a7da622fe0637a334d2a8fc470852d2ffb77d9a2b2f930f854e32a41ad6ef35",
+        "elf_needed": [
+          "libz.so.1",
+          "libzstd.so.1",
+          "libc.so.6"
+        ],
+        "file": "usr/lib/x86_64-linux-gnu/libcrypto.so.3",
+        "sha256": "95b6c56e628dbd98abd9b4a3c1b1e9784352d9209a05d29eb31e11aeb20178ab"
+      },
+      "libz.so.1": {
+        "copyright": "zlib1g",
+        "copyright_sha256": "9e5b96d63773a5d177ba264254390f792be07e41748ebd94730981c6cac31cc6",
+        "elf_needed": [
+          "libc.so.6"
+        ],
+        "file": "usr/lib/x86_64-linux-gnu/libz.so.1",
+        "sha256": "6c13931760210e8b391b63a337dfe4071346c4ad6e3827694edb7b6989bb16dd"
+      },
+      "libzstd.so.1": {
+        "copyright": "libzstd1",
+        "copyright_sha256": "5cec9fef4d3fa7e0371fbef4ec3fc416e0105dc2a9922117f84e825cb11f50f8",
+        "elf_needed": [
+          "libc.so.6"
+        ],
+        "file": "usr/lib/x86_64-linux-gnu/libzstd.so.1",
+        "sha256": "2b6086dc619ad12d716a5a6a6cec162b7ff9a71bd772b1d07b51751c503afefd"
+      }
+    },
+    "scope": "Debian 13 amd64 build image. Document names are explicit references. Static inputs are GCC 14 candidates for the request utility. No linker map was supplied.",
+    "static_link_candidates": [
+      {
+        "copyright": "libgcc-14-dev",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/lib/gcc/x86_64-linux-gnu/14/libgcc.a",
+        "sha256": "c53c33f587ceaf0fc9a4b6bb5c5437082068f64ac70eb3b7a0d899e7ac5ffd3d"
+      },
+      {
+        "copyright": "libgcc-14-dev",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/lib/gcc/x86_64-linux-gnu/14/libgcc_eh.a",
+        "sha256": "4622efa3af50eaea4fbb4bc520ada4c88008c5343e0ad306633821fd2432102d"
+      },
+      {
+        "copyright": "libgcc-14-dev",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/lib/gcc/x86_64-linux-gnu/14/crtbeginS.o",
+        "sha256": "37af2040527c75078f900a29ea4a71b22576aa5c26f1f29af7b5935cebbe571e"
+      },
+      {
+        "copyright": "libgcc-14-dev",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/lib/gcc/x86_64-linux-gnu/14/crtendS.o",
+        "sha256": "8981687575c10a2e2146947bce387769cbd118f5b8c5dda489f514dc7d2ed4c7"
+      },
+      {
+        "copyright": "libstdc++-14-dev",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/lib/gcc/x86_64-linux-gnu/14/libstdc++.a",
+        "sha256": "3a7def7eb48c699651c0a301d1f5eb1263bbfd2ec186b152bfbc5debb60ad3d7"
+      },
+      {
+        "copyright": "libc6-dev",
+        "copyright_sha256": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "file": "usr/lib/x86_64-linux-gnu/Scrt1.o",
+        "sha256": "4ca31259aee8415b60fe566c00cecfa5858f1103296b8043f175ccf2489f00ec"
+      },
+      {
+        "copyright": "libc6-dev",
+        "copyright_sha256": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "file": "usr/lib/x86_64-linux-gnu/crti.o",
+        "sha256": "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a"
+      },
+      {
+        "copyright": "libc6-dev",
+        "copyright_sha256": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "file": "usr/lib/x86_64-linux-gnu/crtn.o",
+        "sha256": "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101"
+      },
+      {
+        "copyright": "libc6-dev",
+        "copyright_sha256": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "file": "usr/lib/x86_64-linux-gnu/libc_nonshared.a",
+        "sha256": "22a836e3aff767b559a703d42bde40fdb0e550297dbd99dd565f6a68b3ae8dda"
+      }
+    ],
+    "tools": [
+      {
+        "copyright": "gcc-14",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/bin/gcc",
+        "sha256": "a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f"
+      },
+      {
+        "copyright": "g++-14",
+        "copyright_sha256": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "file": "usr/bin/g++",
+        "sha256": "6b3696e4dcb85e1c949c732a02befa50e3983ecf94ce7e8e58d9d503b954b79d"
+      },
+      {
+        "copyright": "binutils",
+        "copyright_sha256": "20a9818b14f941467bcc0f459a1b1951e3bfecc1cc259e5004f8b9a80d7dc804",
+        "file": "usr/bin/as",
+        "sha256": "07dd8551ea0aa065975e4dddb8e1bb7dc308d12d54eca22c3858db79467c7cb9"
+      },
+      {
+        "copyright": "binutils",
+        "copyright_sha256": "20a9818b14f941467bcc0f459a1b1951e3bfecc1cc259e5004f8b9a80d7dc804",
+        "file": "usr/bin/ld",
+        "sha256": "d2766988b6a1b1d1518cdc09242e726d1f24e151e16410ada3092b11ffd9081b"
+      },
+      {
+        "copyright": "make",
+        "copyright_sha256": "2289e44c25c3c55925a9342bb209330c32d21e6f28cc5ce70155dcdd8c4cae86",
+        "file": "usr/bin/make",
+        "sha256": "8a229baf64671988cfb5af43ba3070c6ce7214cf32bcf96155115559d1466fa7"
+      },
+      {
+        "copyright": "dpkg",
+        "copyright_sha256": "3376ec6f7bebf6b1e55da9d5dc591c73e752b45dccb0488e8365d2cf216a1746",
+        "file": "usr/bin/dpkg-deb",
+        "sha256": "5346e5fdfdc81d58bbc9d2a3de20ff3738dc479cdb04cc52b91503cbb13440eb"
+      }
+    ]
+  },
+  "format": 2,
+  "go_dependencies": {
+    "github.com/cespare/xxhash/v2": {
+      "h1": "h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=",
+      "license_sha256": {
+        "LICENSE.txt": "f566a9f97bacdaf00d9f21dd991e81dc11201c4e016c86b470799429a1c9a79c"
+      },
+      "source_notices_sha256": {
+        "LICENSE.txt": "f566a9f97bacdaf00d9f21dd991e81dc11201c4e016c86b470799429a1c9a79c"
+      },
+      "version": "v2.3.0"
+    },
+    "github.com/godbus/dbus/v5": {
+      "h1": "h1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=",
+      "license_sha256": {
+        "LICENSE": "e4646a82a976369d7ae8f6ed5c11d35dc0af18433a8ccc24c85b459ad8b95128"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "e4646a82a976369d7ae8f6ed5c11d35dc0af18433a8ccc24c85b459ad8b95128"
+      },
+      "version": "v5.2.2"
+    },
+    "github.com/google/nftables": {
+      "h1": "h1:bkyZ0cbpVeMHXOrtlFc8ISmfVqq5gPJukoYieyVmITg=",
+      "license_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "version": "v0.3.0"
+    },
+    "github.com/google/uuid": {
+      "h1": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=",
+      "license_sha256": {
+        "LICENSE": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d"
+      },
+      "version": "v1.6.0"
+    },
+    "github.com/jackc/pgpassfile": {
+      "h1": "h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=",
+      "license_sha256": {
+        "LICENSE": "adb1663fda031df8f4344aa68f299fd87d80353e31339406742ded21dae65702"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "adb1663fda031df8f4344aa68f299fd87d80353e31339406742ded21dae65702"
+      },
+      "version": "v1.0.0"
+    },
+    "github.com/jackc/pgservicefile": {
+      "h1": "h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=",
+      "license_sha256": {
+        "LICENSE": "fc505773403fe869ed64cc2235cdd13988a427bb7e3a7e7004a3f4b27420f8fc"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "fc505773403fe869ed64cc2235cdd13988a427bb7e3a7e7004a3f4b27420f8fc"
+      },
+      "version": "v0.0.0-20240606120523-5a60cdf6a761"
+    },
+    "github.com/jackc/pgx/v5": {
+      "h1": "h1:VhSvgU2jSli8o3AqIEOTJr7rZwAEUVo4E4XhR94Zfr0=",
+      "license_sha256": {
+        "LICENSE": "467f95e074fe23079a5623ed652619682692041b8551da27e3c2ddb9659a1507"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "467f95e074fe23079a5623ed652619682692041b8551da27e3c2ddb9659a1507"
+      },
+      "version": "v5.10.0"
+    },
+    "github.com/jackc/puddle/v2": {
+      "h1": "h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo=",
+      "license_sha256": {
+        "LICENSE": "2d50e98a4900b4d6457a38d39c1432fdc156fc2f7b365f2e33ec9344acbb0057"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "2d50e98a4900b4d6457a38d39c1432fdc156fc2f7b365f2e33ec9344acbb0057"
+      },
+      "version": "v2.2.2"
+    },
+    "github.com/mdlayher/genetlink": {
+      "h1": "h1:KdrNKe+CTu+IbZnm/GVUMXSqBBLqcGpRDa0xkQy56gw=",
+      "license_sha256": {
+        "LICENSE.md": "fc7c6fc520ba7d8bded1f601c13ed3918709b13e8b45c37820fdeddaecc9992a"
+      },
+      "source_notices_sha256": {
+        "LICENSE.md": "fc7c6fc520ba7d8bded1f601c13ed3918709b13e8b45c37820fdeddaecc9992a"
+      },
+      "version": "v1.3.2"
+    },
+    "github.com/mdlayher/netlink": {
+      "h1": "h1:A1Cq6Ysb0GM0tpKMbdCXCIfBclan4oHk1Jb+Hrejirg=",
+      "license_sha256": {
+        "LICENSE.md": "fc7c6fc520ba7d8bded1f601c13ed3918709b13e8b45c37820fdeddaecc9992a"
+      },
+      "source_notices_sha256": {
+        "LICENSE.md": "fc7c6fc520ba7d8bded1f601c13ed3918709b13e8b45c37820fdeddaecc9992a"
+      },
+      "version": "v1.7.3-0.20250113171957-fbb4dce95f42"
+    },
+    "github.com/mdlayher/socket": {
+      "h1": "h1:VZaqt6RkGkt2OE9l3GcC6nZkqD3xKeQLyfleW/uBcos=",
+      "license_sha256": {
+        "LICENSE.md": "7ac20f598f63dfd35c7c6c3844073af0bebfa436cfe58b91af9ac17cd727ea42"
+      },
+      "source_notices_sha256": {
+        "LICENSE.md": "7ac20f598f63dfd35c7c6c3844073af0bebfa436cfe58b91af9ac17cd727ea42"
+      },
+      "version": "v0.5.1"
+    },
+    "github.com/pelletier/go-toml/v2": {
+      "h1": "h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0t5Ec4=",
+      "license_sha256": {
+        "LICENSE": "26844e4b53c5adec04e557fd7dfef281cc0205a7d355626b1c68b778b99e9e7b"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "26844e4b53c5adec04e557fd7dfef281cc0205a7d355626b1c68b778b99e9e7b"
+      },
+      "version": "v2.2.4"
+    },
+    "github.com/redis/go-redis/v9": {
+      "h1": "h1:WZ9a1QO2mkLFLYyQ1IPFvS4xBuCuZy9eXtIxppdj/Z0=",
+      "license_sha256": {
+        "LICENSE": "a3a7dff87da3927db65cb4c87b1cfbc96ca2755704461a485d457be7ae300a86"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "a3a7dff87da3927db65cb4c87b1cfbc96ca2755704461a485d457be7ae300a86"
+      },
+      "version": "v9.24.1"
+    },
+    "github.com/vishvananda/netlink": {
+      "h1": "h1:3AEMt62VKqz90r0tmNhog0r/PpWKmrEShJU0wJW6bV0=",
+      "license_sha256": {
+        "LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
+      },
+      "version": "v1.3.1"
+    },
+    "github.com/vishvananda/netns": {
+      "h1": "h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zdEY=",
+      "license_sha256": {
+        "LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
+      },
+      "version": "v0.0.5"
+    },
+    "go.uber.org/atomic": {
+      "h1": "h1:BvcXdFKuviU4fTL/f+SxdQ5qJX/Jix8pAkgdUcb3XOE=",
+      "license_sha256": {
+        "LICENSE.txt": "edbb5a4d165ac69376c765b551c0662ff42bea87e1f1eda85f42ac90c34b09d0"
+      },
+      "source_notices_sha256": {
+        "LICENSE.txt": "edbb5a4d165ac69376c765b551c0662ff42bea87e1f1eda85f42ac90c34b09d0"
+      },
+      "version": "v1.12.0"
+    },
+    "golang.org/x/crypto": {
+      "h1": "h1:3ZVCjf8Ggz7zneR/EHRVx68Ctf+2pmIMP2UFhh9cC6M=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+        "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      "version": "v0.57.0"
+    },
+    "golang.org/x/net": {
+      "h1": "h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+        "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      "version": "v0.60.0"
+    },
+    "golang.org/x/sync": {
+      "h1": "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+        "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      "version": "v0.23.0"
+    },
+    "golang.org/x/sys": {
+      "h1": "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+        "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      "version": "v0.50.0"
+    },
+    "golang.org/x/text": {
+      "h1": "h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+        "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      "version": "v0.42.0"
+    },
+    "golang.zx2c4.com/wireguard/wgctrl": {
+      "h1": "h1:3GDAcqdIg1ozBNLgPy4SLT84nfcBjr6rhGtXYtrkWLU=",
+      "license_sha256": {
+        "LICENSE.md": "e386a66ee99a45d00b07eb636c934bfb5d3c34b580b9404aaae8a9135ee400f7"
+      },
+      "source_notices_sha256": {
+        "LICENSE.md": "e386a66ee99a45d00b07eb636c934bfb5d3c34b580b9404aaae8a9135ee400f7"
+      },
+      "version": "v0.0.0-20241231184526-a9ab2273dd10"
+    },
+    "google.golang.org/genproto/googleapis/rpc": {
+      "h1": "h1:b0xCahf3FK2m2Cv0p4vTozGPWncCvLfwV86UNg8xWU8=",
+      "license_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "version": "v0.0.0-20260921155816-b14227669459"
+    },
+    "google.golang.org/grpc": {
+      "h1": "h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=",
+      "license_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "source_notices_sha256": {
+        "AUTHORS": "627c695f80fdac6412d66e6ad4160a4acb41923ca7ee3fd7e112e105f0ff46b9",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE.txt": "693ff28ec216d5112ac1bbfe64ef539005867d1c7bd427b57d579683293b947f"
+      },
+      "version": "v1.86.0"
+    },
+    "google.golang.org/protobuf": {
+      "h1": "h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=",
+      "license_sha256": {
+        "LICENSE": "4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20"
+      },
+      "source_notices_sha256": {
+        "LICENSE": "4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20",
+        "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      "version": "v1.36.12"
+    }
+  },
+  "limits": "No file-level license classification or release determination. Source notices can include unused packages. Build-image evidence cannot identify loaded plugins, linked archive members, installed guest packages or the sufficiency of bundled notices.",
+  "pin_file": "MODULES.txt",
+  "pin_sha256": "96bc69a51f29816c0b80def0c39fafedc8dee98d5ebf35c6724644a4040c2386"
+}

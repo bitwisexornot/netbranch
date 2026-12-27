@@ -1,0 +1,61 @@
+#!/bin/bash
+# station-reboot|client/internal/meshagent/station-reboot|rev 5.0.0
+# Disposable Debian guest only. First run enrolls with the packaged agent.
+# An enabled one-shot observer runs on the next boot after the real unit.
+set -euo pipefail
+test "$EUID" = 0
+test "$(systemd-detect-virt --vm)" = qemu
+test -e /opt/station/.disposable
+exec </dev/null >/dev/ttyS0 2>&1
+cd /opt/station
+stage="${1:-}"
+case "$stage" in
+    prepare) test ! -e /etc/netbranch/station-agent.toml ;;
+    resume) test -s /root/station-boot.json ;;
+    *) exit 2 ;;
+esac
+finish_trial(){
+    rc=$?
+    trap - EXIT
+    if (( rc != 0 )); then
+        journalctl -b -u netbranch-station-agent -u unbound -n 20 --no-pager || true
+    fi
+    echo "STATION_END_$rc"
+    sync
+    poweroff -f
+}
+trap finish_trial EXIT
+echo "STATION_START_$stage"
+test -z "$(ip route show default)"
+(cd / && sha256sum -c --quiet /usr/share/doc/netbranch-mesh-agent/SHA256SUMS)
+install -m 0600 /dev/null /run/netbranch-qemu-stage01
+modprobe wireguard
+modprobe veth
+if [[ "$stage" = prepare ]]; then
+    echo '127.0.0.1 arm-a.mesh.test arm-b.mesh.test' >>/etc/hosts
+    echo 'net.ipv4.ip_forward = 1' >/etc/sysctl.d/99-station.conf
+    echo 1 >/proc/sys/net/ipv4/ip_forward
+    cat >/etc/systemd/system/station-resume.service <<'UNIT'
+[Unit]
+Description=Observe installed station after guest reboot
+After=netbranch-station-agent.service unbound.service
+ConditionPathExists=/root/station-boot.json
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/station/station-reboot resume
+TimeoutStartSec=240
+[Install]
+WantedBy=multi-user.target
+UNIT
+    systemctl daemon-reload
+    systemctl enable station-resume.service unbound.service
+fi
+test "$(cat /proc/sys/net/ipv4/ip_forward)" = 1
+./station.test -test.v -test.timeout=180s -mesh-station-guest -mesh-station-boot="$stage"
+if [[ "$stage" = prepare ]]; then
+    test -s /root/station-boot.json
+    sync
+    echo STATION_REBOOT
+    trap - EXIT
+    reboot -f
+fi

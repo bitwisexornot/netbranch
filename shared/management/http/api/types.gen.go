@@ -771,11 +771,11 @@ func (e PolicyRuleAction) Valid() bool {
 
 // Defines values for PolicyRuleProtocol.
 const (
-	PolicyRuleProtocolAll        PolicyRuleProtocol = "all"
-	PolicyRuleProtocolIcmp       PolicyRuleProtocol = "icmp"
+	PolicyRuleProtocolAll          PolicyRuleProtocol = "all"
+	PolicyRuleProtocolIcmp         PolicyRuleProtocol = "icmp"
 	PolicyRuleProtocolNetbranchSsh PolicyRuleProtocol = "netbranch-ssh"
-	PolicyRuleProtocolTcp        PolicyRuleProtocol = "tcp"
-	PolicyRuleProtocolUdp        PolicyRuleProtocol = "udp"
+	PolicyRuleProtocolTcp          PolicyRuleProtocol = "tcp"
+	PolicyRuleProtocolUdp          PolicyRuleProtocol = "udp"
 )
 
 // Valid indicates whether the value is a known member of the PolicyRuleProtocol enum.
@@ -816,11 +816,11 @@ func (e PolicyRuleMinimumAction) Valid() bool {
 
 // Defines values for PolicyRuleMinimumProtocol.
 const (
-	PolicyRuleMinimumProtocolAll        PolicyRuleMinimumProtocol = "all"
-	PolicyRuleMinimumProtocolIcmp       PolicyRuleMinimumProtocol = "icmp"
+	PolicyRuleMinimumProtocolAll          PolicyRuleMinimumProtocol = "all"
+	PolicyRuleMinimumProtocolIcmp         PolicyRuleMinimumProtocol = "icmp"
 	PolicyRuleMinimumProtocolNetbranchSsh PolicyRuleMinimumProtocol = "netbranch-ssh"
-	PolicyRuleMinimumProtocolTcp        PolicyRuleMinimumProtocol = "tcp"
-	PolicyRuleMinimumProtocolUdp        PolicyRuleMinimumProtocol = "udp"
+	PolicyRuleMinimumProtocolTcp          PolicyRuleMinimumProtocol = "tcp"
+	PolicyRuleMinimumProtocolUdp          PolicyRuleMinimumProtocol = "udp"
 )
 
 // Valid indicates whether the value is a known member of the PolicyRuleMinimumProtocol enum.
@@ -861,11 +861,11 @@ func (e PolicyRuleUpdateAction) Valid() bool {
 
 // Defines values for PolicyRuleUpdateProtocol.
 const (
-	PolicyRuleUpdateProtocolAll        PolicyRuleUpdateProtocol = "all"
-	PolicyRuleUpdateProtocolIcmp       PolicyRuleUpdateProtocol = "icmp"
+	PolicyRuleUpdateProtocolAll          PolicyRuleUpdateProtocol = "all"
+	PolicyRuleUpdateProtocolIcmp         PolicyRuleUpdateProtocol = "icmp"
 	PolicyRuleUpdateProtocolNetbranchSsh PolicyRuleUpdateProtocol = "netbranch-ssh"
-	PolicyRuleUpdateProtocolTcp        PolicyRuleUpdateProtocol = "tcp"
-	PolicyRuleUpdateProtocolUdp        PolicyRuleUpdateProtocol = "udp"
+	PolicyRuleUpdateProtocolTcp          PolicyRuleUpdateProtocol = "tcp"
+	PolicyRuleUpdateProtocolUdp          PolicyRuleUpdateProtocol = "udp"
 )
 
 // Valid indicates whether the value is a known member of the PolicyRuleUpdateProtocol enum.
