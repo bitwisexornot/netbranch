@@ -1,0 +1,356 @@
+{
+  "revision": "05",
+  "scope": "isolated-engineering",
+  "field_tests": false,
+  "production_ready": false,
+  "prior_passed": [
+    "Q04",
+    "Q06",
+    "Q11",
+    "Q15",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q21",
+    "Q22",
+    "Q23"
+  ],
+  "added": [
+    "Q02",
+    "Q03",
+    "Q05",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q12",
+    "Q14"
+  ],
+  "passed": [
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q14",
+    "Q15",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q21",
+    "Q22",
+    "Q23"
+  ],
+  "unverified": [
+    "Q01",
+    "Q13",
+    "Q16",
+    "Q20",
+    "Q24"
+  ],
+  "transport": {
+    "stages": [
+      {
+        "stage": "initial-relay",
+        "relay_a": [
+          3,
+          3
+        ],
+        "relay_b": [
+          0,
+          0
+        ]
+      },
+      {
+        "stage": "negotiated-direct",
+        "relay_a": [
+          3,
+          3
+        ],
+        "relay_b": [
+          0,
+          0
+        ]
+      },
+      {
+        "stage": "signal-loss",
+        "relay_a": [
+          3,
+          3
+        ],
+        "relay_b": [
+          0,
+          0
+        ]
+      },
+      {
+        "stage": "udp-loss-fallback",
+        "relay_a": [
+          5,
+          5
+        ],
+        "relay_b": [
+          0,
+          0
+        ]
+      },
+      {
+        "stage": "relay-loss-reconciled",
+        "relay_a": [
+          5,
+          5
+        ],
+        "relay_b": [
+          2,
+          2
+        ]
+      },
+      {
+        "stage": "direct-restored",
+        "relay_a": [
+          5,
+          5
+        ],
+        "relay_b": [
+          2,
+          2
+        ]
+      }
+    ],
+    "requests": 16,
+    "starts": 1,
+    "records": 12,
+    "survivor_roundtrips": 2,
+    "retired_refused": true,
+    "interval_s": 1.729187958,
+    "runner_sha256": "46451044a7205f24530f7e69ab0280de3b448e15a88233f569d59d3f660e0705",
+    "automatic_site_switch": false
+  },
+  "admission": {
+    "empty_stores": 2,
+    "foreign_namespaces": 2,
+    "rejected_variants": 5,
+    "resumes": 1,
+    "applies": 2,
+    "matching_rows": 5,
+    "decisions": 2,
+    "status_reads": 2,
+    "current_checks": 3,
+    "stale_rejections": 1,
+    "time_rejections": 2,
+    "management_floor": 11,
+    "worker_successes": 17,
+    "thread_counts": {
+      "admin-decision": 9,
+      "feed-cli": 9,
+      "feed-admin": 9,
+      "credential-machine": 9
+    },
+    "drain_ms": 551,
+    "guest_clock_step_s": 3,
+    "clock_fenced": true,
+    "reviewer_scope": "temporary fixture only",
+    "operator_release": false,
+    "repeat_drain_ms": 611,
+    "repeat_matching_rows": 5
+  },
+  "station": {
+    "cutoffs": [
+      {
+        "fault": "lost",
+        "serial": 1,
+        "elapsed_s": 2.084655037,
+        "remaining_s": 8.684932159
+      },
+      {
+        "fault": "digest",
+        "serial": 2,
+        "elapsed_s": 1.84424553,
+        "remaining_s": 9.221113475
+      },
+      {
+        "fault": "missing-checkpoint",
+        "serial": 3,
+        "elapsed_s": 2.218765627,
+        "remaining_s": 9.67135531
+      },
+      {
+        "fault": "peer-withdrawn",
+        "serial": 4,
+        "elapsed_s": 2.841154594,
+        "remaining_s": 8.182368213
+      },
+      {
+        "fault": "expired-replacement",
+        "serial": 1,
+        "elapsed_s": 2.333706705,
+        "remaining_s": 9.699596806
+      }
+    ],
+    "pages": [
+      {
+        "fault": "",
+        "committed": 33,
+        "exposed": 33,
+        "blocked": false
+      },
+      {
+        "fault": "lost",
+        "committed": 33,
+        "exposed": 0,
+        "blocked": true
+      },
+      {
+        "fault": "",
+        "committed": 34,
+        "exposed": 1,
+        "blocked": false
+      },
+      {
+        "fault": "digest",
+        "committed": 34,
+        "exposed": 0,
+        "blocked": true
+      },
+      {
+        "fault": "",
+        "committed": 35,
+        "exposed": 1,
+        "blocked": false
+      },
+      {
+        "fault": "missing-checkpoint",
+        "committed": 35,
+        "exposed": 0,
+        "blocked": true
+      },
+      {
+        "fault": "",
+        "committed": 36,
+        "exposed": 1,
+        "blocked": false
+      },
+      {
+        "fault": "",
+        "committed": 37,
+        "exposed": 1,
+        "blocked": true
+      },
+      {
+        "fault": "",
+        "committed": 33,
+        "exposed": 33,
+        "blocked": false
+      }
+    ],
+    "attempts": 6,
+    "receipts": 5,
+    "real_reboot": true,
+    "preorigin_nxdomain": true,
+    "entries": [
+      "A",
+      "B",
+      "rotated"
+    ],
+    "denied": [
+      "lost",
+      "digest",
+      "missing-checkpoint",
+      "peer-withdrawn",
+      "expired-replacement",
+      "expiry",
+      "ENOSPC",
+      "revocation"
+    ],
+    "fixture_s": 15,
+    "margin_sweep": {
+      "offsets": 1000,
+      "budget_ms": 2000,
+      "reserve_ms": 250,
+      "min_ms": 751,
+      "max_ms": 1750,
+      "expired_at_1s": 250
+    },
+    "runner_sha256": "c8dd76aa1e536dc101d0952d3b867576bd3cd932525031de8f67d4095f4338e4",
+    "store_adapter": "disposable",
+    "issuer_agent_joined": false
+  },
+  "sites": {
+    "issuers": 2,
+    "profiles": 2,
+    "database_clusters": 1,
+    "approvals": [
+      15,
+      3
+    ],
+    "streams": 4,
+    "operations": 16,
+    "matches": 16,
+    "after_restart": true,
+    "previews": [
+      12,
+      12
+    ],
+    "accepted": [
+      "list",
+      "reserve",
+      "plan-west",
+      "reserve-west",
+      "enroll-west",
+      "east-on-a",
+      "east-on-b",
+      "west-on-a",
+      "west-on-b",
+      "east-survives",
+      "stage-plan",
+      "stage-reserve",
+      "stage-draining",
+      "stage-pending_isolation",
+      "stage-retired"
+    ],
+    "refused": [
+      "ordinary",
+      "delegated",
+      "west-lost",
+      "stage-frozen",
+      "east-demoted"
+    ],
+    "unavailable": "outcome unknown, absent from both stores",
+    "retired_reserved_prefixes": 2,
+    "automated_browser": false
+  },
+  "rotation": {
+    "issuer_substitutions_refused": 5,
+    "rollback_preserved_predecessor": true,
+    "unbound_refused": true,
+    "old_refused": true,
+    "writer_denials": 14,
+    "history": 2,
+    "operations": 4,
+    "outbox": 4,
+    "active_grants": 1,
+    "receipt_recoveries": 1,
+    "paired_session": false
+  },
+  "artifacts": {
+    "client/internal/meshagent/station-reboot": "ee4d31454c0f30af0a0c915bddc38c2c437c4da884680c3049cb4d9d30a26dc9",
+    "client/internal/meshagent/station_boot_linux_test.go": "76fefa81c89b89c7e55016a7adec19dbca6eec4232df1f93d2b0f7996d775ac0",
+    "client/internal/meshagent/station_linux_test.go": "6823205488d3b2ccf42137baa7ebc7dc86b04fc7615155006eec9a1091e957da",
+    "client/internal/meshagent/withdrawal_linux_test.go": "238695b4f9d883a116e46afd41430c671263fd5f267ded85009a56d25301c230",
+    "docs/mesh5/acceptance.json": "8377b7b35256f51518a6ee2613c64569bb04f254f0221a195b9795af40dd2ceb",
+    "docs/mesh5/contract.json": "60c14777ae517234bf853e1b43effd13b90b34df661c8c71808adbd1344d6b42",
+    "docs/mesh5/inputs.json": "b97b013214dfe4bcf745c4fc3e6cbffa4d64ab9b5f5703feec0fa8555bcd48fe",
+    "docs/mesh5/inventory-05.json": "95e0c60e8e7d81fe9dd522c1635b4028bad82b5b2ab94a3f851ca3a35378b458",
+    "management/server/mesh/admission_linux_test.go": "23417ce80a43cea68fdb42fbd25b8d54b8b164816ab3fc738a4dbb68f90b1afd",
+    "management/server/mesh/feed/fixture_snapshot.go": "7b893db08cfe914b07eb5030347e586116543017d5e1c3e3c0aa269140d5f46a",
+    "management/server/mesh/machine_rotation_linux_test.go": "17ec674d1b5ac3456ca350c2abf92fc229852f49b9998c6243d5938cf5dc7112",
+    "shared/mesh/meshlab/run-guest": "7fe10f02fdfbaea86abbf839a96a113a89215be336ee9cb3dd9a50149c56d56b",
+    "shared/mesh/meshlab/transport_linux_test.go": "68473ac558537dd42f6ec49ff78ea7fd5e6edc11590151bbddc54ddd24e21b2e"
+  }
+}

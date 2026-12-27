@@ -110,7 +110,8 @@ if (mobile['simultaneous_devices'] != 2 or mobile['travel_commits'] != 3 or
         audio['generated_L16_samples_checked'] != (audio['direct'] + audio['fallback']) * 480 or
         audio['reordered'] != 6 or not audio['independent_withdrawal'] or audio['live_SRTP']):
     raise SystemExit('inconsistent synthetic home evidence')
-if [r['id'] for r in rows if r['status'] == 'PASS'] != observed['passed']:
+if (observed['passed'] != ['Q04', 'Q06', 'Q11', 'Q15', 'Q17', 'Q18', 'Q19', 'Q21', 'Q22', 'Q23']
+        or not set(observed['passed']).issubset(r['id'] for r in rows if r['status'] == 'PASS')):
     raise SystemExit('catalog and recorded passes differ')
 
 import hashlib
@@ -145,3 +146,80 @@ if (len(inventory['go_dependencies']) != 25 or
     raise SystemExit('package inventory differs')
 
 print('revision 04 evidence reconciled')
+
+# Preserve historical pass sets and bind the current results to the actual
+# source inventory and package records. This is an offline evidence check.
+current = json.loads((base / 'results-05.json').read_bytes())
+passed = [r['id'] for r in rows if r['status'] == 'PASS']
+if (current['passed'] != passed or current['prior_passed'] != observed['passed']
+        or current['added'] != sorted(set(passed) - set(observed['passed']))
+        or current['unverified'] != [r['id'] for r in rows if r['status'] == 'UNVERIFIED']
+        or current['field_tests'] or current['production_ready']):
+    raise SystemExit('revision 05 verdict mismatch')
+for name, digest in current['artifacts'].items():
+    path = (root / name).resolve(strict=True)
+    if path != root / name or not path.is_relative_to(root) or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise SystemExit('revision 05 artifact changed ' + name)
+api = current['admission']
+if (api['empty_stores'] != 2 or api['foreign_namespaces'] != 2 or api['rejected_variants'] != 5
+        or api['applies'] != 2 or api['matching_rows'] != 5 or api['decisions'] != 2
+        or api['status_reads'] != 2 or api['current_checks'] != 3 or api['management_floor'] != 11
+        or api['stale_rejections'] != 1 or api['time_rejections'] != 2 or api['worker_successes'] < 2
+        or not 0 <= api['drain_ms'] <= 7500 or not api['clock_fenced'] or api['operator_release']
+        or api['thread_counts'] != dict.fromkeys(['admin-decision', 'feed-admin', 'feed-cli', 'credential-machine'], 9)):
+    raise SystemExit('provisioning or native admission evidence differs')
+transport = current['transport']
+if (transport['requests'] != 16 or transport['starts'] != 1 or transport['records'] != 12
+        or transport['survivor_roundtrips'] != 2 or not transport['retired_refused']
+        or transport['automatic_site_switch'] or [r['stage'] for r in transport['stages']] != [
+            'initial-relay', 'negotiated-direct', 'signal-loss', 'udp-loss-fallback',
+            'relay-loss-reconciled', 'direct-restored']):
+    raise SystemExit('transport evidence differs')
+a, b = ([r[k] for r in transport['stages']] for k in ('relay_a', 'relay_b'))
+if (a[0] != a[1] or a[1] != a[2] or a[3] != a[4] or a[4] != a[5]
+        or b[:4] != [[0, 0]] * 4 or b[4] != b[5]
+        or any(not (0 < a[0][d] < a[3][d] and b[4][d] > 0) for d in range(2))):
+    raise SystemExit('relay counters inconsistent with path changes')
+inventory = json.loads((base / 'inventory-05.json').read_bytes())
+if inventory['format'] != 2:
+    raise SystemExit('missing extended inventory')
+station = current['station']
+cuts = station['cutoffs']
+faults = ['lost', 'digest', 'missing-checkpoint', 'peer-withdrawn', 'expired-replacement']
+if ([e['fault'] for e in cuts] != faults or min(e['remaining_s'] for e in cuts) <= 0
+        or any(e['elapsed_s'] <= 0 for e in cuts)
+        or not set(faults + ['ENOSPC', 'expiry', 'revocation']).issubset(station['denied'])
+        or station['entries'] != ['A', 'B', 'rotated'] or not station['real_reboot'] or not station['preorigin_nxdomain']
+        or station['issuer_agent_joined'] or station['margin_sweep']['expired_at_1s'] != 250
+        or station['attempts'] != station['receipts'] + 1):
+    raise SystemExit('inconsistent station evidence')
+pages = station['pages']
+if ([e['committed'] for e in pages[:8]] != [33, 33, 34, 34, 35, 35, 36, 37]
+        or [e['exposed'] for e in pages[:8]] != [33, 0, 1, 0, 1, 0, 1, 1]
+        or [e['blocked'] for e in pages[:8]] != [False, True, False, True, False, True, False, True]):
+    raise SystemExit('snapshot atomicity evidence differs')
+sites = current['sites']
+if (sites['issuers'] != 2 or sites['profiles'] != 2 or sites['approvals'] != [15, 3]
+        or sites['streams'] != 4 or sites['operations'] != 16 or sites['matches'] != 16
+        or not sites['after_restart'] or sites['previews'] != [12, 12]
+        or sites['refused'] != ['ordinary', 'delegated', 'west-lost', 'stage-frozen', 'east-demoted']
+        or sites['retired_reserved_prefixes'] != 2 or len(set(sites['accepted'])) != 15
+        or not {'east-on-a','east-on-b','west-on-a','west-on-b','east-survives','stage-retired'}.issubset(sites['accepted'])):
+    raise SystemExit('inconsistent issuer or lifecycle evidence')
+rotation = current['rotation']
+if (rotation['issuer_substitutions_refused'] != 5 or not rotation['rollback_preserved_predecessor']
+        or not rotation['unbound_refused'] or not rotation['old_refused']
+        or rotation['writer_denials'] != 14 or rotation['history'] != 2 or rotation['operations'] != 4
+        or rotation['outbox'] != 4 or rotation['active_grants'] != 1 or rotation['receipt_recoveries'] != 1
+        or rotation['paired_session'] or not 0 <= api['repeat_drain_ms'] <= 7500 or api['repeat_matching_rows'] != 5):
+    raise SystemExit('incomplete credential rotation or repeated bootstrap evidence')
+if (len(inventory['go_dependencies']) != 25 or len(inventory['debian_native']['elf_libraries']) != 5
+        or sum(r['debian']['payload_entries'] for r in inventory['binaries'].values()) != 178
+        or sum(r['debian']['control_entries'] for r in inventory['binaries'].values()) != 10):
+    raise SystemExit('incomplete Debian inventory')
+for role, size in [('netbranch-mesh', 18), ('netbranch-mesh-agent', 26)]:
+    comparison = inventory['binaries'][role]['debian']['source_notice_comparison']
+    if (comparison['module_files'] != size or len(set(comparison['exact_copies_in_package_docs'])) != size
+            or len(comparison['index_sha256']) != 64):
+        raise SystemExit('module notices differ for ' + role)
+print('revision 05 evidence reconciled')

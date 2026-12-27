@@ -17,11 +17,14 @@
         "qualification.md",
         "evidence/guest.json",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json",
+        "inventory-05.json"
       ],
       "mandatory": true,
-      "observed": "Both draft PRs read back on main with reciprocal links. Repeated native Exchange and Debian package builds. Four NetBranch PR workflows were skipped and WAVE returned no associated pull request runs at the check. Revision 04. Both branches and product inventories were checked. The three Debian archives matched their staging trees. Embedded Go dependency pins and module-root license files matched the offline archives.",
-      "blocker": "Complete clean independent builds, native dependency coverage and license inventories.",
+      "observed": "Both draft PRs read back on main with reciprocal links. Repeated native Exchange and Debian package builds. Four NetBranch PR workflows were skipped and WAVE returned no associated pull request runs at the check. Revision 04. Both branches and product inventories were checked. The three Debian archives matched their staging trees. Embedded Go dependency pins and module-root license files matched the offline archives. Revision 05. Both draft bases and the preceding heads matched. Three Debian package payloads and 25 linked modules reconciled. Per-role copies cover all 18 and 26 selected notice files. The optional login client stages its four module notices and two distribution notices.",
+      "blocker": "Complete clean full-project builds in independent roots, with optional integration off and on, and reconcile remaining native, static, plugin and distribution dependencies.",
       "method": "host",
       "criterion": "Verify the paired branch heads, build both projects independently, and complete the build dependency and license inventories."
     },
@@ -32,13 +35,15 @@
         "R18"
       ],
       "name": "Standalone install",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Managed Wavenet built, staged and installed in an isolated test guest. The installed entrypoint and file-mode suite passed.",
-      "blocker": "Install standalone WAVE with NetBranch absent in the guest. Exercise fixture accounts, DNS, WireGuard and desktop recovery.",
+      "observed": "Managed Wavenet built, staged and installed in an isolated test guest. The installed entrypoint and file-mode suite passed. Revision 05. A separate Debian 13.8 guest installed Wavenet and the native Qt client without NetBranch. Two accounts and five private names exercised direct delivery, loss, process retirement and recovery. One write, one receipt and one lookup preserved revision 2.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Install standalone WAVE with NetBranch absent in the guest. Exercise fixture accounts, DNS, WireGuard and desktop recovery."
     },
@@ -49,13 +54,15 @@
         "R18"
       ],
       "name": "Empty stores",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Fresh coordinator and Exchange stores used. The coordinator SQL invariant suite, audit label tests and protocol refusal ran.",
-      "blocker": "Exercise empty stores and interrupted provisioning. Confirm rejected input cannot mutate the fixture.",
+      "observed": "Fresh coordinator and Exchange stores used. The coordinator SQL invariant suite, audit label tests and protocol refusal ran. Revision 05. An interrupted two-store bootstrap preserved one event installation row after process exit. Two foreign schemas and five changed requests were refused. Two installed apply calls produced one installation and five matching operations and audit rows after database restart.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Exercise empty stores and interrupted provisioning. Confirm rejected input cannot mutate the fixture."
     },
@@ -84,15 +91,17 @@
         "R07"
       ],
       "name": "Admin decisions",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "continuation-02.md",
-        "continuation-03.md"
+        "continuation-03.md",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Installed A and B used separate WAVE sessions from one issuer. Approval reuse returned 409 and role withdrawal returned 403. Two-database separation was checked independently.",
-      "blocker": "Exercise multiple enrolled issuers, an unavailable issuer and a scoped operator through the installed approval path.",
+      "observed": "Installed A and B used separate WAVE sessions from one issuer. Approval reuse returned 409 and role withdrawal returned 403. Two-database separation was checked independently. Revision 05. Two enrolled issuers on separate databases accepted cross-site actions through A and B. Refusals covered an ordinary user, a scoped operator, a demoted administrator and an unavailable authority. The surviving issuer continued. After restart, 16 operations matched independent audit rows and four feeds reconciled.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Exercise administrative approval and denial through both coordinator names with multiple synthetic issuers, including a scoped operator and an unavailable issuer."
     },
@@ -125,13 +134,15 @@
         "R18"
       ],
       "name": "Native Exchange",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Go and C++20 shared fixture verification (15 signed answers and four refusals), native worker, CLI and admin feeds, decision service, concurrent calls, restart and socket removal exercised.",
-      "blocker": "Check the native server and machine listener with fixture roles, thread ownership, stale floors, clock changes and bounded shutdown.",
+      "observed": "Go and C++20 shared fixture verification (15 signed answers and four refusals), native worker, CLI and admin feeds, decision service, concurrent calls, restart and socket removal exercised. Revision 05. Native conformance, exclusive worker and listener custody, four nine-thread listeners without child processes, lost enrollment reply, signed readback, stale cursor and time controls passed. Stop took 551 ms. A three-second guest clock change stopped the restarted listener. Fixture admission only.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Check the native server and machine listener with fixture roles, thread ownership, stale floors, clock changes and bounded shutdown."
     },
@@ -142,15 +153,17 @@
         "R16"
       ],
       "name": "Withdrawals",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "The guest tested a current snapshot, repeated ACKs and reader state. A separate test exercised a lost withdrawal receipt. Revision 04. The kernel refused an expired packet with the agent paused. On resume the agent removed the interface, map and private resolver fragment. A subsequent generation recovered and a new denial removed access.",
-      "blocker": "Combine paged withdrawal, certificate and storage interruptions with installed enforcement.",
+      "observed": "The guest tested a current snapshot, repeated ACKs and reader state. A separate test exercised a lost withdrawal receipt. Revision 04. The kernel refused an expired packet with the agent paused. On resume the agent removed the interface, map and private resolver fragment. A subsequent generation recovered and a new denial removed access. Revision 05. A two-page reader restored 33 entries. Three failed continuations exposed no partial data. The station stopped both packet directions and private DNS on each failure, on withdrawal and on an expired replacement certificate. A full state volume stopped the service before proof transmission. The feed and decision store were simulated.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Inject withdrawal, paginated snapshot, certificate and storage failures. Prove packet cutoff on a guest endpoint."
     },
@@ -161,7 +174,7 @@
         "R04"
       ],
       "name": "Site reachability",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
@@ -172,11 +185,13 @@
         "continuation-03.md",
         "evidence/endpoint-03.json",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Earlier kernel fixture covered 9,900 direct ordered paths. The new guest refreshed an unchanged managed link, replaced a changed endpoint, verified station DNS insertion and removal and carried bilateral direct TCP and UDP through loss of both synthetic coordinators. Revision 04. One installed station socket completed six UDP round trips. Private name resolution and removal were exercised on a separate supervised path.",
-      "blocker": "Exercise bilateral subnet return routing and MTU boundaries on the same installed path with resolver withdrawal.",
+      "observed": "Earlier kernel fixture covered 9,900 direct ordered paths. The new guest refreshed an unchanged managed link, replaced a changed endpoint, verified station DNS insertion and removal and carried bilateral direct TCP and UDP through loss of both synthetic coordinators. Revision 04. One installed station socket completed six UDP round trips. Private name resolution and removal were exercised on a separate supervised path. Revision 05. An enabled station survived a second kernel boot. A and B carried forwarded service and return UDP and three TCP flows each. IPv4 DF packets of 1,380 bytes passed and 1,381 were refused. Expiry, full storage and revocation each blocked the routes and returned local NXDOMAIN.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Demonstrate bilateral WireGuard traffic, private resolver installation and route ownership. Check MTU and resolver withdrawal with fixture origins."
     },
@@ -187,14 +202,16 @@
         "R08"
       ],
       "name": "Path changes",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
-        "evidence/guest.json"
+        "evidence/guest.json",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "The four-namespace trial covered all 12 ordered paths over the test relay, direct, fallback and direct again. Six surviving paths passed after removal.",
-      "blocker": "Exercise negotiated direct links and encrypted fallback on isolated transports. Prove concurrent leases and refusal after retirement.",
+      "observed": "The four-namespace trial covered all 12 ordered paths over the test relay, direct, fallback and direct again. Six surviving paths passed after removal. Revision 05. A live lease bound each negotiation. Sixteen concurrent requests yielded one start. Six stages carried 12 TCP records and bidirectional UDP over isolated encrypted paths. A stale answer and a retired generation were refused.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Exercise negotiated direct links and encrypted fallback on isolated transports. Prove concurrent leases and refusal after retirement."
     },
@@ -227,16 +244,18 @@
         "R15"
       ],
       "name": "Datastore failure",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "continuation-03.md",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "The isolated writer pair replicated a network generation synchronously, denied a standby write, stopped the original writer and promoted the standby. The next generation persisted on restart. An earlier guest checked controlled Redis promotion. Revision 04. The surviving coordinator and reader reconnected to a promoted synchronous standby without a service restart. Readiness returned 503 while fenced. Timeline 2 retained the original reservation. All five operation and audit records matched after restart.",
-      "blocker": "Exercise Signal and Relay loss and reconcile the surviving transport sessions.",
+      "observed": "The isolated writer pair replicated a network generation synchronously, denied a standby write, stopped the original writer and promoted the standby. The next generation persisted on restart. An earlier guest checked controlled Redis promotion. Revision 04. The surviving coordinator and reader reconnected to a promoted synchronous standby without a service restart. Readiness returned 503 while fenced. Timeline 2 retained the original reservation. All five operation and audit records matched after restart. Revision 05. After the earlier database and cache promotions, an independent transport trial kept established streams through Signal loss. It restored both directions over the second test relay after losing the first, then renegotiated direct service.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Simulate database and cache promotion, writer fencing, recovery and loss of Signal and Relay in an isolated topology."
     },
@@ -256,11 +275,13 @@
         "continuation-03.md",
         "evidence/endpoint-03.json",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "The optional Linux login helper completed synthetic peer-bound exchange, checked pin selection and suppressed renewal during isolation. The agent preserved safe admission boundaries and refreshed a live kernel link. Revision 04. The installed native portal, terminal helper and agent renewed and revoked a generated identity with a fixture issuer backend. An independent installed station changed origins, expired, restarted with a higher credential revision and removed access on denial.",
-      "blocker": "Prove pre-enrolled unattended boot through guest reboot and join the real site issuer, reader and agent in one fixture.",
+      "observed": "The optional Linux login helper completed synthetic peer-bound exchange, checked pin selection and suppressed renewal during isolation. The agent preserved safe admission boundaries and refreshed a live kernel link. Revision 04. The installed native portal, terminal helper and agent renewed and revoked a generated identity with a fixture issuer backend. An independent installed station changed origins, expired, restarted with a higher credential revision and removed access on denial. Revision 05. An enabled installed station reused its installation across a second kernel boot. Boot ID, session and grant changed. Before origin recovery it had no interface or map and returned NXDOMAIN. A separately tested native credential service and a synthetic station issuer do not yet establish the same continuous grant. The database owner and writer tests independently passed exact-predecessor replacement, rollback and stale grant refusal.",
+      "blocker": "Bind the installed agent, actual site issuer, reader, issuance and withdrawal to one identified grant in the same fresh installation.",
       "method": "guest",
       "criterion": "Exercise attended and unattended access with generated identities, including boot, renewal, rotation, revocation and expiry."
     },
@@ -272,17 +293,19 @@
         "R09"
       ],
       "name": "Desktop",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "continuation-02.md",
         "continuation-03.md",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "The desktop inventory generated a station-only DNS fragment from the approved service endpoints. Mismatched site, network, role, interface and duplicate local configuration were refused. Earlier checks exercised static service selection. Revision 04. The supervised native desktop reached the registrar, selected subscriber and both Audio readiness ports through the isolated direct path. The service peers were synthetic.",
-      "blocker": "Complete transcript, playback and audit observations and check application delivery over encrypted fallback.",
+      "observed": "The desktop inventory generated a station-only DNS fragment from the approved service endpoints. Mismatched site, network, role, interface and duplicate local configuration were refused. Earlier checks exercised static service selection. Revision 04. The supervised native desktop reached the registrar, selected subscriber and both Audio readiness ports through the isolated direct path. The service peers were synthetic. Revision 05. The installed desktop and native service tests exercised direct and fixed relayed WireGuard. Both paths carried the two Audio probes, scoped transcript checks, 9,600 decoded mono frames, denied replay of a download and exact audit replay. Fourteen records remained queued with acknowledgments disabled.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Use synthetic application services with an installed desktop over both transports. Check destination, registration, audio, transcript, playback and audit."
     },
@@ -320,11 +343,13 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "continuation-02.md"
+        "continuation-02.md",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths. Revision 02. Fresh coordinator and event SQL literals were prepared in rollback transactions. Two-member commissioning review is implemented. Site installation and retirement remain unqualified.",
-      "blocker": "Automate both Site Manager origins with fixture administrators, including provisioning, retirement, rotation, firewall and ordinary SSH policy.",
+      "observed": "Earlier evidence. Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths. Revision 02. Fresh coordinator and event SQL literals were prepared in rollback transactions. Two-member commissioning review is implemented. Site installation and retirement remain unqualified. Revision 05. Both Site Manager origins served assets and accepted 12 previews while refusing 12 invalid or foreign requests, including ordinary SSH rule checks. The CLI provisioned and retired a separate staged site. Two prefixes stayed retired and a late rename failed. No active firewall or browser automation was exercised.",
+      "blocker": "Drive the browser through credential rotation and a live gateway firewall change, rollback and ordinary SSH authorization. Verify isolation of an activated site.",
       "method": "guest",
       "criterion": "Automate both Site Manager origins with fixture administrators, including provisioning, retirement, rotation, firewall and ordinary SSH policy."
     },
@@ -405,11 +430,14 @@
         "continuation-03.md",
         "evidence/endpoint-03.json",
         "continuation-04.md",
-        "results-04.json"
+        "results-04.json",
+        "continuation-05.md",
+        "results-05.json",
+        "inventory-05.json"
       ],
       "mandatory": true,
-      "observed": "Three Linux packages and optional login and desktop staging manifests verified. Installed checks exercised the endpoint and the administrative package pair. Revision 04. The three available packages matched their role declarations and all 67 payload and 10 control entries, including directories, matched the staged type, content, links, permissions and expected ownership.",
-      "blocker": "Stage missing mobile, device management and fleet roles. Check ownership, removed surfaces and isolated startup.",
+      "observed": "Three Linux packages and optional login and desktop staging manifests verified. Installed checks exercised the endpoint and the administrative package pair. Revision 04. The three available packages matched their role declarations and all 67 payload and 10 control entries, including directories, matched the staged type, content, links, permissions and expected ownership. Revision 05. Three amd64 Debian packages reconciled against their staged contents, including 178 payload and ten control entries. The optional terminal client now stages a nine-file manifest. Mobile, device manager and fleet service packages remain open.",
+      "blocker": "Stage and start the mobile, device manager and fleet roles. Reconcile their credentials, files, package removal and retired surfaces.",
       "method": "host",
       "criterion": "Stage remaining roles, verify package inventories, retired surfaces, configuration ownership and isolated startup."
     },
@@ -488,11 +516,13 @@
       "evidence": [
         "qualification.md",
         "continuation-02.md",
-        "continuation-03.md"
+        "continuation-03.md",
+        "continuation-05.md",
+        "results-05.json"
       ],
       "mandatory": true,
-      "observed": "Source and contract inventories regenerated. The acceptance scope is isolated engineering only.",
-      "blocker": "Resolve outstanding engineering cases and reconcile final build and evidence identities.",
+      "observed": "Source and contract inventories regenerated. The acceptance scope is isolated engineering only. Revision 05. The paired source inventories, per-case evidence and draft branch publication were checked. Final release reconciliation depends on the unresolved cases.",
+      "blocker": "Close the remaining engineering cases and reconcile the final source, artifacts, evidence and both draft heads.",
       "method": "host",
       "criterion": "Regenerate changed contracts and check the paired revisions, build inputs, affected guest results, and final catalog reconciliation."
     }

@@ -1,6 +1,10 @@
 {
   "administration": [
+    "infrastructure_files/native/build.sh",
+    "infrastructure_files/native/mesh/notices.py",
+    "infrastructure_files/native/mesh/package.sh",
     "management/server/mesh/http.go",
+    "management/server/mesh/install.go",
     "management/server/mesh/maintenancepg/fixture.sql",
     "management/server/mesh/maintenancepg/repository.go",
     "management/server/mesh/manager.go",
@@ -23,6 +27,7 @@
     "client/internal/meshagent/attest_linux.go",
     "infrastructure_files/native/mesh/request.cpp",
     "management/server/mesh/machine.go",
+    "management/server/mesh/machine_rotation.go",
     "management/server/mesh/station.go",
     "shared/mesh/mobile/capture.go",
     "shared/mesh/mobile/handoff.go",
@@ -45,12 +50,16 @@
     "client/internal/routemanager/routed/installer.go",
     "client/internal/routemanager/routed/local_linux.go",
     "client/internal/routemanager/routed/unbound_linux.go",
+    "infrastructure_files/native/mesh/agent.service.in",
+    "infrastructure_files/native/mesh/install-resolver",
     "management/server/mesh/topology.go",
     "shared/management/endpoint/routed.go",
     "shared/management/networkmap/routed/map.go",
     "shared/management/proto/management.proto",
     "shared/mesh/coordinator.go",
-    "shared/mesh/plan.go"
+    "shared/mesh/pairs.go",
+    "shared/mesh/plan.go",
+    "shared/mesh/transport/negotiation.go"
   ],
   "exchange": [
     "management/server/mesh/exchange/client.go",
