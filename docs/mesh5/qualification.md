@@ -8,6 +8,9 @@ executable and fixtures. The [catalog](acceptance.json) lists the missing
 conditions for each Q01–Q24 decision. Rebuild and rerun affected checks after
 any change to code, packaging, input profiles, trust, schema or test logic.
 
+See [revision 02](continuation-02.md) for the current packages and focused
+guest checks. The measurements below apply to their original inputs.
+
 ## What the runs established
 
 | Scope | Observation | Limit |

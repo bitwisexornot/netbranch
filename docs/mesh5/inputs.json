@@ -1,9 +1,13 @@
 {
   "administration": [
     "management/server/mesh/http.go",
+    "management/server/mesh/manager.go",
     "management/server/mesh/operations.go",
+    "management/server/mesh/projection.go",
     "management/server/mesh/protocol.go",
-    "management/server/mesh/schema.sql"
+    "management/server/mesh/schema.sql",
+    "management/server/mesh/site/manager.js",
+    "management/tools/mesh/main.go"
   ],
   "audit": [
     "infrastructure_files/native/mesh/roles.json",
@@ -11,16 +15,27 @@
     "management/server/mesh/store.go"
   ],
   "credentials": [
+    "client/internal/meshagent/attest_linux.go",
     "infrastructure_files/native/mesh/request.cpp",
     "management/server/mesh/machine.go",
     "management/server/mesh/station.go"
   ],
   "desktop": [
+    "client/internal/leaseguard/guard_linux.go",
+    "client/internal/leaseguard/routed_linux.go",
+    "client/internal/meshagent/agent_linux.go",
+    "client/internal/meshagent/attended_linux.go",
+    "client/internal/meshagent/control_linux.go",
+    "client/internal/meshagent/profile_linux.go",
+    "client/internal/routemanager/routed/agent_linux.go",
+    "client/internal/routemanager/routed/install_linux.go",
     "client/internal/routemanager/routed/installer.go",
+    "client/internal/routemanager/routed/unbound_linux.go",
     "management/server/mesh/topology.go",
     "shared/management/endpoint/routed.go",
     "shared/management/networkmap/routed/map.go",
-    "shared/management/proto/management.proto"
+    "shared/management/proto/management.proto",
+    "shared/mesh/plan.go"
   ],
   "exchange": [
     "management/server/mesh/exchange/client.go",
@@ -31,6 +46,10 @@
   "issuer": [
     "management/server/mesh/authority.go",
     "management/server/mesh/config.go",
-    "management/server/mesh/grant.go"
+    "management/server/mesh/grant.go",
+    "management/server/mesh/peer.go",
+    "shared/mesh/topology_box.go",
+    "shared/mesh/topology_client.go",
+    "shared/mesh/topology_wire.go"
   ]
 }

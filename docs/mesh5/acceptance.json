@@ -74,10 +74,11 @@
       "name": "Admin decisions",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Two HTTPS origins and two synthetic WAVE sessions from one issuer. A spent proof returned 409 and a demoted administrator returned 403.",
+      "observed": "Earlier evidence. Two HTTPS origins and two synthetic WAVE sessions from one issuer. A spent proof returned 409 and a demoted administrator returned 403. Revision 02. A local approval transaction was exercised with synthetic session data and rollback. Browser-to-coordinator approval with real users remains unmeasured.",
       "blocker": "Exercise every enrolled issuer and both public origins with normal login, scoped operators, isolation and outage."
     },
     {
@@ -90,10 +91,11 @@
       "name": "Issuer keys",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "The trial used a separate HTTPS JWKS fixture, the enrolled digest and an issuer-bound key.",
+      "observed": "Earlier evidence. The trial used a separate HTTPS JWKS fixture, the enrolled digest and an issuer-bound key. Revision 02. The separately staged native issuer profile check accepted its intended duties and rejected a mismatched audience in a guest.",
       "blocker": "Exercise real key publication, independent outages, epoch changes, rotation and cache expiry."
     },
     {
@@ -138,10 +140,11 @@
         "qualification.md",
         "evidence/guest.json",
         "evidence/direct-udp.json",
-        "evidence/direct-tcp-udp.json"
+        "evidence/direct-tcp-udp.json",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "100 kernel namespaces passed all 9,900 direct TCP, UDP and client-source paths in one guest.",
+      "observed": "Earlier evidence. 100 kernel namespaces passed all 9,900 direct TCP, UDP and client-source paths in one guest. Revision 02. A signed topology was exchanged over TLS with a synthetic grant. Private Unbound delegations were applied, checked through its control socket and removed in a disposable guest. The guest installed and renewed an actual WireGuard interface, checked the private service route and source on both serials and confirmed interface removal in 2.72 seconds.",
       "blocker": "Exercise public entry selection, private DNS, real clients, MTU, default-route isolation and service reachability during failover."
     },
     {
@@ -201,11 +204,12 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "evidence/guest.json"
+        "evidence/guest.json",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Guest tests covered machine boundaries, approval binding and isolated kernel deadlines.",
-      "blocker": "Install production human and machine clients, prove enrollment, boot, renewal, rotation, revocation and offline cutoff."
+      "observed": "Earlier evidence. Guest tests covered machine boundaries, approval binding and isolated kernel deadlines. Revision 02. Three role units installed disabled. A disconnected attended agent enforced the local operator UID. Identity creation refused a second initialization. No live enrolled machine or unattended renewal was exercised.",
+      "blocker": "Prove real site login and machine enrollment, station boot, renewal, rotation, revocation, anti-replay and offline cutoff on the same installed builds."
     },
     {
       "id": "Q14",
@@ -217,10 +221,11 @@
       "name": "Desktop",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Five inventory tests, subscriber scope checks and four unprivileged Qt fixtures passed with loopback test services, including Notes recovery and Audio readiness.",
+      "observed": "Earlier evidence. Five inventory tests, subscriber scope checks and four unprivileged Qt fixtures passed with loopback test services, including Notes recovery and Audio readiness. Revision 02. Six synthetic desktop supervision checks and two commissioning projection checks ran in QEMU without a live Qt service session.",
       "blocker": "Use an installed Qt session with both transports, all companion services, browser, transcript, playback and committed audit."
     },
     {
@@ -232,10 +237,11 @@
       "name": "Tunnel loss",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Route plan, endpoint policy and isolated kernel deadline checks ran.",
+      "observed": "Earlier evidence. Route plan, endpoint policy and isolated kernel deadline checks ran. Revision 02. Resolver teardown was checked in the guest. Desktop tests used simulated tunnel observations.",
       "blocker": "Prove actual gateway and tunnel loss, DNS containment, established-flow termination and recovery without duplicate writes."
     },
     {
@@ -248,10 +254,11 @@
       "name": "Site lifecycle",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths.",
+      "observed": "Earlier evidence. Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths. Revision 02. Fresh coordinator and event SQL literals were prepared in rollback transactions. Two-member commissioning review is implemented. Site installation and retirement remain unqualified.",
       "blocker": "Exercise both origins in a browser and complete installation, retirement, rotation, firewall and standard SSH checks."
     },
     {
@@ -313,10 +320,11 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "evidence/guest.json"
+        "evidence/guest.json",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "The two Debian packages were installed, reinstalled and removed. Current producer checks ran against accepted and retired service names.",
+      "observed": "Earlier evidence. The two Debian packages were installed, reinstalled and removed. Current producer checks ran against accepted and retired service names. Revision 02. The current host build produced coordinator, request and endpoint packages. Endpoint provisioning was exercised across successive guest builds. Only the earlier two-package baseline has independent reproduction evidence.",
       "blocker": "Finish all role packages, retired surface removal, configuration inventory and independent restart."
     },
     {
@@ -378,10 +386,11 @@
       "name": "Final revision",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-02.md"
       ],
       "mandatory": true,
-      "observed": "Branch readback and source comparisons ran. Six scoped input checks and executable wire checks passed. Full release rebuild is open.",
+      "observed": "Earlier evidence. Branch readback and source comparisons ran. Six scoped input checks and executable wire checks passed. Full release rebuild is open. Revision 02. The revised source inventories include the approval, agent, topology and desktop paths. The long capacity and HA trials belong to earlier builds.",
       "blocker": "Regenerate every shared API, independently rebuild, repeat affected installed gates and verify the final paired revisions."
     }
   ],
