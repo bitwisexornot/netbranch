@@ -1,0 +1,37 @@
+# netbranch-readers.service|infrastructure_files/native/mesh/netbranch-readers.service|rev 5.0.0
+[Unit]
+Description=NetBranch WAVE withdrawal readers
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/netbranch/mesh/readers/readers.toml
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+User=netbranch-readers
+Group=netbranch-readers
+UMask=0077
+ExecStart=/usr/bin/netbranch-mesh readers /etc/netbranch/mesh/readers/readers.toml
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+InaccessiblePaths=-/etc/netbranch/mesh/coordinator
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

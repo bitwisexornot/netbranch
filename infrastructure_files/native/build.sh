@@ -1,42 +1,71 @@
 #!/bin/bash
-# build.sh|infrastructure_files/native/build.sh|rev 4.3.0
-# Build on an amd64 host. Do not run guest tests or launch services here.
+# build.sh|infrastructure_files/native/build.sh|rev 5.0.0
+# Build only on the host. The optional transport diagnostics do not ship.
 set -euo pipefail
-if [[ $# != 1 || $1 != /* || $1 == / || -e $1 || -L $1 ]]; then
-  echo 'Usage: build.sh /absolute/new-artifact-directory' >&2
-  exit 2
+if [[ $# -lt 1 || $# -gt 2 || $1 != /* || $1 == / || -e $1 || -L $1 ||
+      ( $# == 2 && $2 != --transport-checks ) ]]; then
+    echo "Usage: build.sh /absolute/new-artifact-directory [--transport-checks]" >&2
+    exit 2
 fi
-out=$1
 umask 077
 cd -- "$(dirname -- "$0")/../.."
+root=$(pwd -P)
+out=$(realpath -m -- "$1")
+if [[ "$out" != "$1" || "$out" == "$root" || "$out" == "$root/"* || ! "$out" =~ ^/[A-Za-z0-9_./+-]+$ ]]; then
+    echo "Select a new canonical build path outside the checkout" >&2
+    exit 2
+fi
+# These flags constrain only compilation. Product settings are file-backed.
+export GOTOOLCHAIN=local GOPROXY=off GOWORK=off
+export CGO_ENABLED=1 CGO_CFLAGS='-O2 -g0' CGO_CXXFLAGS='-O2 -g0' CGO_LDFLAGS='-O2 -g0'
 test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
 case "$(go env GOVERSION)" in
-  go1.26.10|go1.26.12) ;;
-  *) echo "Use Go 1.26.10 or 1.26.12" >&2; exit 2 ;;
+    go1.26.10|go1.26.12) ;;
+    *) echo "Use Go 1.26.10 or 1.26.12" >&2; exit 2 ;;
 esac
+for tool in git make g++ readelf dpkg-deb sha256sum; do command -v "$tool" >/dev/null; done
 mkdir -m 0700 -- "$out"
-mkdir "$out/bin"
-build_program() {
-  local binary=$1 package=$2
-  CGO_ENABLED=1 CGO_CFLAGS='-O2 -g0' CGO_CXXFLAGS='-O2 -g0' CGO_LDFLAGS='-O2 -g0' \
-    go build -mod=readonly -trimpath -buildvcs=false -p 8 \
-    -ldflags='-s -w -X github.com/bitwisexornot/netbranch/version.version=4.3.0' \
-    -o "$out/bin/$binary" "./$package"
-}
-build_program netbranch-server combined
-build_program netbranch client
-build_program netbranch-management management
-build_program netbranch-signal signal
-build_program netbranch-relay relay
-build_program netbranch-proxy proxy/cmd/proxy
-build_program netbranch-roster proxy/cmd/roster
-build_program netbranch-commission management/tools/commission
-build_program portalguard infrastructure_files/native/dashboard/portalguard
-for tool in authority-maintain issuer-sync mcp-bridge mcp-observer credential-agent credential-gateway; do
-  build_program "$tool" "management/tools/$tool"
+mkdir -m 0700 "$out/bin"
+go_flags=(-mod=readonly -trimpath -buildvcs=false -p 4 -ldflags="-s -w -X github.com/bitwisexornot/netbranch/version.version=5.0.0")
+{
+    printf '%s\n' 'netbranch-5.0 schema=5 version=5.0.0'
+    git rev-parse HEAD HEAD^{tree}
+    git status --short
+    go version
+    go env GOOS GOARCH GOAMD64 CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS CGO_LDFLAGS
+    printf 'go build'; printf ' %q' "${go_flags[@]}"
+    printf '\n'
+    g++ --version
+    dpkg-deb --version
+    sha256sum go.mod go.sum infrastructure_files/native/sources.lock.json nb-cert/Makefile
+    grep '^replace ' go.mod
+} > "$out/BUILD.txt"
+native=infrastructure_files/native/mesh
+{
+    find management/server/mesh management/tools/mesh shared/mesh "$native" -type f -print0
+    printf '%s\0' go.mod go.sum nb-cert/Makefile nb-cert/vault.hpp nb-cert/pki.hpp infrastructure_files/native/build.sh
+} | LC_ALL=C sort -z | xargs -0 sha256sum > "$out/SOURCES.sha256"
+# The offline cache must cover every selected module. Do not download in tests.
+packages=(./management/tools/mesh)
+if [[ $# == 2 ]]; then packages+=(./signal ./relay); fi
+go list -mod=readonly -p 4 -deps -f '{{if .Module}}{{.Module.Path}} {{.Module.Version}} {{.Module.Sum}}{{if .Module.Replace}} => {{.Module.Replace.Path}} {{.Module.Replace.Version}} {{.Module.Replace.Sum}}{{end}}{{end}}' "${packages[@]}" |
+    LC_ALL=C sort -u > "$out/MODULES.txt"
+go mod verify >> "$out/BUILD.txt"
+go build "${go_flags[@]}" -o "$out/bin/netbranch-mesh" ./management/tools/mesh
+go version -m "$out/bin/netbranch-mesh" >> "$out/BUILD.txt"
+make -C nb-cert -f Makefile -f ../infrastructure_files/native/mesh/request.mk -j1 B="$out/bin" mesh-request >> "$out/BUILD.txt"
+for product in netbranch-mesh netbranch-request; do
+    readelf -h -d -V "$out/bin/$product" > "$out/$product.abi"
 done
-for tool in resource-client resource-status; do
-  build_program "$tool" "proxy/cmd/$tool"
-done
-(cd "$out"; sha256sum bin/* > SHA256SUMS)
-go version -m "$out"/bin/* > "$out/BUILD.txt"
+if [[ $# == 2 ]]; then
+    mkdir "$out/check-only"
+    for service in signal relay; do
+        go build -mod=readonly -trimpath -buildvcs=false -p 4 -o "$out/check-only/$service" "./$service"
+        go version -m "$out/check-only/$service" >> "$out/BUILD.txt"
+    done
+fi
+bash "$native/package.sh" "$out"
+cp "$native/roles.json" "$out/roles.json"
+(cd "$out"; find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
+printf 'Staged current roles in %s\n' "$out"
+cat "$out/roles.json"

@@ -1,0 +1,13 @@
+{
+  "contract": "netbranch-5.0",
+  "schema_version": 5,
+  "debian": 13,
+  "architecture": "amd64",
+  "packages": {
+    "netbranch-mesh": ["coordinator", "readers", "site-manager", "approval-client"],
+    "netbranch-request": ["station-csr", "station-leaf-verification"]
+  },
+  "separate_qualification": ["signal", "relay"],
+  "missing_installable_roles": ["station-agent", "human-client", "machine-client", "mobile-client", "device-manager", "fleet-updater"],
+  "fleet_ready": false
+}

@@ -1,0 +1,51 @@
+#!/bin/bash
+# package.sh|infrastructure_files/native/mesh/package.sh|rev 5.0.0
+# Called by the host builder. No executable from the payload runs on the host.
+set -euo pipefail
+umask 022
+[[ $# == 1 && $1 == /* && -d $1/bin && ! -e $1/debian ]]
+out=$1
+source_dir=infrastructure_files/native/mesh
+version=5.0.0
+for role in netbranch-mesh netbranch-request; do
+    root="$out/debian/$role"
+    install -d -m 0755 "$root" "$root/DEBIAN" "$root/usr/share/doc/$role"
+    install -Dm0755 "$out/bin/$role" "$root/usr/lib/netbranch/$version/$role"
+    install -d -m 0755 "$root/usr/bin"
+    ln -s "../lib/netbranch/$version/$role" "$root/usr/bin/$role"
+    install -m 0644 "$source_dir/README.md" "$root/usr/share/doc/$role/INSTALL.md"
+    install -m 0644 "$source_dir/roles.json" "$root/usr/share/doc/$role/roles.json"
+    install -m 0644 LICENSE "$root/usr/share/doc/$role/copyright"
+    if [[ $role == netbranch-mesh ]]; then
+        description="WAVE-backed NetBranch coordinator, withdrawal readers and Site Manager"
+        dependencies="libc6 (>= 2.41), systemd (>= 257)"
+        install -m 0644 management/LICENSE "$root/usr/share/doc/$role/AGPL-3"
+        install -m 0644 management/server/mesh/README.md "$root/usr/share/doc/$role/README.md"
+        install -m 0644 "$source_dir/roles.sql" "$root/usr/share/doc/$role/roles.sql"
+        for unit in netbranch-mesh.service netbranch-readers.service; do
+            install -Dm0644 "$source_dir/$unit" "$root/usr/lib/systemd/system/$unit"
+        done
+        for config in sysusers tmpfiles; do
+            install -Dm0644 "$source_dir/$config.conf" "$root/usr/lib/$config.d/netbranch-mesh.conf"
+        done
+        install -m 0755 "$source_dir/postinst" "$source_dir/prerm" "$root/DEBIAN/"
+    else
+        description="NetBranch station certificate request and verified leaf installation"
+        dependencies="libc6 (>= 2.41), libssl3t64 (>= 3.0.0)"
+    fi
+    cat > "$root/DEBIAN/control" <<CONTROL
+Package: $role
+Version: $version
+Section: net
+Priority: optional
+Architecture: amd64
+Depends: $dependencies
+Maintainer: NetBranch local builds <root@localhost>
+Description: $description
+CONTROL
+    # Compute from the final immutable paths only. Do not hash the open manifest.
+    (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$out/$role.sha256"
+    install -m 0644 "$out/$role.sha256" "$root/usr/share/doc/$role/SHA256SUMS"
+    dpkg-deb --root-owner-group --threads-max=4 -Zxz --build "$root" "$out/${role}_${version}_amd64.deb"
+    dpkg-deb --contents "$out/${role}_${version}_amd64.deb" > "$out/$role.contents"
+done
