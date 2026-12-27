@@ -73,6 +73,43 @@ func allocateHuman(ctx context.Context, tx pgx.Tx, l Login, wg, signal string) (
 	return id, ip, dbError(e)
 }
 
+// awaitIssuance allows a freshly signed login to meet its feed update
+// without holding a database connection or network row lock between samples.
+// Only a verified JWT reaches this point. The write transaction independently
+// repeats the full trust, actor, issuance and withdrawal checks.
+func (s *Store) awaitIssuance(ctx context.Context, authority string, p CLIClaims, until time.Time) error {
+	wait, cancel := context.WithTimeout(ctx, 600*time.Millisecond)
+	defer cancel()
+	timer := time.NewTicker(75 * time.Millisecond)
+	defer timer.Stop()
+	for {
+		now := time.Now()
+		if !now.Before(until) || now.Unix() >= p.Expires {
+			return ErrDenied
+		}
+		var current bool
+		e := s.db.QueryRow(wait, `SELECT st.acknowledged=st.cursor AND EXISTS(
+ SELECT FROM mesh.grant_event i WHERE i.authority_id=st.authority_id AND i.audience=st.audience
+ AND i.scope='generation' AND i.reason='issued' AND i.target=$2 AND i.cursor<=st.acknowledged)
+ FROM mesh.stream st WHERE st.authority_id=$1::text::uuid AND st.audience='netbranch-cli'
+ AND NOT st.blocked AND NOT st.terminal`, authority, p.Generation).Scan(&current)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return ErrDenied
+		}
+		if e != nil {
+			return ErrUnavailable
+		}
+		if current {
+			return nil
+		}
+		select {
+		case <-wait.Done():
+			return ErrDenied
+		case <-timer.C:
+		}
+	}
+}
+
 // admitCLI requires an acknowledged issuance event for this exact principal
 // and token. The user's entry station is independent of the issuing Authority.
 // The transaction also consumes a predecessor exactly once on renewal.
@@ -87,6 +124,9 @@ func (s *Store) admitCLI(ctx context.Context, l Login, session peerSession) (Gra
 	}
 	p, e := s.VerifyCLI(ctx, l.AuthorityID, l.JWT, session.WireGuard[:])
 	if e != nil {
+		return empty, e
+	}
+	if e = s.awaitIssuance(ctx, l.AuthorityID, p, session.Until); e != nil {
 		return empty, e
 	}
 	tx, e := s.db.Begin(ctx)
