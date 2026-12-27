@@ -1,0 +1,36 @@
+{
+  "administration": [
+    "management/server/mesh/http.go",
+    "management/server/mesh/operations.go",
+    "management/server/mesh/protocol.go",
+    "management/server/mesh/schema.sql"
+  ],
+  "audit": [
+    "infrastructure_files/native/mesh/roles.json",
+    "management/server/mesh/events.sql",
+    "management/server/mesh/store.go"
+  ],
+  "credentials": [
+    "infrastructure_files/native/mesh/request.cpp",
+    "management/server/mesh/machine.go",
+    "management/server/mesh/station.go"
+  ],
+  "desktop": [
+    "client/internal/routemanager/routed/installer.go",
+    "management/server/mesh/topology.go",
+    "shared/management/endpoint/routed.go",
+    "shared/management/networkmap/routed/map.go",
+    "shared/management/proto/management.proto"
+  ],
+  "exchange": [
+    "management/server/mesh/exchange/client.go",
+    "management/server/mesh/exchange/wire.go",
+    "management/server/mesh/feed/reader.go",
+    "management/server/mesh/feed/schema.sql"
+  ],
+  "issuer": [
+    "management/server/mesh/authority.go",
+    "management/server/mesh/config.go",
+    "management/server/mesh/grant.go"
+  ]
+}

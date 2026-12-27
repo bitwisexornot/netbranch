@@ -17,3 +17,12 @@ This draft tracks `wave-mesh-5`. Provision fresh network stores only. Never conv
 | P13 | Independently built and installed WAVE roles | Integrated failover and reachability across 100 sites |
 
 Run `python3 docs/mesh5/check.py` to verify the source boundary and catalog. Record both revisions, build identities and measured results separately for every installed run.
+
+## Local source checks
+
+Run `python3 -IB docs/mesh5/bindings.py` from this repository's root.
+The [input list](inputs.json) and [manifest](contract.json) describe
+NetBranch sources alone. No external checkout is needed. For an intentional
+change use `--emit` to create a candidate outside this checkout. Review the
+changed inputs, rebuild the affected products and rerun their tests before
+accepting a new record. A checksum alone cannot prove interoperability.
