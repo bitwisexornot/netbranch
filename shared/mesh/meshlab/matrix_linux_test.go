@@ -187,10 +187,20 @@ func materialize(t *testing.T, in mesh.Inventory, nodes []*station) {
 	for _, s := range nodes {
 		index[s.pub.String()] = s
 	}
-	for i, s := range nodes {
+	// One HA site can own two distinct gateway namespaces. Do not infer
+	// inventory identity or withdrawal from the order of the namespaces.
+	status := make(map[string]string, len(in.Sites))
+	for _, site := range in.Sites {
+		status[site.ID] = site.Status
+	}
+	for _, s := range nodes {
 		var config wgtypes.Config
 		expected := map[netip.Prefix]bool{}
-		if in.Sites[i].Status == "active" {
+		state, ok := status[s.site.ID]
+		if !ok {
+			t.Fatal("missing site record")
+		}
+		if state == "active" {
 			g := s.site.Gateways[0]
 			a := mesh.Attachment{ID: g.ID, SiteID: s.site.ID, Address: g.OverlayAddress, Key: g.WireGuardKey, Role: mesh.Station,
 				GrantUntil: g.HealthUntil, CertificateUntil: g.HealthUntil}
@@ -324,26 +334,34 @@ func point(t *testing.T, s, d *station, via *net.UDPAddr) {
 
 func udp(t *testing.T, a, b *net.UDPConn) {
 	t.Helper()
-	deadline := time.Now().Add(8 * time.Second)
-	must(t, a.SetDeadline(deadline))
-	must(t, b.SetDeadline(deadline))
+	must(t, udpRoundTrip(a, b, time.Now().Add(8*time.Second)))
+}
+
+func udpRoundTrip(a, b *net.UDPConn, deadline time.Time) error {
+	if e := a.SetDeadline(deadline); e != nil {
+		return e
+	}
+	if e := b.SetDeadline(deadline); e != nil {
+		return e
+	}
 	var challenge, reply [1200]byte
-	_, e := rand.Read(challenge[:])
-	must(t, e)
-	_, e = a.WriteToUDP(challenge[:], b.LocalAddr().(*net.UDPAddr))
-	must(t, e)
-	n, from, e := b.ReadFromUDP(reply[:])
-	must(t, e)
-	if n != len(reply) || !bytes.Equal(challenge[:], reply[:]) || from.String() != a.LocalAddr().String() {
-		t.Fatal("UDP request source, size or nonce")
+	if _, e := rand.Read(challenge[:]); e != nil {
+		return e
 	}
-	_, e = b.WriteToUDP(reply[:], from)
-	must(t, e)
-	n, from, e = a.ReadFromUDP(reply[:])
-	must(t, e)
-	if n != len(reply) || !bytes.Equal(challenge[:], reply[:]) || from.String() != b.LocalAddr().String() {
-		t.Fatal("UDP reply source, size or nonce")
+	for i := range 2 {
+		if _, e := a.WriteToUDP(challenge[:], b.LocalAddr().(*net.UDPAddr)); e != nil {
+			return e
+		}
+		n, from, e := b.ReadFromUDP(reply[:])
+		if e != nil {
+			return e
+		}
+		if n != len(reply) || !bytes.Equal(challenge[:], reply[:]) || from.String() != a.LocalAddr().String() {
+			return fmt.Errorf("UDP leg %d source, size or nonce", i)
+		}
+		a, b = b, a
 	}
+	return nil
 }
 
 func tcp(t *testing.T, parent netns.NsHandle, a, b *station) {

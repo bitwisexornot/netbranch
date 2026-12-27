@@ -63,7 +63,9 @@ func ipnet(p netip.Prefix) *net.IPNet {
 	return &net.IPNet{IP: net.IP(p.Addr().AsSlice()), Mask: net.CIDRMask(p.Bits(), 32)}
 }
 
-func (k *kernel) apply(plan mesh.Plan) error {
+func (k *kernel) apply(plan mesh.Plan) error { return k.configure(plan, false) }
+
+func (k *kernel) configure(plan mesh.Plan, verifyOnly bool) error {
 	table, e := plan.Table()
 	if e != nil {
 		return e
@@ -117,16 +119,21 @@ func (k *kernel) apply(plan mesh.Plan) error {
 	}
 	// Preserve the transport endpoints and session state of unchanged keys.
 	// Only this dedicated, authenticated interface is reconciled.
-	if e := client.ConfigureDevice(k.name, config); e != nil {
-		return e
+	if !verifyOnly {
+		if e := client.ConfigureDevice(k.name, config); e != nil {
+			return e
+		}
 	}
 	if link.Attrs().MTU != plan.MTU {
+		if verifyOnly {
+			return endpoint.ErrPolicy
+		}
 		if err := netlink.LinkSetMTU(link, plan.MTU); err != nil {
 			return err
 		}
 	}
 	index := link.Attrs().Index
-	if err := reconcile(index, want); err != nil {
+	if err := reconcile(index, want, verifyOnly); err != nil {
 		return err
 	}
 	return verify(index, want)
@@ -145,7 +152,7 @@ func owned(r netlink.Route, index int) bool {
 		r.Dst != nil && len(r.Gw) == 0 && len(r.MultiPath) == 0
 }
 
-func reconcile(index int, want map[netip.Prefix]bool) error {
+func reconcile(index int, want map[netip.Prefix]bool, verifyOnly bool) error {
 	routes, e := netlink.RouteList(nil, netlink.FAMILY_V4)
 	if e != nil {
 		return e
@@ -181,6 +188,12 @@ func reconcile(index int, want map[netip.Prefix]bool) error {
 				}
 			}
 		}
+	}
+	if verifyOnly {
+		if len(obsolete) > 0 || len(present) != len(want) {
+			return endpoint.ErrPolicy
+		}
+		return nil
 	}
 	for _, r := range obsolete {
 		if e := netlink.RouteDel(&r); e != nil {

@@ -5,7 +5,10 @@ package meshagent
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"net/netip"
 	"reflect"
@@ -116,5 +119,34 @@ func TestPublicationContinuity(t *testing.T) {
 	}
 	if continuousMap(old, next, now.Add(8*time.Second)) {
 		t.Fatal("expired map treated as renewed")
+	}
+}
+
+func TestOutageAdmission(t *testing.T) {
+	c := mesh.Cluster{NetworkID: "00000000-0000-4000-a000-000000000001", ClusterID: "00000000-0000-4000-a000-000000000002", ManagementKey: base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)), Origins: []string{"https://a.example.org", "https://b.example.org"}, HA: true, Attempt: time.Second, Recovery: 2 * time.Second}
+	s, e := mesh.NewCoordinator(c, x509.NewCertPool(), func(context.Context, string) (string, error) { t.Fatal("unexpected probe"); return "", nil })
+	if e != nil {
+		t.Fatal(e)
+	}
+	a := agent{coordinator: s, want: true, deadline: time.Now().Add(10 * time.Second).Unix()}
+	deadline := a.deadline
+	for i, name := range c.Origins {
+		e = s.Interrupted(name, mesh.ErrUnavailable, true)
+		if err := a.failure(e); err != nil || a.deadline != deadline || !a.want {
+			t.Fatal("lost or extended valid lease")
+		}
+		if i == 0 && (!s.NextProbe().IsZero() || a.next.After(time.Now())) {
+			t.Fatal("delayed alternate")
+		}
+	}
+	if s.NextProbe().IsZero() || a.next != s.NextProbe() {
+		t.Fatal("retry was not paced")
+	}
+	if !confirmable("logout") || confirmable("init") {
+		t.Fatal("operator pin scope")
+	}
+	a.deadline = 0
+	if a.failure(mesh.ErrDenied) != nil || a.want {
+		t.Fatal("retry on denial")
 	}
 }

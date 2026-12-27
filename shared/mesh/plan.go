@@ -295,3 +295,28 @@ func (p Plan) Digest() ([32]byte, error) {
 	}
 	return sha256.Sum256(b), nil
 }
+
+// SameRoutes compares the forwarding and resolver layout of two verified
+// plans, ignoring serial and renewed deadlines. It never grants access or
+// replaces either signature, deadline or the kernel readback.
+func (a Plan) SameRoutes(b Plan, now time.Time) bool {
+	if a.Role != b.Role || a.NetworkID != b.NetworkID || a.CentralSiteID != b.CentralSiteID ||
+		a.Generation != b.Generation || a.Overlay != b.Overlay || a.MTU != b.MTU || len(a.Destinations) != len(b.Destinations) ||
+		a.Deadline <= now.Unix() || b.Deadline <= now.Unix() {
+		return false
+	}
+	same := func(x, y Member) bool {
+		return x.ID == y.ID && x.SiteID == y.SiteID && x.Key == y.Key && x.Address == y.Address && x.Until > now.Unix() && y.Until > now.Unix()
+	}
+	if !same(a.Subject, b.Subject) || !slices.EqualFunc(a.Clients, b.Clients, same) {
+		return false
+	}
+	for i, x := range a.Destinations {
+		y := b.Destinations[i]
+		if x.SiteID != y.SiteID || x.Zone != y.Zone || !slices.Equal(x.Resolvers, y.Resolvers) || !slices.Equal(x.Blocks, y.Blocks) ||
+			!slices.EqualFunc(x.Candidates, y.Candidates, same) || (x.Until == 0) != (y.Until == 0) || x.Until != 0 && (x.Until <= now.Unix() || y.Until <= now.Unix()) {
+			return false
+		}
+	}
+	return true
+}

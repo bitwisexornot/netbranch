@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"time"
@@ -24,6 +25,9 @@ import (
 // Managed owns the device and the namespace gate for one serialized agent.
 // The gate outlives individual grants, server connections and DNS instances.
 type Managed struct {
+	layout    mesh.Plan
+	endpoints map[string]netip.AddrPort
+	steady    bool
 	*kernel
 	alias    string
 	private  wgtypes.Key
@@ -74,6 +78,7 @@ func (m *Managed) owned() (netlink.Link, error) {
 // Withdraw shuts the gate first. Deleting only our owned link also removes
 // the private key, every peer and the associated host and prefix routes.
 func (m *Managed) Withdraw() error {
+	m.forgetLayout()
 	closed := m.gate.Suspend()
 	link, err := m.owned()
 	if err == nil && link != nil {
@@ -109,14 +114,38 @@ func (m *Managed) Install(ctx context.Context, b endpoint.Binding, h *rpc.Endpoi
 	installer := Installer{binding: b, hello: h, prior: m.prior, dns: dns, link: m, lastWall: m.lastWall, lastBoot: m.lastBoot}
 	receipt, err := installer.Apply(ctx, network, frame)
 	if err != nil {
+		m.forgetLayout()
 		return err
 	}
 	if !endpoint.MatchesReceipt(frame, receipt, m.key, time.Now()) {
+		m.forgetLayout()
 		return errors.Join(fmt.Errorf("receipt mismatch: %w", endpoint.ErrPolicy), m.suspend())
 	}
 	m.prior = frame
 	m.lastWall, m.lastBoot = installer.lastWall, installer.lastBoot
 	return nil
+}
+
+func (m *Managed) forgetLayout() {
+	m.steady = false
+	m.layout = mesh.Plan{}
+	m.endpoints = nil
+}
+
+// The installer invokes stage only after checking the signed frame and
+// serial. Keep a still-authorized previous gate while checking an unchanged
+// layout. The final policy replaces the entire nftables table atomically.
+// Anything else, including a different public target, uses the closed path.
+func (m *Managed) stage(p mesh.Plan) error {
+	m.steady = m.link != nil && maps.Equal(m.endpoints, m.targets) &&
+		m.layout.SameRoutes(p, time.Now().Add(250*time.Millisecond))
+	// p belongs to the installer, decoded independently of the caller.
+	m.layout = p
+	m.endpoints = maps.Clone(m.targets)
+	if m.steady {
+		return nil
+	}
+	return m.kernel.stage(p)
 }
 
 func (m *Managed) apply(p mesh.Plan) error {
@@ -126,6 +155,9 @@ func (m *Managed) apply(p mesh.Plan) error {
 	link, err := m.owned()
 	if err != nil {
 		return err
+	}
+	if link == nil && m.steady {
+		return endpoint.ErrPolicy
 	}
 	if link == nil {
 		attrs := netlink.NewLinkAttrs()
@@ -174,7 +206,7 @@ func (m *Managed) apply(p mesh.Plan) error {
 	} else if m.link == nil {
 		return fmt.Errorf("unclaimed interface: %w", endpoint.ErrPolicy)
 	}
-	if err := m.kernel.apply(p); err != nil {
+	if err := m.kernel.configure(p, m.steady); err != nil {
 		return err
 	}
 	return m.transport(p)
@@ -223,7 +255,7 @@ func (m *Managed) transport(p mesh.Plan) error {
 		return err
 	}
 	defer wg.Close()
-	if len(updates.Peers) > 0 {
+	if !m.steady && len(updates.Peers) > 0 {
 		if err := wg.ConfigureDevice(m.name, updates); err != nil {
 			return err
 		}

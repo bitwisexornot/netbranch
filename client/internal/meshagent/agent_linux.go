@@ -39,6 +39,7 @@ type agent struct {
 	dns            *routed.ResolvedDNS
 	watch          *attendance
 	want, attended bool
+	local          bool
 	deadline       int64
 	current        mesh.SignedTopology
 	next           time.Time
@@ -157,6 +158,9 @@ func (p paths) run(ctx context.Context) (result error) {
 				return errState
 			}
 			a.reason = "policy_expired"
+			if e := a.isolatedDNS(); e != nil {
+				return e
+			}
 		}
 		if a.want && !a.next.After(now) && ctx.Err() == nil {
 			if err := a.refresh(ctx); err != nil {
@@ -205,6 +209,7 @@ func (p paths) run(ctx context.Context) (result error) {
 
 func (a *agent) withdraw() error {
 	a.deadline = 0
+	a.local = false
 	a.current = mesh.SignedTopology{}
 	err := errors.Join(a.link.Withdraw(), a.unpublish())
 	if a.dns != nil {
@@ -392,25 +397,10 @@ func continuousMap(old, next mesh.SignedTopology, now time.Time) bool {
 	a, b := old.Plan, next.Plan
 	if old.GrantGeneration == "" || old.GrantGeneration != next.GrantGeneration || old.AuthorityID != next.AuthorityID ||
 		old.PeerID != next.PeerID || old.ClusterID != next.ClusterID || old.Session != next.Session ||
-		a.Role != b.Role || a.NetworkID != b.NetworkID || a.CentralSiteID != b.CentralSiteID || a.Generation != b.Generation ||
-		a.Overlay != b.Overlay || a.MTU != b.MTU || len(a.Destinations) != len(b.Destinations) ||
 		!slices.Equal(old.Gateways, next.Gateways) || !now.Before(time.Unix(entryCutoff(a), 0).Add(-250*time.Millisecond)) {
 		return false
 	}
-	same := func(x, y mesh.Member) bool {
-		return x.ID == y.ID && x.SiteID == y.SiteID && x.Key == y.Key && x.Address == y.Address && x.Until > now.Unix() && y.Until > now.Unix()
-	}
-	if !same(a.Subject, b.Subject) || !slices.EqualFunc(a.Clients, b.Clients, same) {
-		return false
-	}
-	for i, x := range a.Destinations {
-		y := b.Destinations[i]
-		if x.SiteID != y.SiteID || x.Zone != y.Zone || !slices.Equal(x.Resolvers, y.Resolvers) || !slices.Equal(x.Blocks, y.Blocks) ||
-			!slices.EqualFunc(x.Candidates, y.Candidates, same) || x.Until != 0 && (x.Until <= now.Unix() || y.Until <= now.Unix()) {
-			return false
-		}
-	}
-	return true
+	return a.SameRoutes(b, now)
 }
 
 func (a *agent) install(ctx context.Context, origin string, s mesh.SignedTopology, end time.Time) (err error) {
@@ -426,6 +416,9 @@ func (a *agent) install(ctx context.Context, origin string, s mesh.SignedTopolog
 	if p.NetworkID != b.NetworkID || p.Role != b.Role || p.Subject.SiteID != b.SiteID || p.Subject.ID != member || p.Subject.Key != b.Key ||
 		p.Subject.Address.String() != v.Grant.Address || p.Serial <= v.Serial || p.Generation < v.Generation || s.Epoch < v.Epoch || s.Cursor < v.Cursor ||
 		p.Deadline > end.Unix() || s.CheckEndpoints(time.Now()) != nil {
+		return mesh.ErrIdentity
+	}
+	if c.Local != nil && !c.Local.Matches(p) {
 		return mesh.ErrIdentity
 	}
 	deadline := time.Unix(entryCutoff(p), 0).Add(-250 * time.Millisecond)
@@ -490,6 +483,7 @@ func (a *agent) install(ctx context.Context, origin string, s mesh.SignedTopolog
 		}
 		return errState
 	}
+	a.local = false
 	a.deadline = entryCutoff(p)
 	a.current = s
 	return nil
@@ -502,7 +496,7 @@ func (a *agent) failure(e error) error {
 	a.reason = reason(e)
 	until := time.Unix(a.deadline, 0).Add(-250 * time.Millisecond)
 	if !errors.Is(e, mesh.ErrUnavailable) || !time.Now().Before(until) {
-		if a.deadline > 0 || a.dns != nil {
+		if a.deadline > 0 || a.dns != nil && !(a.local && errors.Is(e, mesh.ErrUnavailable)) {
 			if a.withdraw() != nil {
 				return errState
 			}
@@ -513,6 +507,9 @@ func (a *agent) failure(e error) error {
 		if a.role == mesh.Human {
 			a.attended = false
 		}
+	}
+	if scheduled, err := a.scheduleOutage(e); scheduled {
+		return err
 	}
 	delay := 500*time.Millisecond + rand.N(250*time.Millisecond)
 	if a.deadline > 0 {

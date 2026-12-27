@@ -30,6 +30,7 @@ import (
 	"golang.org/x/sys/unix"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
+	"github.com/bitwisexornot/netbranch/client/internal/routemanager/routed"
 	"github.com/bitwisexornot/netbranch/shared/mesh"
 )
 
@@ -54,30 +55,31 @@ func locations(config string) (paths, error) {
 }
 
 type profile struct {
-	Contract    string   `toml:"contract"`
-	Version     int      `toml:"schema_version"`
-	Role        string   `toml:"role"`
-	Location    string   `toml:"location_label"`
-	Network     string   `toml:"network_id"`
-	Cluster     string   `toml:"cluster_id"`
-	Authority   string   `toml:"authority_id"`
-	Site        string   `toml:"site_id"`
-	LoginOrigin string   `toml:"login_origin"`
-	EntryOrigin string   `toml:"entry_origin"`
-	HA          bool     `toml:"ha"`
-	Origins     []string `toml:"origins"`
-	CA          string   `toml:"ca_file"`
-	CADigest    string   `toml:"-"`
-	Management  string   `toml:"management_key"`
-	Interface   string   `toml:"interface"`
-	MTU         int      `toml:"mtu"`
-	Port        uint16   `toml:"gateway_port"`
-	Attempt     int      `toml:"attempt_ms"`
-	Refresh     int      `toml:"refresh_ms"`
-	UID         uint32   `toml:"operator_uid"`
-	Credential  string   `toml:"credential_id"`
-	Subject     string   `toml:"subject"`
-	Revision    int64    `toml:"revision"`
+	Local       *routed.LocalZone `toml:"local"`
+	Contract    string            `toml:"contract"`
+	Version     int               `toml:"schema_version"`
+	Role        string            `toml:"role"`
+	Location    string            `toml:"location_label"`
+	Network     string            `toml:"network_id"`
+	Cluster     string            `toml:"cluster_id"`
+	Authority   string            `toml:"authority_id"`
+	Site        string            `toml:"site_id"`
+	LoginOrigin string            `toml:"login_origin"`
+	EntryOrigin string            `toml:"entry_origin"`
+	HA          bool              `toml:"ha"`
+	Origins     []string          `toml:"origins"`
+	CA          string            `toml:"ca_file"`
+	CADigest    string            `toml:"-"`
+	Management  string            `toml:"management_key"`
+	Interface   string            `toml:"interface"`
+	MTU         int               `toml:"mtu"`
+	Port        uint16            `toml:"gateway_port"`
+	Attempt     int               `toml:"attempt_ms"`
+	Refresh     int               `toml:"refresh_ms"`
+	UID         uint32            `toml:"operator_uid"`
+	Credential  string            `toml:"credential_id"`
+	Subject     string            `toml:"subject"`
+	Revision    int64             `toml:"revision"`
 }
 
 func waveID(s string) bool {
@@ -85,6 +87,9 @@ func waveID(s string) bool {
 	return e == nil && u != uuid.Nil && u.String() == s
 }
 func (c profile) valid(p paths) bool {
+	if c.Local != nil && (p.role != mesh.Station || c.Local.LAN == c.Interface || !c.Local.Valid()) {
+		return false
+	}
 	if c.Contract != mesh.Contract || c.Version != mesh.SchemaVersion || c.Role != p.name || c.Location == "" || len(c.Location) > 256 || strings.TrimSpace(c.Location) != c.Location || strings.IndexFunc(c.Location, unicode.IsControl) >= 0 ||
 		!mesh.ValidID(c.Network) || !mesh.ValidID(c.Site) || !mesh.ValidID(c.Cluster) || !mesh.ValidID(c.Authority) ||
 		!strings.HasPrefix(c.Interface, "nb") || !mesh.ValidSlug(c.Interface) || len(c.Interface) >= unix.IFNAMSIZ ||

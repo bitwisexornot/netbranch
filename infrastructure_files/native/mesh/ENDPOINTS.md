@@ -81,3 +81,14 @@ Select the desired application `site_id` in `sites` and check `private_zone`,
 `service_prefix`, both `resolvers` and exclusive `until`. Neither this file
 nor a DNS answer establishes application identity. Do not publish bearer
 credentials in the projection or use a routing grant as an application login.
+
+## Loss of central service
+
+Each running agent owns recovery. No cron job or external watchdog is
+needed. Configure distinct origins for HA. See the agent guide for
+`[local]` and the recovery state fields. Provision only the station's
+own directly connected WAVE hosts in that table. Test name resolution from
+the intended LAN before relying on it. The station can continue to use its
+local WAVE services through a prolonged control outage. Remote connectivity
+requires valid network authority and expires independently of the retry
+timer.

@@ -58,3 +58,78 @@ obtain a JSON summary. The pair list is derived from the checked schedule.
 Durations are round durations measured in the guest, never per-flow latency.
 Neither test measures installed application authorization, production ICE,
 DNS, or full C100 behavior.
+
+## Coordinator interruption and direct connections
+
+Both checks use the integration binary built above, a fresh root-owned
+guest marker and loaded modules. Give each check a separate disposable
+parent namespace. Do not reuse stale synchronization files.
+
+```sh
+unshare -mn --mount-proc /absolute/staging/mesh-matrix.test \
+    -test.v -test.run '^TestCoordinatorCutover$' -test.timeout=90s
+```
+
+This fixture creates four kernel namespaces. Two represent separate
+gateway members of a single HA central site. The other two represent
+independent remote sites. HTTPS listeners on the central members have
+distinct temporary certificates and names under `mesh.test`. Resolution
+uses an isolated mount of a generated hosts file. The listeners implement
+only readiness and the signed, TLS-bound peer identity. The production
+coordinator selector and topology client must authenticate A, reselect B
+after A closes and enter outage mode when B closes. The test checks the
+five-to-ten-second recovery deadline, attempts an early selection after
+restarting A, verifies no readiness probe reached A early and requires
+authenticated selection of A at the scheduled probe.
+
+Two pre-established TCP connections carry increasing, nonce-bearing
+records in opposite directions, each followed by a client-source UDP
+round trip on a separate socket pair. The target interval is 100 ms.
+A missing reply, incorrect sequence, endpoint mismatch or timeout fails
+the run. The test never redials. Each stage requires new progress in
+both directions and checks the direct route, peer endpoint, handshake
+and counters. Retain the `CUTOVER_STAGE`, `CUTOVER_STREAM` and
+`CUTOVER_RECOVERY` records, the terminal `COORDINATOR_CUTOVER_PASS`
+marker and the Go test result. Selection time measures the selector call.
+The outage-to-recovery time includes the final traffic observation.
+
+### Synchronization with installed coordinators
+
+For a guest running two separate installed coordinator processes, the
+guest driver may run the following check as a concurrent child. The
+driver must wait for completion, verify the marker and inspect the test
+exit status. A skipped test produces no success marker.
+
+```sh
+unshare -mn --mount-proc /absolute/staging/mesh-matrix.test \
+    -test.v -test.run '^TestInstalledCutover$' -test.timeout=110s \
+    -mesh-installed-cutover
+```
+
+Use a fresh guest with all four paths absent. The driver creates its
+markers as ordinary root-owned files with mode 0600 in the shared guest
+`/run`. The test allows 100 seconds for driver progress.
+
+| Phase | Responsible process | Evidence |
+|---|---|---|
+| Initial | Test | Creates `/run/nb-lab-ready` after traffic succeeds on both paths. |
+| Interruption | Driver | Stops A, verifies the stop and creates `/run/nb-lab-a-down`. |
+| In progress | Test | Creates `/run/nb-lab-between` after fresh TCP and UDP progress in both directions. |
+| Takeover | Driver | Waits for the preceding marker, proves B has taken over and creates `/run/nb-lab-b-done`. |
+| Final | Test | Requires fresh traffic on the original sockets, prints both stream summaries and emits `INSTALLED_CUTOVER_PASS`. |
+
+The direct paths use the production planner's synthetic, preconfigured
+WireGuard peer tables. The installed-process test coordinates the
+timing of a separate data-plane fixture with the application's own
+failover checks. Neither test renews an agent grant, installs the endpoint
+lease guard or proves continued permission after expiry. No public DNS,
+real accounts or production deployment is needed for either check.
+
+For a verbose run, check the corresponding serial log with
+`python3 -IB cutover_report.py coordinator /path/to/serial.log` or
+`python3 -IB cutover_report.py installed /path/to/serial.log`. Each log
+must have exactly one run of the selected case. The reporter checks phase
+order, per-direction progress, the final acknowledgment and datagram totals,
+the success marker and the Go result. It fingerprints only the parsed
+traffic records. Verify the binary, guest exit status and the application's
+own readiness and promotion evidence separately.

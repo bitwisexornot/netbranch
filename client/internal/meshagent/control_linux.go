@@ -28,6 +28,9 @@ type command struct {
 	reply   chan status
 }
 type status struct {
+	Attended   bool   `json:"attended,omitempty"`
+	Continuity string `json:"continuity,omitempty"`
+	NextProbe  int64  `json:"next_probe_ms,omitempty"`
 	OK         bool   `json:"ok"`
 	Result     string `json:"result"`
 	Role       string `json:"role"`
@@ -98,7 +101,17 @@ func (a *agent) status(err error) status {
 	if s.Pending == "" {
 		s.Pending = a.state.Recovery
 	}
+	s.Attended = a.role == mesh.Human && a.want && a.attended && a.watch != nil && a.watch.ctx.Err() == nil && s.GrantUntil > time.Now().UnixMilli()
 	s.Installed = a.deadline != 0 && time.Now().Before(time.Unix(a.deadline, 0).Add(-250*time.Millisecond))
+	if at := a.coordinator.NextProbe(); !at.IsZero() {
+		s.NextProbe = at.UnixMilli()
+		s.Continuity = "isolated"
+		if s.Installed {
+			s.Continuity = "existing_lease"
+		} else if a.local {
+			s.Continuity = "local_dns"
+		}
+	}
 	return s
 }
 
@@ -355,7 +368,7 @@ func (p paths) control(action, confirm string, in io.Reader, out io.Writer) erro
 }
 
 func confirmable(action string) bool {
-	return action == "login" || action == "renew" || action == "connect"
+	return action == "login" || action == "renew" || action == "connect" || action == "logout"
 }
 func Execute(ctx context.Context, config, action, confirm string, in io.Reader, out io.Writer) error {
 	p, e := locations(config)

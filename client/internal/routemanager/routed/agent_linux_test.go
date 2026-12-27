@@ -70,10 +70,16 @@ func TestManagedLeaseGuest(t *testing.T) {
 		}}}
 	hello := &rpc.EndpointHello{Version: endpoint.RoutedVersion, Boot: bytes.Repeat([]byte{2}, 32), Connection: bytes.Repeat([]byte{3}, 32)}
 	binding := endpoint.Binding{NetworkID: plan.NetworkID, SiteID: site, SubjectID: plan.Subject.ID, Key: plan.Subject.Key, Role: mesh.Human, GrantUntil: time.Unix(now+60, 0)}
-	for pass := 1; pass <= 2; pass++ {
+	for pass := 1; pass <= 3; pass++ {
 		plan.Serial = uint64(pass)
+		if pass == 3 {
+			addr = netip.AddrPortFrom(addr.Addr(), 51821)
+		}
 		if e = handle.Install(ctx, binding, hello, plan, 1, 4, map[string]netip.AddrPort{peer: addr}, dns); e != nil {
 			t.Fatal("install", pass, e)
+		}
+		if handle.steady != (pass == 2) {
+			t.Fatal("unexpected renewal path", pass)
 		}
 		link, e := net.InterfaceByName(name)
 		if e != nil {

@@ -44,7 +44,28 @@ type Coordinator struct {
 	changed     time.Time
 	quarantined map[string]bool
 	retryAt     map[string]time.Time
+	nextProbe   time.Time
 	probe       func(context.Context, string) error
+}
+
+// NextProbe is nonzero only when no member was reachable. The station
+// daemon and interactive callers share this deadline. A status read must
+// never trigger traffic or postpone recovery.
+func (s *Coordinator) NextProbe() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.nextProbe
+}
+
+func recoveryInterval() time.Duration {
+	return 5*time.Second + rand.N(5*time.Second+time.Nanosecond)
+}
+
+// A full outage has one timer per installation, not an independent loop
+// per peer, route or member. Both configured names are eligible on wakeup.
+func (s *Coordinator) isolated() {
+	s.nextProbe = time.Now().Add(recoveryInterval())
+	clear(s.retryAt)
 }
 
 func NewCoordinator(c Cluster, roots *x509.CertPool, identity ManagementIdentity) (*Coordinator, error) {
@@ -133,6 +154,13 @@ func (s *Coordinator) Status() (string, time.Time) {
 func (s *Coordinator) Select(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if time.Now().Before(s.nextProbe) {
+		return "", ErrUnavailable
+	}
+	s.nextProbe = time.Time{}
 	origins := slices.Clone(s.cluster.Origins)
 	if len(origins) == 2 && s.active == origins[1] {
 		origins[0], origins[1] = origins[1], origins[0]
@@ -179,6 +207,9 @@ func (s *Coordinator) Select(ctx context.Context) (string, error) {
 			return "", err
 		}
 	}
+	if errors.Is(cause, ErrUnavailable) {
+		s.isolated()
+	}
 	return "", cause
 }
 
@@ -202,6 +233,20 @@ func (s *Coordinator) Interrupted(origin string, reason error, readOnly bool) er
 	if s.active == origin {
 		s.active = ""
 		s.changed = time.Now()
+	}
+	if errors.Is(reason, ErrUnavailable) && s.active == "" && s.nextProbe.IsZero() {
+		// An alternate must be tried immediately on first loss. If all
+		// members have already failed, wait for a randomized recovery.
+		wait := true
+		for _, candidate := range s.cluster.Origins {
+			if s.quarantined[candidate] || !time.Now().Before(s.retryAt[candidate]) {
+				wait = false
+				break
+			}
+		}
+		if wait {
+			s.isolated()
+		}
 	}
 	if !readOnly {
 		return ErrReconcile

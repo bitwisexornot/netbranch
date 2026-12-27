@@ -17,7 +17,7 @@ import (
 func main() {
 	config := flag.String("config", "", "absolute path to station-agent.toml, human-client.toml or machine-client.toml")
 	action := flag.String("action", "run", "init, public, attest, run, status, pins, login, renew, connect, recover, disconnect or logout")
-	confirm := flag.String("confirm", "", "exact SHA-256 selection printed by -action pins for attended login, renewal or reconnect")
+	confirm := flag.String("confirm", "", "exact SHA-256 selection printed by -action pins for attended login, renewal, reconnect or logout")
 	flag.Parse()
 	if flag.NArg() != 0 || *config == "" {
 		flag.Usage()

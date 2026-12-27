@@ -112,3 +112,66 @@ The root-owned `/run/netbranch/<role>/network.json` includes only the assigned i
 A plan lasts at most 15 seconds. The issuer, WAVE stream, gateway health, peer cutoff and machine credential may shorten it. The machine decision window can be two seconds or shorter, so latency, whole-second plan rounding and the 250 ms early kernel cutoff matter. Loss of contact cannot extend the prior policy. A backward clock step or a wall/boot discrepancy outside the installer tolerance closes admission. Withdrawals leave private-prefix denial and negative DNS protections in place.
 
 This profile uses IPv4 gateway endpoints from the authenticated inventory. It supports always-on central peers and demand-driven WireGuard handshakes to other stations. It does not establish a Signal/ICE relay fallback, select a different entry site automatically, perform unattended key rotation or infer path quality from an acknowledgment. Devices behind an unreachable UDP endpoint need a separately qualified path. Keep those deployment checks open.
+
+## Coordinator loss and LAN continuity
+
+The station agent supervises connectivity itself. Keep the systemd unit
+running. Loss of one member permits immediate selection of the alternate.
+On transport loss at every configured origin, the agent waits an independent
+uniform interval of 5 to 10 seconds before the next probe cycle. The deadline
+is shared with local commands. Repeating `status` or `connect` does not
+resample the deadline. With HA off, the same timer applies to the single
+origin. A healthy alternate remains selected when the primary returns.
+
+The selection process verifies the TLS hostname, cluster, network and
+Management identity. Denial does not start another login. A mismatched
+member is quarantined. Pending enrollment or a possibly committed write
+must be reconciled before another attempt. Fresh signed plans retain the
+existing WireGuard configuration across a member change when all routes,
+peer keys, addresses, resolvers and transport destinations are identical.
+The new lease is published only after live readback. A changed map takes
+the guarded replacement path.
+
+`status` reports `origin`, `transition_ms` and `attended` when applicable.
+During a full outage `next_probe_ms` is the estimated UTC Unix time of
+the next attempt. The internal timer is monotonic.
+
+| `continuity` | Meaning |
+|---|---|
+| `existing_lease` | Previously admitted paths can continue only until their individual deadlines. |
+| `isolated` | No remote packet authorization remains. A station can continue serving its own LAN. |
+| `local_dns` | Only the station's provisioned local names are active in the agent's resolver fragment. |
+
+For a station with directly connected service hosts, add the optional
+table below at the **end** of the protected station profile. Substitute
+the actual private site zone, LAN interface, allocation and owner-approved
+hosts. Either omit the entire table or populate all fields.
+
+```toml
+[local]
+zone = "chicago.wavenet.lan"
+interface = "eth0"
+service_prefix = "172.22.1.0/24"
+
+[local.hosts]
+auth = "172.22.1.10"
+audio = "172.22.1.11"
+```
+
+Only simple host labels and directly connected private IPv4 destinations
+are supported. The LAN must be independent of the WireGuard interface.
+The zone must fall under a statically protected DNS parent. These local
+pins must match the site zone and service block in every accepted plan.
+On an outage with no usable lease, the agent replaces mesh forwarders with
+zero-TTL local A records and checks them through the resolver. The station
+checks LAN paths again on subsequent failed probe cycles. The private
+parent denies all other children. This affects users of the station's
+dedicated resolver. It does not configure a separate LAN name server.
+
+Maintain local WAVE authentication, LAN routing, service processes and
+host firewalls independently. There is no disconnected mesh enrollment,
+new grant, automatic extension of authority, cross-site DNS fallback or
+remote administration. A station using the short machine decision may lose
+remote access before the next probe. Remove the local table when the LAN
+assignment is retired. Explicit disconnect or stopping the agent clears
+its temporary names. A successful fresh map replaces them.

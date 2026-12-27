@@ -229,6 +229,10 @@ func (d *ResolvedDNS) Apply(ctx context.Context, m *rpc.DNSConfig) error {
 			return nil
 		}
 	}
+	return d.replace(ctx, data)
+}
+
+func (d *ResolvedDNS) replace(ctx context.Context, data []byte) error {
 	f, e := os.CreateTemp(dnsRoot, ".stage-")
 	if e != nil {
 		return e
