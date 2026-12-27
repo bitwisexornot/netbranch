@@ -56,7 +56,9 @@ func problem(w http.ResponseWriter, e error) {
 	w.WriteHeader(status)
 	_, _ = io.WriteString(w, "{\"error\":\""+reason+"\"}\n")
 }
-func (s *Store) Handler() http.Handler {
+func (s *Store) Handler() http.Handler { return s.handler(s.peerCommand) }
+
+func (s *Store) handler(execute peerExecutor) http.Handler {
 	origin, _ := url.Parse(s.c.Member)
 	slots := make(chan struct{}, 128)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +76,10 @@ func (s *Store) Handler() http.Handler {
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
+			if len(s.topologyKey) != 0 && (r.URL.Path == network.PeerIdentityPath || r.URL.Path == network.PeerCommandPath) {
+				s.peerExchange(w, r, execute)
+				return
+			}
 		default:
 			problem(w, ErrUnavailable)
 			return
@@ -100,29 +106,6 @@ func (s *Store) Handler() http.Handler {
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/v5/admin/preview" {
 			s.preview(w, r)
-			return
-		}
-		if r.Method == http.MethodPost && r.URL.Path == "/v5/station/credentials" {
-			if len(r.Header.Values("Origin")) > 0 || len(r.Header.Values("Authorization")) > 0 || len(r.Header.Values("Content-Type")) != 1 ||
-				r.Header.Get("Content-Type") != "application/json" || r.ContentLength <= 0 || r.ContentLength > 4096 {
-				problem(w, ErrInvalid)
-				return
-			}
-			raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
-			defer clear(raw)
-			var request Credential
-			if e != nil || exchange.Decode(raw, &request) != nil {
-				problem(w, ErrInvalid)
-				return
-			}
-			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-			defer cancel()
-			b, e := s.Credential(ctx, request)
-			if e != nil {
-				problem(w, e)
-				return
-			}
-			_, _ = w.Write(b)
 			return
 		}
 		if r.Method != http.MethodPost || r.URL.Path != "/v5/admin/operations" {
@@ -169,7 +152,7 @@ func (s *Store) Serve(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
-	server := &http.Server{Addr: s.c.Listen, Handler: s.Handler(), TLSConfig: tlsCfg, MaxHeaderBytes: 8192,
+	server := &http.Server{Addr: s.c.Listen, Handler: s.Handler(), TLSConfig: tlsCfg, MaxHeaderBytes: 8192, ConnContext: withPeerConnection,
 		ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 10 * time.Second,
 		ErrorLog: log.New(io.Discard, "", 0)}
 	ctx, cancel := context.WithCancel(ctx)

@@ -3,11 +3,13 @@ package mesh
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/tls"
 	"embed"
 	"errors"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
@@ -34,12 +36,21 @@ func SchemaDigest() string {
 }
 
 type Store struct {
-	c          Config
-	db, events *pgxpool.Pool
-	redis      *redis.Client
+	c           Config
+	db, events  *pgxpool.Pool
+	redis       *redis.Client
+	topologyKey ed25519.PrivateKey
+	peerMu      sync.RWMutex
+	closed      bool
 }
 
 func (s *Store) Close() {
+	// Shutdown can force-close a slow TLS connection while its handler
+	// is finishing. Drain these handlers before erasing the signer.
+	s.peerMu.Lock()
+	s.closed = true
+	clear(s.topologyKey)
+	s.peerMu.Unlock()
 	if s.redis != nil {
 		_ = s.redis.Close()
 	}
@@ -127,6 +138,12 @@ func Open(ctx context.Context, c Config, owner bool) (*Store, error) {
 			s.Close()
 		}
 	}()
+	if c.TopologyPin != "" {
+		s.topologyKey, e = signingKey(c.TopologyKeyFile, c.TopologyPin)
+		if e != nil {
+			return nil, e
+		}
+	}
 	if s.db, e = openDB(ctx, m, "mesh_runtime", owner); e != nil {
 		return nil, e
 	}

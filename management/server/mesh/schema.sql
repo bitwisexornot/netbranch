@@ -101,7 +101,10 @@ CREATE TABLE mesh.gateway_member (
  arm text NOT NULL CHECK(arm IN ('A','B')), fault_domain mesh.label NOT NULL, public_address inet NOT NULL,
  attestation_key mesh.sha UNIQUE NOT NULL, health_until timestamptz, observed_revision bigint NOT NULL DEFAULT 0 CHECK(observed_revision>=0),
  generation bigint NOT NULL DEFAULT 1 CHECK(generation>0), enabled boolean NOT NULL DEFAULT false,
+ verified_machine_generation bigint CHECK (verified_machine_generation>0),
  isolated_at timestamptz, FOREIGN KEY(peer_id,site_id) REFERENCES mesh.peer(peer_id,site_id),
+ CHECK (NOT enabled OR (isolated_at IS NULL AND health_until IS NOT NULL AND isfinite(health_until)
+   AND observed_revision>0 AND verified_machine_generation IS NOT NULL)),
  UNIQUE(site_id,arm), UNIQUE(site_id,fault_domain), CHECK(masklen(public_address)=32 AND family(public_address)=4)
 );
 CREATE VIEW mesh.gateway AS SELECT g.*,p.installation_id,p.overlay_address,p.wireguard_key,p.signal_key
@@ -130,6 +133,34 @@ CREATE TABLE mesh.network_grant (
  CHECK(authenticated_at IS NULL OR (isfinite(authenticated_at) AND issued_at>=authenticated_at AND cutoff<=authenticated_at+interval '8 hours'))
 );
 CREATE UNIQUE INDEX one_grant ON mesh.network_grant(peer_id) WHERE NOT terminal;
+-- Only the selected writer allocates serials. Aborted allocations leave
+-- gaps. An older transaction cannot replace a newer outstanding challenge.
+CREATE SEQUENCE mesh.plan_serial AS bigint CACHE 1 NO CYCLE;
+CREATE TABLE mesh.plan_delivery (
+ peer_id mesh.id PRIMARY KEY REFERENCES mesh.peer, authority_id mesh.id NOT NULL,
+ grant_generation mesh.wave_id NOT NULL, network_generation bigint NOT NULL CHECK(network_generation>0),
+ serial bigint UNIQUE NOT NULL CHECK(serial>0), epoch bigint NOT NULL CHECK(epoch>0), cursor bigint NOT NULL CHECK(cursor>0),
+ origin text NOT NULL, boot_id mesh.id NOT NULL, session_id mesh.id NOT NULL,
+ digest mesh.sha NOT NULL, challenge mesh.sha NOT NULL, deadline timestamptz NOT NULL CHECK(isfinite(deadline)),
+ applied_serial bigint NOT NULL DEFAULT 0, applied_at timestamptz, applied_digest mesh.sha,
+ applied_boot mesh.id, applied_session mesh.id,
+ FOREIGN KEY(authority_id,grant_generation) REFERENCES mesh.network_grant(authority_id,generation),
+ CHECK (boot_id<>session_id AND applied_serial BETWEEN 0 AND serial),
+ CHECK ((applied_serial=0 AND applied_at IS NULL AND applied_digest IS NULL AND applied_boot IS NULL AND applied_session IS NULL)
+     OR (applied_serial>0 AND applied_at IS NOT NULL AND applied_digest IS NOT NULL AND applied_boot IS NOT NULL AND applied_session IS NOT NULL))
+);
+CREATE TABLE mesh.machine_registration (
+ peer_id mesh.id PRIMARY KEY REFERENCES mesh.peer, machine_id mesh.id UNIQUE NOT NULL,
+ attestation_key mesh.sha UNIQUE NOT NULL
+);
+CREATE FUNCTION mesh.reserve_attestation() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ INSERT INTO mesh.key_reservation VALUES(NEW.attestation_key,NEW.peer_id);
+ RETURN NEW;
+END $$;
+CREATE TRIGGER gateway_attestation AFTER INSERT ON mesh.gateway_member FOR EACH ROW EXECUTE FUNCTION mesh.reserve_attestation();
+CREATE TRIGGER machine_attestation AFTER INSERT ON mesh.machine_registration FOR EACH ROW EXECUTE FUNCTION mesh.reserve_attestation();
 CREATE TABLE mesh.machine (
  machine_id mesh.id PRIMARY KEY, authority_id mesh.id NOT NULL REFERENCES mesh.authority,
  site_id mesh.id NOT NULL, peer_id mesh.id UNIQUE NOT NULL,
@@ -138,6 +169,52 @@ CREATE TABLE mesh.machine (
  enabled boolean NOT NULL DEFAULT false, FOREIGN KEY(peer_id,site_id) REFERENCES mesh.peer(peer_id,site_id),
  CHECK(isfinite(cutoff) AND generation>revocation_floor AND revocation_floor>=0)
 );
+-- An apply receipt proves possession of a delivered plan, not availability of
+-- the remote service. Only a continuously live, verified arm may renew its
+-- liveness hint. No grant, configuration revision or enrollment is changed.
+CREATE FUNCTION mesh.apply_plan(
+ who uuid, issuer_id uuid, grant_id uuid, wg text, member_origin text,
+ boot uuid, session_id_arg uuid, delivered bigint, body_hash text, nonce text
+) RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE owner_site uuid; active_revision bigint; peer_kind text; current_generation bigint;
+ machine_generation bigint; deadline_at timestamptz;
+BEGIN
+ SELECT generation INTO STRICT current_generation FROM mesh.network WHERE singleton FOR SHARE;
+ SELECT p.site_id,s.revision,p.kind,LEAST(d.deadline,g.cutoff,a.valid_until,to_timestamp(st.expires_ms/1000.0))
+ INTO owner_site,active_revision,peer_kind,deadline_at
+ FROM mesh.plan_delivery d JOIN mesh.peer p USING(peer_id)
+ JOIN mesh.network_grant g ON g.peer_id=p.peer_id AND g.wireguard_key=p.wireguard_key
+ JOIN mesh.authority a ON a.authority_id=g.authority_id AND a.org_id=g.org_id
+ JOIN mesh.stream st ON st.authority_id=a.authority_id JOIN mesh.site s ON s.site_id=p.site_id
+ WHERE d.authority_id=g.authority_id AND d.grant_generation=g.generation
+ AND p.peer_id=who AND g.authority_id=issuer_id AND g.generation=grant_id AND g.wireguard_key=wg
+ AND d.origin=member_origin AND d.boot_id=boot AND d.session_id=session_id_arg AND d.serial=delivered
+ AND d.digest=body_hash AND d.challenge=nonce AND d.serial>d.applied_serial AND d.network_generation=current_generation
+ AND p.kind IN ('human','machine','gateway') AND NOT p.revoked AND NOT g.terminal AND g.issued_at<=clock_timestamp()
+ AND s.status='active' AND a.active AND st.audience='netbranch-cli' AND st.epoch=d.epoch AND st.cursor>=d.cursor
+ AND st.cursor=st.acknowledged AND NOT st.blocked AND NOT st.terminal
+ AND floor(extract(epoch FROM clock_timestamp())*1000) BETWEEN st.issued_ms AND st.expires_ms-1
+ FOR UPDATE OF d FOR SHARE OF p,g,a,st,s;
+ IF NOT FOUND OR deadline_at<=clock_timestamp() THEN RETURN false; END IF;
+ IF peer_kind<>'human' THEN
+   SELECT m.generation,LEAST(deadline_at,m.cutoff) INTO machine_generation,deadline_at
+   FROM mesh.machine m WHERE m.peer_id=who AND m.authority_id=issuer_id AND m.site_id=owner_site
+   AND m.enabled AND m.generation>m.revocation_floor FOR SHARE;
+   IF NOT FOUND OR deadline_at<=clock_timestamp() THEN RETURN false; END IF;
+ END IF;
+ IF peer_kind='gateway' THEN
+   UPDATE mesh.gateway_member SET health_until=GREATEST(health_until,clock_timestamp()+interval '30 seconds')
+   WHERE peer_id=who AND site_id=owner_site AND verified_machine_generation=machine_generation
+   AND enabled AND isolated_at IS NULL AND observed_revision BETWEEN 1 AND active_revision
+   AND health_until>clock_timestamp() AND deadline_at>clock_timestamp();
+   IF NOT FOUND THEN RETURN false; END IF;
+ END IF;
+ UPDATE mesh.plan_delivery SET applied_serial=serial,applied_at=clock_timestamp(),
+   applied_digest=digest,applied_boot=boot_id,applied_session=session_id
+ WHERE peer_id=who AND deadline_at>clock_timestamp();
+ IF NOT FOUND THEN RAISE EXCEPTION 'expired receipt' USING ERRCODE='42501'; END IF;
+ RETURN true;
+END $$;
 CREATE TABLE mesh.machine_attempt (
  operation_id mesh.id PRIMARY KEY, authority_id mesh.id NOT NULL REFERENCES mesh.authority,
  peer_id mesh.id NOT NULL REFERENCES mesh.peer, intent_sha256 mesh.sha NOT NULL UNIQUE,
@@ -227,13 +304,17 @@ GRANT SELECT ON mesh.network,mesh.authority,mesh.stream TO mesh_runtime,mesh_fee
 GRANT UPDATE(cursor,digest,issued_ms,expires_ms,acknowledged,blocked,terminal) ON mesh.stream TO mesh_feed;
 GRANT SELECT ON ALL TABLES IN SCHEMA mesh TO mesh_runtime;
 GRANT UPDATE(generation) ON mesh.network TO mesh_runtime;
+GRANT USAGE ON SEQUENCE mesh.plan_serial TO mesh_runtime;
+GRANT EXECUTE ON FUNCTION mesh.apply_plan(uuid,uuid,uuid,text,text,uuid,uuid,bigint,text,text) TO mesh_runtime;
+GRANT INSERT,UPDATE ON mesh.plan_delivery TO mesh_runtime;
+GRANT INSERT ON mesh.machine_registration TO mesh_runtime;
 GRANT INSERT ON mesh.authority,mesh.stream,mesh.site,mesh.prefix,mesh.peer,mesh.gateway_member,
  mesh.service,mesh.machine,mesh.machine_attempt,mesh.network_grant,mesh.credential_history,mesh.operation,mesh.key_history,mesh.signing_key TO mesh_runtime;
 GRANT UPDATE(label,location_label,status,revision,last_operation,retired_at) ON mesh.site TO mesh_runtime;
 GRANT UPDATE(active,revision,jwks_epoch,jwks_sha256) ON mesh.authority TO mesh_runtime;
 GRANT UPDATE(blocked,terminal) ON mesh.stream TO mesh_runtime;
 GRANT UPDATE(retired) ON mesh.prefix TO mesh_runtime;
-GRANT UPDATE(enabled,generation,isolated_at,health_until,observed_revision) ON mesh.gateway_member TO mesh_runtime;
+GRANT UPDATE(enabled,generation,isolated_at,health_until,observed_revision,verified_machine_generation) ON mesh.gateway_member TO mesh_runtime;
 GRANT UPDATE(enabled,generation,revocation_floor,credential_sha256,approval_sha256,sequence,cutoff) ON mesh.machine TO mesh_runtime;
 GRANT UPDATE(revoked) ON mesh.peer TO mesh_runtime;
 GRANT UPDATE(terminal) ON mesh.network_grant TO mesh_runtime;

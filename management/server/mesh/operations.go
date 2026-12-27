@@ -247,6 +247,8 @@ func (s *Store) mutate(ctx context.Context, tx pgx.Tx, i Intent, serial int64, j
 		e = suspendIssuer(ctx, tx, i.Resource)
 	case "gateway.register", "gateway.verify", "gateway.isolate":
 		e = gateway(ctx, tx, i, from)
+	case "machine.register":
+		e = registerMachine(ctx, tx, i, from)
 	case "service.publish", "service.withdraw":
 		e = service(ctx, tx, i, from)
 	default:

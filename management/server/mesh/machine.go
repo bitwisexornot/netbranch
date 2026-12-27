@@ -20,23 +20,7 @@ import (
 
 // Credential carries a proof from a preregistered endpoint. Only public
 // commitments, never the machine secret or a human JWT, go to WAVE.
-type Credential struct {
-	Action       string `json:"action"`
-	AuthorityID  string `json:"authority_id"`
-	Contract     string `json:"contract"`
-	CredentialID string `json:"credential_id"`
-	MachineID    string `json:"machine_id"`
-	SiteID       string `json:"site_id"`
-	PeerID       string `json:"peer_id"`
-	NetworkID    string `json:"network_id"`
-	OperationID  string `json:"operation_id"`
-	Origin       string `json:"origin"`
-	Subject      string `json:"subject"`
-	Revision     int64  `json:"revision"`
-	Issued       int64  `json:"issued_ms"`
-	Expires      int64  `json:"expires_ms"`
-	Signature    string `json:"signature"`
-}
+type Credential network.MachineProof
 
 func (p Credential) valid(c Config, now int64) bool {
 	return p.Contract == network.Contract && p.Origin == c.Member && p.NetworkID == c.NetworkID && network.ValidID(p.AuthorityID) &&
@@ -118,22 +102,12 @@ func nonce() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 func machineEnvelope(a Authority, r machineRequest) ([]byte, []byte, error) {
-	raw, e := exchange.ReadFile(a.ManagementKeyFile, true)
+	key, e := signingKey(a.ManagementKeyFile, r.Pin)
 	if e != nil {
-		return nil, nil, ErrInvalid
+		return nil, nil, e
 	}
-	defer clear(raw)
-	seed := segment(strings.TrimSuffix(string(raw), "\n"))
-	defer clear(seed)
-	if len(seed) != ed25519.SeedSize {
-		return nil, nil, ErrInvalid
-	}
-	key := ed25519.NewKeyFromSeed(seed)
 	defer clear(key)
 	public := key.Public().(ed25519.PublicKey)
-	if exchange.SHA256(public) != r.Pin {
-		return nil, nil, ErrDenied
-	}
 	reduced, e := Canonical(r)
 	if e != nil {
 		return nil, nil, e
@@ -216,41 +190,47 @@ func machineCheck(ctx context.Context, client *exchange.Client, r machineRequest
 	return state, exchange.Hash(proof.Signature, proof.ClientSHA256, proof.SigningSHA256, exchange.SHA256(body)), nil
 }
 
-func (s *Store) Credential(ctx context.Context, p Credential) (json.RawMessage, error) {
+// wg is the public key recovered from the TLS-bound challenge response.
+// The machine proof alone must never be usable to obtain a network grant.
+func (s *Store) peerCredential(ctx context.Context, p Credential, wg string) (network.PeerGrant, error) {
+	var empty network.PeerGrant
 	if !p.valid(s.c, time.Now().UnixMilli()) {
-		return nil, ErrInvalid
+		return empty, ErrInvalid
 	}
 	if e := s.Verify(ctx); e != nil {
-		return nil, e
+		return empty, e
 	}
-	var pin, attest, install, wg, signal string
+	var pin, attest, install, address, signal string
 	r := machineRequest{Action: p.Action, CredentialID: p.CredentialID, OperationID: p.OperationID, Type: "machine", Subject: p.Subject, Revision: p.Revision}
-	e := s.db.QueryRow(ctx, `SELECT a.trust_sha256::text,g.attestation_key::text,g.installation_id::text,g.wireguard_key::text,g.signal_key::text,
+	e := s.db.QueryRow(ctx, `SELECT a.trust_sha256::text,COALESCE(g.attestation_key,x.attestation_key)::text,p.installation_id::text,host(p.overlay_address),p.signal_key::text,
  m.cursor,m.digest::text,m.expires_ms FROM mesh.authority a JOIN mesh.stream m USING(authority_id)
- JOIN mesh.gateway g USING(site_id) JOIN mesh.peer p USING(peer_id,site_id) JOIN mesh.site s USING(site_id)
- WHERE a.authority_id=$1::text::uuid AND a.site_id=$2::text::uuid AND p.peer_id=$3::text::uuid
- AND a.active AND NOT p.revoked AND a.valid_until>clock_timestamp() AND g.isolated_at IS NULL
- AND s.status IN('enrollment_pending','installed','verified','active','degraded','suspended')
+ JOIN mesh.peer p USING(site_id) JOIN mesh.site s USING(site_id)
+ LEFT JOIN mesh.gateway_member g USING(peer_id,site_id)
+ LEFT JOIN mesh.machine_registration x USING(peer_id)
+ WHERE a.authority_id=$1::text::uuid AND a.site_id=$2::text::uuid AND p.peer_id=$3::text::uuid AND p.wireguard_key=$5
+ AND a.active AND NOT p.revoked AND a.valid_until>clock_timestamp() AND ((p.kind='gateway' AND g.gateway_id IS NOT NULL AND g.isolated_at IS NULL
+ AND s.status IN('enrollment_pending','installed','verified','active','degraded','suspended'))
+ OR (p.kind='machine' AND x.machine_id=$4::text::uuid AND s.status='active'))
  AND m.audience='netbranch-cli' AND NOT m.blocked AND NOT m.terminal AND m.cursor=m.acknowledged
  AND floor(extract(epoch FROM clock_timestamp())*1000) BETWEEN m.issued_ms AND m.expires_ms-1`,
-		p.AuthorityID, p.SiteID, p.PeerID).Scan(&pin, &attest, &install, &wg, &signal, &r.Cursor, &r.Digest, &r.Expires)
+		p.AuthorityID, p.SiteID, p.PeerID, p.MachineID, wg).Scan(&pin, &attest, &install, &address, &signal, &r.Cursor, &r.Digest, &r.Expires)
 	if e != nil {
-		return nil, ErrDenied
+		return empty, ErrDenied
 	}
 	sig := segment(p.Signature)
 	p.Signature = ""
 	payload, e := Canonical(p)
 	key, _ := hex.DecodeString(attest)
 	if e != nil || !ed25519.Verify(key, payload, sig) {
-		return nil, ErrDenied
+		return empty, ErrDenied
 	}
 	a, e := s.c.authority(p.AuthorityID, pin)
 	if e != nil || a.Machine == nil {
-		return nil, ErrDenied
+		return empty, ErrDenied
 	}
 	client, e := exchange.New(*a.Machine)
 	if e != nil {
-		return nil, ErrUnavailable
+		return empty, ErrUnavailable
 	}
 	r.binding = binding{"netbranch-cli", network.Contract, a.DeploymentID, a.CLIEpoch, a.Issuer, a.OrgID, 5, a.CLIStream}
 	r.Pin = a.ManagementSHA256
@@ -260,60 +240,63 @@ func (s *Store) Credential(ctx context.Context, p Credential) (json.RawMessage, 
 	r.Proof = exchange.SHA256(key)
 	r.Intent = exchange.SHA256(payload)
 	if r.Nonce, e = nonce(); e != nil {
-		return nil, e
+		return empty, e
 	}
 	reduced, wire, e := machineEnvelope(a, r)
 	if e != nil {
-		return nil, e
+		return empty, e
 	}
 	// Use the same jsonb representation as the WAVE SQL owner.
 	var hash string
 	e = s.db.QueryRow(ctx, `SELECT encode(sha256(convert_to(jsonb_build_array('credential/netbranch-5.0',$1::text,$2::text::jsonb)::text,'UTF8')),'hex')`, a.Machine.ClientSHA256, string(reduced)).Scan(&hash)
 	if e != nil {
-		return nil, dbError(e)
+		return empty, dbError(e)
 	}
 	row, e := s.db.Exec(ctx, `INSERT INTO mesh.machine_attempt(operation_id,authority_id,peer_id,intent_sha256,request_sha256)
  VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4,$5) ON CONFLICT(operation_id) DO NOTHING`, p.OperationID, p.AuthorityID, p.PeerID, r.Intent, hash)
 	if e != nil {
-		return nil, dbError(e)
+		return empty, dbError(e)
 	}
 	first := row.RowsAffected() == 1
 	if !first {
 		e = s.db.QueryRow(ctx, `SELECT request_sha256::text FROM mesh.machine_attempt WHERE operation_id=$1::text::uuid AND intent_sha256=$2`, p.OperationID, r.Intent).Scan(&hash)
 		if e != nil {
-			return nil, dbError(e)
+			return empty, dbError(e)
 		}
 	}
 	check, evidence, e := machineCheck(ctx, client, r, hash, wire, first)
 	if e != nil {
-		return nil, e
+		return empty, e
 	}
-	return s.bindMachine(ctx, p, a, r, check, evidence, wg)
+	return s.bindMachine(ctx, p, a, r, check, evidence, wg, address)
 }
 
-func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r machineRequest, state machineState, evidence, wg string) (json.RawMessage, error) {
+func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r machineRequest, state machineState, evidence, wg, address string) (network.PeerGrant, error) {
+	var empty network.PeerGrant
 	tx, e := s.db.Begin(ctx)
 	if e != nil {
-		return nil, ErrUnavailable
+		return empty, ErrUnavailable
 	}
 	defer tx.Rollback(ctx)
 	var generation, until int64
 	e = tx.QueryRow(ctx, `SELECT generation FROM mesh.network WHERE singleton FOR UPDATE`).Scan(&generation)
 	if e != nil {
-		return nil, dbError(e)
+		return empty, dbError(e)
 	}
 	e = tx.QueryRow(ctx, `SELECT m.expires_ms FROM mesh.authority a JOIN mesh.stream m USING(authority_id)
  JOIN mesh.peer p USING(site_id) JOIN mesh.site s USING(site_id)
  WHERE a.authority_id=$1::text::uuid AND a.active AND a.valid_until>clock_timestamp() AND a.trust_sha256=$2
  AND p.peer_id=$3::text::uuid AND NOT p.revoked AND m.audience='netbranch-cli' AND NOT m.blocked AND NOT m.terminal
- AND m.cursor=$4 AND m.digest=$5 AND m.acknowledged=m.cursor AND s.status IN ('enrollment_pending','installed','verified','active','degraded','suspended')
+ AND m.cursor=$4 AND m.digest=$5 AND m.acknowledged=m.cursor AND ((p.kind='gateway'
+ AND s.status IN ('enrollment_pending','installed','verified','active','degraded','suspended'))
+ OR (p.kind='machine' AND s.status='active'))
  FOR SHARE OF a,m,p,s`, p.AuthorityID, a.Digest(), p.PeerID, r.Cursor, r.Digest).Scan(&until)
 	if e != nil {
-		return nil, ErrDenied
+		return empty, ErrDenied
 	}
 	cutoff := min(until, state.Expires, p.Expires, a.ValidUntil)
 	if cutoff <= time.Now().UnixMilli() {
-		return nil, ErrDenied
+		return empty, ErrDenied
 	}
 	cred := exchange.Hash(a.ID, p.CredentialID, p.Subject, r.Proof, r.Scope)
 	args := []any{p.MachineID, a.ID, p.SiteID, p.PeerID, cred, evidence, state.Sequence, time.UnixMilli(cutoff), p.Revision}
@@ -321,11 +304,11 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 		_, e = tx.Exec(ctx, `INSERT INTO mesh.machine(machine_id,authority_id,site_id,peer_id,credential_sha256,approval_sha256,sequence,cutoff,generation)
   VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid,$5,$6,$7,$8,$9)`, args...)
 		if e != nil {
-			return nil, dbError(e)
+			return empty, dbError(e)
 		}
 		_, e = tx.Exec(ctx, `INSERT INTO mesh.credential_history(credential_sha256,machine_id,generation) VALUES($1,$2::text::uuid,$3)`, cred, p.MachineID, p.Revision)
 		if e != nil {
-			return nil, dbError(e)
+			return empty, dbError(e)
 		}
 	}
 	row, e := tx.Exec(ctx, `UPDATE mesh.machine SET enabled=true,approval_sha256=$6,sequence=$7,cutoff=$8 WHERE
@@ -333,21 +316,21 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
  AND credential_sha256=$5 AND generation=$9 AND revocation_floor<$9 AND ((NOT enabled AND sequence=$7 AND $10::boolean)
  OR (enabled AND sequence<$7 AND NOT $10::boolean))`, append(args, p.Action == "machine_enroll")...)
 	if e != nil {
-		return nil, dbError(e)
+		return empty, dbError(e)
 	}
 	if row.RowsAffected() != 1 {
-		return nil, ErrConflict
+		return empty, ErrConflict
 	}
 	_, e = tx.Exec(ctx, `UPDATE mesh.network_grant SET terminal=true WHERE peer_id=$1::text::uuid AND NOT terminal`, p.PeerID)
 	if e != nil {
-		return nil, dbError(e)
+		return empty, dbError(e)
 	}
 	actor := exchange.Hash(a.ID, a.OrgID, p.Subject)
 	_, e = tx.Exec(ctx, `INSERT INTO mesh.network_grant(authority_id,org_id,actor_ref,generation,peer_id,wireguard_key,issued_at,cutoff,operation_id)
  VALUES($1::text::uuid,$2::text::uuid,$3,$4::text::uuid,$5::text::uuid,$6,$7,$8,$9::text::uuid)`,
 		a.ID, a.OrgID, actor, state.Decision, p.PeerID, wg, time.UnixMilli(state.Issued), time.UnixMilli(cutoff), p.OperationID)
 	if e != nil {
-		return nil, dbError(e)
+		return empty, dbError(e)
 	}
 	b, _ := Canonical(map[string]any{"operation_id": p.OperationID, "grant_generation": state.Decision, "cutoff_ms": cutoff, "machine_id": p.MachineID})
 	i := Intent{Action: p.Action, AuthorityID: a.ID, OperationID: p.OperationID, Resource: p.MachineID, Revision: p.Revision}
@@ -358,10 +341,13 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 	approved.Params.RequestDigest = r.Intent
 	approved.Params.ProofDigest = state.Hash
 	if e = receipt(ctx, tx, i, approved, nil, generation, b); e != nil {
-		return nil, e
+		return empty, e
 	}
 	if e = commit(ctx, tx); e != nil {
-		return nil, e
+		return empty, e
 	}
-	return b, nil
+	if cutoff <= time.Now().UnixMilli() {
+		return empty, ErrUnknown
+	}
+	return network.PeerGrant{PeerID: p.PeerID, Generation: state.Decision, Address: address, Cutoff: cutoff}, nil
 }

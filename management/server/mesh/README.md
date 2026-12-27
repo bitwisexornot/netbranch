@@ -3,6 +3,8 @@
 
 This is a fresh installation profile. Keep existing installations, databases,
 keys and Redis bindings separate. These commands never import or reset them.
+All hostnames, addresses and prefixes in examples are illustrative. Replace them
+with independently verified, reachable endpoints and approved site allocations.
 The coordinator owns site inventory and operation receipts. WAVE owns human
 identity, administrator roles, sessions and machine decisions. A full WAVE
 administrator from **any** trusted issuing site can change the whole network.
@@ -88,6 +90,9 @@ management_dsn_file = "/etc/netbranch/management.uri"
 events_dsn_file = "/etc/netbranch/events.uri"
 redis_url_file = "/etc/netbranch/redis.uri"
 redis_ca_file = "/etc/netbranch/redis-ca.pem"
+# Include both settings at bootstrap to serve endpoint agents
+topology_key_file = "/etc/netbranch/topology.seed"
+topology_key_sha256 = "<SHA-256 of raw Ed25519 public key>"
 # Only the offline installer has these two settings
 bootstrap_intent_file = "/etc/netbranch/bootstrap.json"
 bootstrap_proof_file = "/etc/netbranch/approval.json"
@@ -97,6 +102,28 @@ For a single-member lab use `ha = false`, one origin, and omit both Redis
 paths. Change the example network only after checking existing reservations.
 The two members share the ordered origins and commitments, with separate
 member names, listener addresses, file paths and TLS private keys.
+
+### Signing the endpoint configuration
+
+Before calculating the installation fingerprint, provision one independent
+Ed25519 topology signer for the coordinator pair. Put the unpadded base64url
+encoding of its 32-byte seed, optionally ending in one LF, in each protected
+`topology_key_file`. Both members require the same signer. Its public pin
+`topology_key_sha256` is lowercase hexadecimal SHA-256 of the raw 32-byte
+public key. Give each endpoint the **public key** as standard padded base64
+in `management_key`, together with the network ID, cluster ID, member origins
+and CA bundle verified out of band. Never copy the seed to an endpoint.
+Keep this signer separate from TLS, WAVE response keys and the coordinator
+key that authorizes machine checks.
+
+Omitting both settings selects a control-only installation. Human login,
+machine and station grants, plans and deployment projection are unavailable
+there. The former direct station credential endpoint is removed in every
+profile. No grant can be obtained by submitting a public key or signed
+attestation alone. A mismatched pin fails on
+open. Changing or adding a pin changes the installation commitment. There
+is no in-place key replacement or import path. Do not reset an existing
+database or Redis marker to bypass a mismatch.
 
 ## WAVE trust and readers
 
@@ -144,7 +171,7 @@ signing_sha256 = "<digest of raw signing key>"
 crl_floor = 1
 ```
 
-For gateway enrollment add a separate `[machine]` channel with the same fields
+For gateway and unattended machine enrollment add a separate `[machine]` channel with the same fields
 as `[decision]` and its own listener, TLS identities and signing key. The
 Management seed file contains a base64url-encoded 32-byte Ed25519 seed without
 padding and an optional final LF. Never distribute it to a station.
@@ -251,20 +278,96 @@ and active. Each operation must use the current site revision. Service
 publication records an approved private rule. Ordinary OpenSSH uses ingress
 TCP 22 with an empty certificate ID and retains its OS authentication.
 
-A signed gateway file has the exact Gateway fields in station.go. The
-Ed25519 signature covers canonical JSON of the array
-`["station/netbranch-5.0",network_id,site_id,operation_id,revision,action,gateway]`
-with an empty signature field. Use lowercase hex for the distinct public keys
-and unpadded base64url for signatures. The gateway submits the signed
-Credential object in machine.go to `POST /v5/station/credentials`. Sign its
-canonical bytes with the signature field empty. The scope commitment is
-`exchange.Hash(contract,"machine",network,authority,site,peer,machine,installation,wireguard_key,signal_key)`.
-The proof digest covers the raw attestation public key. WAVE precommissions
-both digests and the subject, credential and revision. The coordinator
-journals the request before contacting WAVE, uses status for ambiguous
-attempts and requires a fresh current check before a grant. Such grants
-expire at the shortest verified cutoff, including the two-second current
-check. A running station must renew before expiry.
+### Register a signed endpoint
+
+1. Initialize the dedicated station or machine agent and retrieve its public
+   identity as described in the [endpoint installation guide](../../../infrastructure_files/native/mesh/ENDPOINTS.md).
+   Use independent installation, peer and machine UUIDs. A station also has a
+   gateway UUID for its arm. Assign each station an address inside the mesh
+   overlay. Assign a standalone machine an unused host address inside the
+   active site's return subnet. Human client addresses are allocated on login.
+2. Commission the matching unattended credential at WAVE. Bind its subject,
+   credential UUID, revision, digest of the raw Ed25519 attestation public
+   key and the exact scope
+   `exchange.Hash(contract,"machine",network,authority,site,peer,machine,installation,wireguard_key,signal_key)`.
+   The last two fields are lowercase hexadecimal public keys.
+3. Request a signed intent on that endpoint. Use `gateway.register` for a
+   pending station or `machine.register` for an active site's standalone
+   machine. For the latter, omit the station-only public address, arm and
+   fault domain. Include the approved overlay or return address, current
+   revision and evidence digest. The agent generates the operation ID if
+   omitted. For example, with protected files and umask 077, run
+
+   ```sh
+   netbranch-mesh-agent -config /etc/netbranch/station-agent.toml -action attest < request.toml > intent.json
+   ```
+
+   Site Manager accepts this complete JSON intent. Select the matching site,
+   revision and operation type and load the file. Inspect the agent's
+   operation ID and payload in the preview. The selected administrator
+   authority approves the request independently of the site's issuer.
+   The signature covers canonical JSON of the array
+   `["station/netbranch-5.0",network_id,site_id,operation_id,revision,action,payload]`
+   with the payload signature field empty. The signature is unpadded
+   base64url. Attestations last at most 60 seconds. Regenerate an expired
+   intent and obtain a new approval. Registration reserves keys and the
+   address. It grants no forwarding rights.
+4. Start the matching agent. Its first `machine_enroll` and subsequent
+   `machine_connect` requests require a current WAVE decision, independent
+   attestation signature and WireGuard proof. Each successful connection
+   replaces the previous grant. The coordinator journals each attempt,
+   reconciles ambiguous WAVE replies and checks the current decision before
+   committing. The shortest cutoff applies, including the two-second
+   credential check. Keep the agent and both WAVE readers running.
+5. For stations use a new signed `gateway.verify` operation once installed.
+   Verify each required arm. Advance to verified and active while the
+   machine and gateway checks remain fresh. An active station's successful
+   apply receipt extends a still-live liveness window to at least 30 seconds
+   from receipt. It cannot extend WAVE access. Only the verified key
+   generation, active site and same enabled non-isolated arm qualify.
+   A lapsed station needs a new approved `gateway.verify`. Suspended or
+   draining sites cannot resume through a receipt. A receipt records the
+   station's report of application. Independently check routes, Unbound,
+   service availability and the return path before admitting traffic.
+
+### Authenticated plans and withdrawal
+
+Use the agent or `shared/mesh.TopologyClient` against a configured origin.
+A fresh HTTP/1.1 connection over verified TLS 1.3 carries one
+`GET /v5/peer/identity` and one `POST /v5/peer/command` within five seconds.
+The first reply binds the member, network, cluster and a fresh box key to the
+TLS exporter. The peer proves possession of its WireGuard key in the sealed
+command. Both replies are signed by the pinned coordinator key. Connect
+directly to the member. TLS termination, redirects, connection pooling
+across exchanges and moving a request to another member break the binding.
+
+- **Human login and renewal** require a current WAVE CLI JWT bound to the
+  same peer and a matching acknowledged issuance event. Send the JWT only
+  through the agent's protected input. A renewal consumes its predecessor
+  once. The returned grant has an absolute cutoff bounded by the token,
+  trust, issuance horizon and eight hours from authentication. Logout ends
+  that peer grant. End the WAVE session separately when required.
+- **Fetch** rechecks the selected writer, active site, authority, grant,
+  peer and acknowledged WAVE stream. The signed map carries a PostgreSQL
+  serial, network generation, issuer epoch and cursor, boot and session IDs,
+  MTU, eligible gateway IPv4 addresses, routes and private DNS zones with two
+  resolvers per available site. Unavailable zones are withdrawn. Plan leases
+  last at most 15 seconds and may be much shorter. Serial gaps are normal.
+- **Acknowledge** only after applying the exact map. The issuing member
+  accepts its latest unexpired serial, challenge, map digest and session
+  once. On member loss, fetch and apply a fresh map. Never move a pending
+  approval, login, credential proof or receipt across members. Stop access
+  at the local deadline even if the coordinators are unreachable.
+
+For an offline HA review, run
+`netbranch-mesh project /absolute/runtime.toml <authority-uuid>` on each
+member with a current authority and both acknowledged streams. Protect the
+JSON and compare network, cluster, generation, database timeline, site,
+signer and authority against trusted deployment records. The member leaves
+and origins differ. This read-only projection cannot issue a grant, promote
+a writer or establish reachability.
+
+### Retirement
 
 Drain first, withdraw published services and resolve live device assignments.
 Move to pending isolation, obtain positive signed isolation from every
@@ -279,12 +382,11 @@ store and a usable administrator stream. It cannot establish PostgreSQL
 promotion safety, Signal or Relay availability, DNS publication or actual
 packet delivery. The server records signed gateway evidence but does not
 perform remote host installation or packet probes. The approval exchange
-uses files pending an integrated WAVE browser handoff. `AdmitCLI` requires
-a trusted authenticated Management transport to supply peer possession.
-Do not expose it as an HTTP endpoint accepting a caller's public key.
-Station agents, certificate delivery, firewall and DNS actuation, device
-handoff, fleet upgrades and installed end-to-end HA qualification require
-separate integration. Keep unverified placements disabled.
+uses files pending an integrated WAVE browser handoff. The endpoint agent
+requires independent site firewall, IPv4 forwarding, WireGuard reachability
+and resolver preparation. Service registration alone does not publish DNS,
+deliver certificates, configure a firewall or enable device handoff. Keep
+unverified placements disabled.
 
 ## Checks
 
@@ -294,3 +396,7 @@ For PostgreSQL use a disposable empty Management database and run
 as the installer login. The script stages the current schema and rolls back.
 It checks privilege boundaries, key and address ownership, overlap rejection,
 revision and publication fences, outbox creation and expired decision refusal.
+It also checks member-specific receipts, duplicate rejection and refusal to
+revive an expired station. The synthetic `TestAuthenticatedTopologyExchange`
+uses a TLS server and a fixed grant. It does not qualify a live issuer, real
+tunnel, service delivery or failover.

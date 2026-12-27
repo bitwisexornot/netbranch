@@ -14,22 +14,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PeerSession is supplied by an authenticated Management transport. WireGuard
+// peerSession is supplied by an authenticated Management transport. WireGuard
 // key possession and session expiry must come from that transport, never from
 // client-supplied JSON or the WAVE token's peer_sha256 field.
-type PeerSession struct {
+type peerSession struct {
 	WireGuard, Signal [32]byte
 	Until             time.Time
 }
 type Login struct {
 	AuthorityID, SiteID, InstallationID, OperationID, JWT string
 }
-type Grant struct {
-	PeerID     string `json:"peer_id"`
-	Generation string `json:"grant_generation"`
-	Address    string `json:"address"`
-	Cutoff     int64  `json:"cutoff_ms"`
-}
+type Grant = network.PeerGrant
 
 func allocateHuman(ctx context.Context, tx pgx.Tx, l Login, wg, signal string) (string, string, error) {
 	var id, ip string
@@ -78,10 +73,10 @@ func allocateHuman(ctx context.Context, tx pgx.Tx, l Login, wg, signal string) (
 	return id, ip, dbError(e)
 }
 
-// AdmitCLI requires an acknowledged issuance event for this exact principal
+// admitCLI requires an acknowledged issuance event for this exact principal
 // and token. The user's entry station is independent of the issuing Authority.
 // The transaction also consumes a predecessor exactly once on renewal.
-func (s *Store) AdmitCLI(ctx context.Context, l Login, session PeerSession) (Grant, error) {
+func (s *Store) admitCLI(ctx context.Context, l Login, session peerSession) (Grant, error) {
 	var empty Grant
 	if !network.ValidID(l.SiteID) || !network.ValidID(l.InstallationID) || !network.ValidID(l.OperationID) ||
 		session.WireGuard == [32]byte{} || session.Signal == [32]byte{} || session.WireGuard == session.Signal || !time.Now().Before(session.Until) {
@@ -164,7 +159,9 @@ func (s *Store) AdmitCLI(ctx context.Context, l Login, session PeerSession) (Gra
 	if e != nil {
 		return empty, dbError(e)
 	}
-	grant := Grant{peer, p.Generation, ip, min(cutoff, feedLimit)}
+	// The grant horizon is independent of individual 15-second map leases.
+	// Each map must revalidate and cap itself at the current stream checkpoint.
+	grant := Grant{PeerID: peer, Generation: p.Generation, Address: ip, Cutoff: cutoff}
 	b, _ := Canonical(grant)
 	intent := Intent{Action: "human.login", AuthorityID: l.AuthorityID, OperationID: l.OperationID, Resource: peer}
 	if p.Predecessor != "" {

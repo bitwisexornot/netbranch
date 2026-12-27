@@ -3,6 +3,7 @@ package mesh
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/tls"
 	"crypto/x509"
 	"net"
@@ -42,6 +43,8 @@ type Config struct {
 	RedisCA            string   `toml:"redis_ca_file" json:"-"`
 	BootstrapIntent    string   `toml:"bootstrap_intent_file" json:"-"`
 	BootstrapProof     string   `toml:"bootstrap_proof_file" json:"-"`
+	TopologyKeyFile    string   `toml:"topology_key_file" json:"-"`
+	TopologyPin        string   `toml:"topology_key_sha256" json:"topology_key_sha256,omitempty"`
 }
 
 // The descriptor hash is common across A and B. Local private paths and the
@@ -110,7 +113,29 @@ func LoadConfig(path string) (Config, error) {
 	if e != nil || network.ValidatePrefix(pool) != nil || pool.Bits() > 28 || pool.String() != c.Overlay {
 		return Config{}, ErrInvalid
 	}
+	if (c.TopologyKeyFile != "" || c.TopologyPin != "") && (!clean(c.TopologyKeyFile) || !digest(c.TopologyPin) || c.TopologyKeyFile == c.PrivateKey) {
+		return Config{}, ErrInvalid
+	}
 	return c, nil
+}
+
+func signingKey(path, pin string) (ed25519.PrivateKey, error) {
+	raw, e := exchange.ReadFile(path, true)
+	if e != nil {
+		return nil, ErrInvalid
+	}
+	defer clear(raw)
+	seed := segment(strings.TrimSuffix(string(raw), "\n"))
+	defer clear(seed)
+	if len(seed) != ed25519.SeedSize || bytes.Equal(seed, make([]byte, ed25519.SeedSize)) {
+		return nil, ErrInvalid
+	}
+	key := ed25519.NewKeyFromSeed(seed)
+	if exchange.SHA256(key.Public().(ed25519.PublicKey)) != pin {
+		clear(key)
+		return nil, ErrDenied
+	}
+	return key, nil
 }
 func (c Config) fingerprint() string {
 	b, _ := Canonical(c)
@@ -161,7 +186,9 @@ func (c Config) authority(id, trust string) (Authority, error) {
 		return Authority{}, ErrDenied
 	}
 	a, e := ReadAuthority(filepath.Join(c.TrustDir, id+".toml"))
-	if e != nil || a.ID != id || a.Digest() != trust {
+	if e != nil || a.ID != id || a.Digest() != trust ||
+		c.TopologyPin != "" && (c.TopologyPin == a.ManagementSHA256 || c.TopologyPin == a.Decision.SigningSHA256 ||
+			a.Machine != nil && c.TopologyPin == a.Machine.SigningSHA256) {
 		return Authority{}, ErrDenied
 	}
 	return a, nil

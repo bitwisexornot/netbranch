@@ -64,6 +64,59 @@ func (g Gateway) valid(action string) bool {
 		digest(g.Evidence) && len(segment(g.Signature)) == ed25519.SignatureSize
 }
 
+// Only a WAVE administrator can reserve a machine's keys and return
+// address. Registration does not issue or enable a machine grant.
+type MachineRegistration struct {
+	ID           string `json:"machine_id"`
+	Peer         string `json:"peer_id"`
+	Installation string `json:"installation_id"`
+	Overlay      string `json:"overlay_address"`
+	Wireguard    string `json:"wireguard_key"`
+	Signal       string `json:"signal_key"`
+	Attestation  string `json:"attestation_key"`
+	Issued       int64  `json:"issued_ms"`
+	Expires      int64  `json:"expires_ms"`
+	Evidence     string `json:"evidence_sha256"`
+	Signature    string `json:"signature"`
+}
+
+func (p MachineRegistration) valid() bool {
+	ip, err := netip.ParseAddr(p.Overlay)
+	return network.ValidID(p.ID) && network.ValidID(p.Peer) && network.ValidID(p.Installation) && err == nil && ip.Is4() &&
+		digest(p.Wireguard) && digest(p.Signal) && digest(p.Attestation) && p.Wireguard != p.Signal && p.Signal != p.Attestation && p.Attestation != p.Wireguard &&
+		p.Issued > 0 && p.Expires > p.Issued && p.Expires-p.Issued <= 60000 && digest(p.Evidence) && len(segment(p.Signature)) == ed25519.SignatureSize
+}
+func stationSignature(i Intent, body any, keyHex, signature string, issued, expires int64) bool {
+	key, e := hex.DecodeString(keyHex)
+	if e != nil || len(key) != ed25519.PublicKeySize || !current(issued, expires, 60000) {
+		return false
+	}
+	raw, e := Canonical([]any{"station/netbranch-5.0", i.NetworkID, i.Resource, i.OperationID, i.Revision, i.Action, body})
+	return e == nil && ed25519.Verify(key, raw, segment(signature))
+}
+func registerMachine(ctx context.Context, tx pgx.Tx, i Intent, from string) error {
+	if from != "active" {
+		return ErrConflict
+	}
+	var p MachineRegistration
+	if exchange.Decode(i.Payload, &p) != nil || !p.valid() {
+		return ErrInvalid
+	}
+	signature := p.Signature
+	p.Signature = ""
+	if !stationSignature(i, p, p.Attestation, signature, p.Issued, p.Expires) {
+		return ErrDenied
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO mesh.peer(peer_id,site_id,installation_id,kind,overlay_address,wireguard_key,signal_key)
+ VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,'machine',$4::text::inet,$5,$6)`, p.Peer, i.Resource, p.Installation, p.Overlay, p.Wireguard, p.Signal)
+	if err != nil {
+		return dbError(err)
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO mesh.machine_registration(peer_id,machine_id,attestation_key)
+ VALUES($1::text::uuid,$2::text::uuid,$3)`, p.Peer, p.ID, p.Attestation)
+	return dbError(err)
+}
+
 // An admin can stage a station, but cannot authorize unattended forwarding.
 // The independent machine binding must additionally be live for verification.
 func gateway(ctx context.Context, tx pgx.Tx, i Intent, from string) error {
@@ -71,19 +124,16 @@ func gateway(ctx context.Context, tx pgx.Tx, i Intent, from string) error {
 	if exchange.Decode(i.Payload, &g) != nil {
 		return ErrInvalid
 	}
-	key, _ := hex.DecodeString(g.Attestation)
-	signature := segment(g.Signature)
+	signature := g.Signature
 	g.Signature = ""
-	raw, e := Canonical([]any{"station/netbranch-5.0", i.NetworkID, i.Resource, i.OperationID, i.Revision, i.Action, g})
-	now := time.Now().UnixMilli()
-	if e != nil || g.Issued > now || g.Expires <= now || !ed25519.Verify(key, raw, signature) {
+	if !stationSignature(i, g, g.Attestation, signature, g.Issued, g.Expires) {
 		return ErrDenied
 	}
 	if i.Action == "gateway.register" {
 		if from != "enrollment_pending" {
 			return ErrConflict
 		}
-		_, e = tx.Exec(ctx, `INSERT INTO mesh.peer(peer_id,site_id,installation_id,kind,overlay_address,wireguard_key,signal_key)
+		_, e := tx.Exec(ctx, `INSERT INTO mesh.peer(peer_id,site_id,installation_id,kind,overlay_address,wireguard_key,signal_key)
    VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,'gateway',$4::text::inet,$5,$6)`,
 			g.Peer, i.Resource, g.Installation, g.Overlay, g.Wireguard, g.Signal)
 		if e != nil {
@@ -99,6 +149,8 @@ func gateway(ctx context.Context, tx pgx.Tx, i Intent, from string) error {
 	}
 	row, e := tx.Exec(ctx, `UPDATE mesh.gateway_member g SET enabled=NOT $11::boolean, generation=generation+1,
  health_until=CASE WHEN $11 THEN NULL ELSE $12::timestamptz END, observed_revision=$13,
+ verified_machine_generation=CASE WHEN $11 THEN NULL ELSE
+   (SELECT m.generation FROM mesh.machine m WHERE m.peer_id=g.peer_id AND m.site_id=g.site_id) END,
  isolated_at=CASE WHEN $11 THEN clock_timestamp() ELSE NULL END
  FROM mesh.peer p WHERE p.peer_id=g.peer_id AND p.site_id=g.site_id
  AND g.gateway_id=$1::text::uuid AND g.site_id=$2::text::uuid AND p.peer_id=$3::text::uuid
@@ -268,7 +320,7 @@ func (s *Store) transition(ctx context.Context, tx pgx.Tx, i Intent, from, to st
 	case "verified", "active":
 		condition = `(SELECT count(*) FROM mesh.gateway_member g JOIN mesh.machine m USING(peer_id,site_id)
    JOIN mesh.authority a ON a.authority_id=m.authority_id AND a.site_id=m.site_id
-   WHERE g.site_id=$1::text::uuid AND g.enabled AND m.enabled AND a.active AND a.valid_until>clock_timestamp()
+   WHERE g.site_id=$1::text::uuid AND g.enabled AND g.verified_machine_generation=m.generation AND m.enabled AND a.active AND a.valid_until>clock_timestamp()
    AND m.cutoff>clock_timestamp() AND g.health_until>clock_timestamp())>=$2`
 	case "pending_isolation":
 		condition = `NOT EXISTS(SELECT FROM mesh.device WHERE $1::text::uuid IN(home_site_id,serving_site_id,pending_site_id) AND NOT revoked)

@@ -222,6 +222,11 @@ func (i Intent) validate() error {
 		if parse(&p) && p.valid(i.Action) {
 			return nil
 		}
+	case "machine.register":
+		var p MachineRegistration
+		if parse(&p) && p.valid() {
+			return nil
+		}
 	}
 	return ErrInvalid
 }

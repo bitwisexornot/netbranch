@@ -6,6 +6,7 @@
   const id = () => crypto.randomUUID();
   const action = () => el("action").value;
   const val = name => el(name).value.trim();
+  const signedPeer = name => name.startsWith("gateway.") || name === "machine.register";
   const compose = el("compose");
   const send = el("send");
   const plan = [
@@ -79,7 +80,7 @@
     el("revision").readOnly = initial;
     el("revision").value = initial ? "0" : site ? site.revision : Number(val("revision")) || "";
     el("fields").replaceChildren();
-    if (name.startsWith("gateway.")) addField(["signed", "Signed gateway file for this operation", "file"]);
+    if (signedPeer(name)) addField(["signed", "Signed agent intent (JSON)", "file"]);
     for (const spec of schemas[name] || []) addField(spec);
     if (name === "service.publish") el("field-instance_id").value = id();
     if (name === "site.rename" && site) {
@@ -126,8 +127,7 @@
     if (!selected || selected.size < 2 || selected.size > 8192) throw Error("invalid file");
     return JSON.parse(await selected.text());
   }
-  async function payload(name) {
-    if (name.startsWith("gateway.")) return file("field-signed");
+  function payload(name) {
     const data = {};
     for (const [key,, kind] of schemas[name] || []) {
       const value = val("field-" + key);
@@ -157,8 +157,20 @@
       const intent = {
         contract: "netbranch-5.0", schema_version: 5, action: name, network_id: network,
         operation_id: val("operation"), authority_id: val("issuer"), resource: val("resource"),
-        revision: Number(val("revision")), payload: await payload(name)
+        revision: Number(val("revision")), payload: payload(name)
       };
+      if (signedPeer(name)) {
+        const peer = await file("field-signed");
+        // The agent signs the operation, site, action and revision. The
+        // selected WAVE administrator independently approves that payload.
+        if (peer.contract !== intent.contract || peer.schema_version !== intent.schema_version ||
+            peer.network_id !== network || peer.resource !== intent.resource || peer.action !== name ||
+            peer.revision !== intent.revision || typeof peer.operation_id !== "string" ||
+            !peer.payload || typeof peer.payload.signature !== "string") throw Error("peer");
+        intent.operation_id = peer.operation_id;
+        intent.payload = peer.payload;
+        el("operation").value = intent.operation_id;
+      }
       prepared = await post("/v5/admin/preview", intent);
       if (prepared.origin !== location.origin) throw Error("origin");
       el("intent").textContent = JSON.stringify(prepared, null, 2);

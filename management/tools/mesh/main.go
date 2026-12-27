@@ -27,7 +27,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		return e
 	}
-	if len(args) != 2 {
+	if (len(args) != 2 && len(args) != 3) || (args[0] == "project") != (len(args) == 3) {
 		return mesh.ErrInvalid
 	}
 	cmd, path := args[0], args[1]
@@ -58,7 +58,7 @@ func run(ctx context.Context, args []string) error {
 			fmt.Println(hash)
 		}
 		return e
-	case "plan", "apply", "verify", "status", "serve", "fingerprint":
+	case "plan", "apply", "verify", "status", "serve", "fingerprint", "project":
 	default:
 		return mesh.ErrInvalid
 	}
@@ -84,6 +84,13 @@ func run(ctx context.Context, args []string) error {
 	switch cmd {
 	case "plan", "apply":
 		e = s.Install(start, cmd == "apply")
+	case "project":
+		raw, err := s.Projection(start, args[2])
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(raw)
+		return err
 	case "verify":
 		e = s.Verify(start)
 	case "status":
