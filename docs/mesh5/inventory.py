@@ -1,4 +1,4 @@
-# inventory.py|docs/mesh5/inventory.py|rev 1.0.0
+# inventory.py|docs/mesh5/inventory.py|rev 1.1.0
 r"""Produce deterministic, offline Linux binary and Go module evidence.
 
 With Python 3.11+, readelf and the pinned local Go toolchain on PATH, run
@@ -14,9 +14,21 @@ embedded dependencies. The cache must include module ZIPs and source trees.
 Optional --debian requires dpkg-deb. It compares the archive's control and
 payload entries with the staged tree, roles and build checksums.
 Use --manifest ROOT SUMS to check a separate staged file list. No executable
-under review is invoked. The output records hashes and direct ELF dependencies
-only. No transitive native, static C/C++, standard library or file-level license
-coverage, licensing determination or release qualification is implied.
+under review is invoked. The default format preserves the original direct
+dependency and module-root report. Add --debian-go-root TOOL for the unpacked
+Debian Go 1.26 amd64 packages, or --debian13-sysroot ROOT for this project's
+Debian 13 amd64 GCC 14 build image. Either enables the extended notice scan.
+
+    python3 -IB docs/mesh5/inventory.py --cache cache/pkg/mod \
+      --pins build/MODULES.txt --debian build --require-notices --debian-go-root tool \
+      --debian13-sysroot / --go build/bin/netbranch-mesh \
+      --go build/bin/netbranch-mesh-agent --elf build/bin/netbranch-request \
+      > inventory.json
+
+The native profile follows DT_NEEDED in the specified build tree and
+records candidate inputs to the static C++ runtime link. Package names
+select copyright documents explicitly. No target loading, ldd, compiler
+execution, package ownership inference or legal classification is used.
 """
 import argparse
 import base64
@@ -52,7 +64,12 @@ def check_manifest(root, manifest):
     return entries
 
 
-def source_licenses(cache, module, version, pin):
+def notice(name):
+    return re.fullmatch(r"(?:licen[cs]e|copying|notice|copyright|patents|authors)(?:[.-].*)?",
+                        Path(name).name, re.IGNORECASE) is not None
+
+
+def source_licenses(cache, module, version, pin, extended):
     # This build only admits canonical lowercase module cache paths.
     require(re.fullmatch(r"[a-z0-9._/-]+", module) and
             not set(module.split("/")) & {"", ".", ".."} and
@@ -61,7 +78,7 @@ def source_licenses(cache, module, version, pin):
     archive = cache / "cache/download" / module / "@v" / (version + ".zip")
     # Recompute the Go dirhash.Hash1 summary of the cached module ZIP.
     summary = hashlib.sha256()
-    licenses = {}
+    licenses, notices = {}, {}
     with zipfile.ZipFile(archive) as bundle:
         files = bundle.namelist()
         require(len(files) == len(set(files)), "duplicate ZIP entry")
@@ -71,12 +88,21 @@ def source_licenses(cache, module, version, pin):
                 value = hashlib.file_digest(stream, "sha256").hexdigest()
             summary.update(f"{value}  {name}\n".encode())
             leaf = name.removeprefix(prefix)
+            if extended and not name.endswith("/") and notice(leaf):
+                notices[leaf] = value
             if leaf.startswith("LICENSE") and "/" not in leaf:
                 licenses[leaf] = value
     require("h1:" + base64.b64encode(summary.digest()).decode() == pin, f"module mismatch {module}")
     local = {p.name: digest(p) for p in (cache / prefix).glob("LICENSE*") if p.is_file()}
     require(licenses and local == licenses, f"license mismatch {module}")
-    return licenses
+    record = {"version": version, "h1": pin, "license_sha256": licenses}
+    if extended:
+        root = cache / prefix
+        cached = {p.relative_to(root).as_posix(): digest(p) for p in root.rglob("*")
+                  if notice(p.name) and p.is_file() and not p.is_symlink()}
+        require(cached == notices, f"source notice mismatch {module}")
+        record["source_notices_sha256"] = notices
+    return record
 
 
 def go_info(binary, pins, seen, main):
@@ -169,6 +195,122 @@ def debian(root, binaries, pins):
     return {"roles": declared, "roles_sha256": digest(roles), "build_manifest_sha256": digest(root / "SHA256SUMS")}
 
 
+def image_file(root, relative):
+    path = (root / relative).resolve(strict=True)
+    require(path.is_relative_to(root) and path.is_file(), f"unexpected build file {relative}")
+    return path
+
+
+def component(root, relative, doc):
+    return {"file": relative, "sha256": digest(image_file(root, relative)),
+            "copyright": doc, "copyright_sha256":
+            digest(image_file(root, f"usr/share/doc/{doc}/copyright"))}
+
+
+def go_profile(root, binaries):
+    root = root.resolve(strict=True)
+    lib = "usr/lib/go-1.26"
+    version = image_file(root, lib + "/VERSION").read_text().splitlines()[0]
+    require({b["go"]["toolchain"] for b in binaries.values() if "go" in b} == {version},
+            "Go package version differs from embedded versions")
+    src = root / "usr/share/go-1.26/src"
+    require(src.resolve(strict=True).is_relative_to(root), "Go source outside package tree")
+    notices = {p.relative_to(src).as_posix(): digest(image_file(root, p.relative_to(root)))
+               for p in src.rglob("*") if notice(p.name) and p.is_file()}
+    require(notices, "empty Go source notice scan")
+    tools = ["bin/go"] + ["pkg/tool/linux_amd64/" + tool for tool in ("asm", "cgo", "compile", "link")]
+    return {"version": version,
+            "tool_sha256": {tool: digest(image_file(root, lib + "/" + tool)) for tool in tools},
+            "copyright_sha256": {p: digest(image_file(root, f"usr/share/doc/{p}/copyright"))
+                                 for p in ("golang-1.26-go", "golang-1.26-src")},
+            "source_notices_sha256": notices,
+            "scope": "Entire unpacked Go source tree including command tools and tests."}
+
+
+def elf_info(path):
+    dynamic = subprocess.check_output(["readelf", "-dW", path.resolve()], text=True)
+    libs = re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", dynamic)
+    require(len(libs) == dynamic.count("(NEEDED)") and all("/" not in lib for lib in libs),
+            "unresolved or path-based NEEDED entry")
+    return libs, dynamic
+
+
+def native_profile(root, binaries):
+    # This explicit ABI and document map is for the Debian 13 amd64 build.
+    # A newly linked library needs a reviewed mapping before publication.
+    docs = {"ld-linux-x86-64.so.2": "libc6", "libc.so.6": "libc6", "libcrypto.so.3": "libssl3t64",
+            "libz.so.1": "zlib1g", "libzstd.so.1": "libzstd1"}
+    root = root.resolve(strict=True)
+    lib = "usr/lib/x86_64-linux-gnu/"
+    gcc = "usr/lib/gcc/x86_64-linux-gnu/14/"
+    graph = {}
+    for binary in binaries.values():
+        pending = set(binary["elf_needed"])
+        reached = set()
+        while pending:
+            name = pending.pop()
+            if name in reached:
+                continue
+            require(name in docs, f"unmapped runtime library {name}")
+            if name not in graph:
+                needed, dynamic = elf_info(image_file(root, lib + name))
+                require(re.findall(r"\(SONAME\).*?\[([^\]]+)\]", dynamic) == [name] and
+                        "(RPATH)" not in dynamic and "(RUNPATH)" not in dynamic,
+                        f"unexpected SONAME or search path {name}")
+                graph[name] = component(root, lib + name, docs[name])
+                graph[name]["elf_needed"] = needed
+            reached.add(name)
+            pending.update(graph[name]["elf_needed"])
+        binary["build_image_elf_closure"] = sorted(reached)
+    runtime = [component(root, gcc + f, "libgcc-14-dev")
+               for f in ["libgcc.a", "libgcc_eh.a", "crtbeginS.o", "crtendS.o"]]
+    runtime.append(component(root, gcc + "libstdc++.a", "libstdc++-14-dev"))
+    runtime += [component(root, lib + f, "libc6-dev")
+                for f in ["Scrt1.o", "crti.o", "crtn.o", "libc_nonshared.a"]]
+    tools = {"gcc": "gcc-14", "g++": "g++-14", "as": "binutils", "ld": "binutils",
+             "make": "make", "dpkg-deb": "dpkg"}
+    return {"elf_libraries": graph, "static_link_candidates": runtime,
+            "tools": [component(root, "usr/bin/" + name, doc) for name, doc in tools.items()],
+            "scope": "Debian 13 amd64 build image. Document names are explicit references. "
+                     "Static inputs are GCC 14 candidates for the request utility. No linker map was supplied."}
+
+
+def compare_notices(root, binaries, modules, required):
+    # A combined notices file can satisfy multiple attributions without any
+    # byte-for-byte match. Report the comparison without interpreting it.
+    for name, binary in binaries.items():
+        if "go" not in binary:
+            continue
+        docs = root / "debian" / name / "usr/share/doc" / name
+        hashes = {digest(p) for p in docs.rglob("*") if p.is_file() and not p.is_symlink()}
+        index = {}
+        for module in binary["go"]["modules"]:
+            info = modules[module]
+            prefix = module + "@" + info["version"] + "/"
+            index[module] = {"version": info["version"], "h1": info["h1"],
+                             "files": {prefix + k: v for k, v in info["source_notices_sha256"].items()}}
+        candidate = {k: v for entry in index.values() for k, v in entry["files"].items()}
+        match = {
+            "module_files": len(candidate),
+            "exact_copies_in_package_docs": sorted(k for k, v in candidate.items() if v in hashes),
+        }
+        folder = docs / "third-party"
+        if required or folder.exists():
+            listing = folder / "modules.json"
+            canonical = (json.dumps(index, sort_keys=True, indent=2) + "\n").encode()
+            require(listing.is_file() and not listing.is_symlink() and listing.read_bytes() == canonical,
+                    f"module notice index missing or mismatched {name}")
+            match["index_sha256"] = digest(listing)
+            expected = {**candidate, "modules.json": match["index_sha256"]}
+            actual = {p.relative_to(folder).as_posix(): digest(p) for p in folder.rglob("*")
+                      if p.is_file() and not p.is_symlink()}
+            manifest = check_manifest(root / "debian" / name, docs / "SHA256SUMS")
+            require(actual == expected and
+                    all(manifest.get((folder / k).resolve()) == v for k, v in expected.items()),
+                    f"module notice content or manifest mismatch {name}")
+        binary["debian"]["source_notice_comparison"] = match
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, required=True)
@@ -176,6 +318,10 @@ def main():
     parser.add_argument("--go", type=Path, action="append", required=True)
     parser.add_argument("--elf", type=Path, action="append", default=[])
     parser.add_argument("--debian", type=Path)
+    parser.add_argument("--require-notices", action="store_true",
+                        help="require pinned, indexed copies of every linked Go module notice")
+    parser.add_argument("--debian-go-root", type=Path)
+    parser.add_argument("--debian13-sysroot", type=Path)
     parser.add_argument("--manifest", type=Path, nargs=2, metavar=("ROOT", "SUMS"))
     args = parser.parse_args()
     root_module = None
@@ -192,16 +338,17 @@ def main():
             pins[module] = (version, pin)
     for binary in args.go + args.elf:
         require(binary.name not in binaries, "duplicate binary")
-        dynamic = subprocess.check_output(["readelf", "-dW", binary.resolve()], text=True)
-        libs = re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", dynamic)
-        require(len(libs) == dynamic.count("(NEEDED)") and all("/" not in lib for lib in libs),
-                "unresolved or path-based NEEDED entry")
+        libs, dynamic = elf_info(binary)
+        if args.debian13_sysroot:
+            require("(RPATH)" not in dynamic and "(RUNPATH)" not in dynamic, "custom ELF search path")
         item = {"sha256": digest(binary), "elf_needed": libs}
         if binary in args.go:
             item["go"] = go_info(binary, pins, seen, root_module)
         binaries[binary.name] = item
     require(seen == pins.keys(), "unused module pins")
-    modules = {m: {"version": v, "h1": h, "license_sha256": source_licenses(args.cache, m, v, h)}
+    require(not args.require_notices or args.debian, "--require-notices needs a staged Debian tree")
+    extended = bool(args.require_notices or args.debian_go_root or args.debian13_sysroot)
+    modules = {m: source_licenses(args.cache, m, v, h, extended)
                for m, (v, h) in pins.items()}
     result = {
         "format": 1, "binaries": binaries, "go_dependencies": modules,
@@ -211,6 +358,21 @@ def main():
     }
     if args.debian:
         result["debian"] = debian(args.debian, binaries, args.pins)
+        if extended:
+            compare_notices(args.debian, binaries, modules, args.require_notices)
+    if extended:
+        result["format"] = 2
+        result["checks"] += (" Common license, notice, authorship and patent filenames at every depth "
+                             "match the cached sources. Optional build profiles identify separate inputs.")
+        result["limits"] = ("No file-level license classification or release determination. Source notices "
+                            "can include unused packages. Build-image evidence cannot identify loaded plugins, "
+                            "linked archive members, installed guest packages or the sufficiency of bundled notices.")
+    if args.debian_go_root:
+        result["debian_go"] = go_profile(args.debian_go_root, binaries)
+    if args.debian13_sysroot:
+        require(args.debian and result["debian"]["roles"]["architecture"] == "amd64" and
+                result["debian"]["roles"]["debian"] == 13, "requires Debian 13 amd64 package roster")
+        result["debian_native"] = native_profile(args.debian13_sysroot, binaries)
     if args.manifest:
         root, manifest = args.manifest
         files = check_manifest(root, manifest)

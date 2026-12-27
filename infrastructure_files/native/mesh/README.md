@@ -1,4 +1,4 @@
-<!-- README.md|infrastructure_files/native/mesh/README.md|rev 5.0.0 -->
+<!-- README.md|infrastructure_files/native/mesh/README.md|rev 5.0.1 -->
 # Debian 13 amd64 roles
 
 This builder stages three Debian packages. The coordinator package supplies
@@ -12,7 +12,7 @@ requiring integration. Identity enrollment is a separate step.
 
 On a clean Linux amd64 build host, select Go 1.26.10 or 1.26.12 and a matching
 populated module cache. Use a C++20 compiler, GNU make, OpenSSL 3 development
-headers, binutils, Git and Debian packaging tools. Use one build lane. The
+headers, binutils, Git, Python 3.11+ and Debian packaging tools. Use one build lane. The
 builder disables module downloads and uses the checked-in module checksums,
 replacements and native lock. No application test runs during staging.
 
@@ -35,6 +35,19 @@ build revision and flags before guest installation. Reproduce the clean source
 build and retain the corresponding source and applicable dependency licenses
 with distributed artifacts. Management is AGPL-3.0. The request utility uses
 the repository BSD-3-Clause nb-cert helpers with OpenSSL as a shared library.
+
+### Offline dependency notices
+
+The coordinator and endpoint packages include a separate
+`/usr/share/doc/<package>/third-party/modules.json` index and byte-exact
+notice files under `third-party/<module>@<version>/`. The builder checks
+each linked module against both `go.sum` and `MODULES.txt`, recomputes the
+cached ZIP's Go h1 digest, and copies common license, attribution, patent
+and notice filenames at every depth. The ordinary package `SHA256SUMS`
+covers the index and all copied files. The build stops for an unpinned
+dependency, a replacement, a missing root license or altered archive.
+Keep these artifacts outside the checkout. File matching alone leaves
+source-level attribution and distribution review outstanding.
 
 ## Fresh installation
 

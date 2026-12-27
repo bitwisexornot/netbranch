@@ -1,5 +1,5 @@
 #!/bin/bash
-# package.sh|infrastructure_files/native/mesh/package.sh|rev 5.0.0
+# package.sh|infrastructure_files/native/mesh/package.sh|rev 5.0.1
 # Called by the host builder. No executable from the payload runs on the host.
 set -euo pipefail
 umask 022
@@ -53,6 +53,10 @@ for role in netbranch-mesh netbranch-request netbranch-mesh-agent; do
     else
         description="NetBranch station certificate request and verified leaf installation"
         dependencies="libc6 (>= 2.41), libssl3t64 (>= 3.0.0)"
+    fi
+    if [[ $role == netbranch-mesh || $role == netbranch-mesh-agent ]]; then
+        python3 -IB "$source_dir/notices.py" "$out/bin/$role" "$out/MODULES.txt" \
+            "$(go env GOMODCACHE)" "$root/usr/share/doc/$role/third-party"
     fi
     cat > "$root/DEBIAN/control" <<CONTROL
 Package: $role

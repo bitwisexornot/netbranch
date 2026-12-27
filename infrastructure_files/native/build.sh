@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh|infrastructure_files/native/build.sh|rev 5.0.0
+# build.sh|infrastructure_files/native/build.sh|rev 5.0.1
 # Build only on the host. The optional transport diagnostics do not ship.
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 || $1 != /* || $1 == / || -e $1 || -L $1 ||
@@ -23,7 +23,7 @@ case "$(go env GOVERSION)" in
     go1.26.10|go1.26.12) ;;
     *) echo "Use Go 1.26.10 or 1.26.12" >&2; exit 2 ;;
 esac
-for tool in git make g++ readelf dpkg-deb sha256sum; do command -v "$tool" >/dev/null; done
+for tool in git make g++ readelf dpkg-deb sha256sum python3; do command -v "$tool" >/dev/null; done
 mkdir -m 0700 -- "$out"
 mkdir -m 0700 "$out/bin"
 go_flags=(-mod=readonly -trimpath -buildvcs=false -p 4 -ldflags="-s -w -X github.com/bitwisexornot/netbranch/version.version=5.0.0")
