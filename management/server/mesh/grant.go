@@ -78,13 +78,23 @@ func allocateHuman(ctx context.Context, tx pgx.Tx, l Login, wg, signal string) (
 // Only a verified JWT reaches this point. The write transaction independently
 // repeats the full trust, actor, issuance and withdrawal checks.
 func (s *Store) awaitIssuance(ctx context.Context, authority string, p CLIClaims, until time.Time) error {
-	wait, cancel := context.WithTimeout(ctx, 600*time.Millisecond)
+	// A new signature may just miss a 1.9–2.1 second reader poll.
+	// Cover a full cycle plus delivery, bounded by the original clocks.
+	deadline := time.Now().Add(3 * time.Second)
+	if until.Before(deadline) {
+		deadline = until
+	}
+	if expiry := time.Unix(p.Expires, 0); expiry.Before(deadline) {
+		deadline = expiry
+	}
+	wait, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
-	timer := time.NewTicker(75 * time.Millisecond)
+	delay := 75 * time.Millisecond
+	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	for {
 		now := time.Now()
-		if !now.Before(until) || now.Unix() >= p.Expires {
+		if !now.Before(deadline) || wait.Err() != nil {
 			return ErrDenied
 		}
 		var current bool
@@ -99,6 +109,9 @@ func (s *Store) awaitIssuance(ctx context.Context, authority string, p CLIClaims
 		if e != nil {
 			return ErrUnavailable
 		}
+		if wait.Err() != nil || !time.Now().Before(deadline) {
+			return ErrDenied
+		}
 		if current {
 			return nil
 		}
@@ -106,6 +119,8 @@ func (s *Store) awaitIssuance(ctx context.Context, authority string, p CLIClaims
 		case <-wait.Done():
 			return ErrDenied
 		case <-timer.C:
+			delay = min(2*delay, 350*time.Millisecond)
+			timer.Reset(delay)
 		}
 	}
 }
