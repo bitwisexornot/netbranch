@@ -1,3 +1,4 @@
+// management.proto|shared/management/proto/management.proto|rev 5.0.0
 syntax = "proto3";
 
 import "google/protobuf/timestamp.proto";
@@ -545,6 +546,9 @@ message NetworkMap {
 
   // VNCAuth represents VNC authorization configuration
   VNCAuth vncAuth = 14;
+  // Authenticated canonical netbranch-5.0 policy. Requires EndpointHello v5.
+  // A receiver must rederive and compare every map field before installation.
+  bytes routed_plan = 15;
 }
 
 message SSHAuth {
