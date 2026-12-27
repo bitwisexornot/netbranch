@@ -133,3 +133,49 @@ order, per-direction progress, the final acknowledgment and datagram totals,
 the success marker and the Go result. It fingerprints only the parsed
 traffic records. Verify the binary, guest exit status and the application's
 own readiness and promotion evidence separately.
+
+## Negotiated transport and session continuity
+
+Build the same integration binary as above, place it at
+`/opt/devices/path.test` and copy `run-guest` beside it. Run
+`bash /opt/devices/run-guest` as root in a disposable Debian guest.
+The script loads the kernel modules and creates new network and mount
+namespaces. Require the six ordered `TRANSPORT_STAGE` events,
+`TRANSPORT_PASS`, a passing Go result and a zero exit status.
+
+The two remote gateways share a demand table. Sixteen concurrent lease
+requests for the same station pair must cause a single negotiation.
+`transport.Begin` creates a one-use challenge for each station. Each
+encrypted Signal offer and answer binds the operation, both station keys,
+the network, pair, assignment generation, deadline, MTU and candidate.
+The peer must return the challenge and repeat its own candidate. The
+caller supplies the permitted remote underlay prefix. A returned host
+address is eligible for probing. The path selector additionally requires
+two successful periods of bilateral WireGuard traffic and checks that no
+large datagrams traversed either relay during the direct measurements.
+The fixture configures an interface MTU of 1380 and sends 1200-byte
+datagrams. It does not measure the path MTU.
+
+The same two TCP connections and UDP socket pairs carry the six stages.
+The first relay carries encrypted traffic before negotiation. Removing the
+first Signal member must leave the negotiated direct path operational.
+A pair of precise underlay blackhole routes then interrupts direct UDP.
+After observing the outage, the test selects the first relay. It closes
+that relay and verifies loss again before selecting the second relay.
+Removing the temporary routes allows the second Signal member to carry
+a fresh exchange. An answer from the first exchange must be refused.
+The fixture advances the inventory generation to withdraw a remote site.
+It checks stale lease refusal, route removal, a failed send and traffic in
+both directions between the remaining remote and central stations.
+The test reports selected checkpoints on the original sockets. It does
+not establish a continuous loss rate or a production outage bound.
+
+The isolated peers use the generated Signal gRPC streams over TLS 1.3,
+the existing peer boxes, Relay v2 transport message framing over dedicated
+test UDP sockets and actual Linux WireGuard. The test provides the two
+Signal and Relay members, controls the timing of failover and supplies
+the authorized plans and peer roster. The negotiated host-candidate
+payload is specific to this routed pair implementation. This experiment
+does not establish compatibility with an ICE client, NAT traversal,
+production Signal registration or Relay admission, QUIC, WebSocket
+transport, automatic installed-agent switching or distributed persistence.

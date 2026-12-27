@@ -144,6 +144,13 @@ type liveStream struct {
 
 func openStream(t *testing.T, parent netns.NsHandle, ctx context.Context, a, b *station) *liveStream {
 	t.Helper()
+	s := connectStream(t, parent, a, b)
+	go s.monitor(ctx)
+	return s
+}
+
+func connectStream(t *testing.T, parent netns.NsHandle, a, b *station) *liveStream {
+	t.Helper()
 	must(t, netns.Set(a.ns))
 	dial := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IP(a.service.AsSlice())}, Timeout: 5 * time.Second}
 	out, e := dial.Dial("tcp4", b.listener.Addr().String())
@@ -157,9 +164,7 @@ func openStream(t *testing.T, parent netns.NsHandle, ctx context.Context, a, b *
 	if in.RemoteAddr().String() != out.LocalAddr().String() || in.LocalAddr().String() != out.RemoteAddr().String() {
 		t.Fatal("TCP peer changed")
 	}
-	s := &liveStream{out: out, in: in, source: a.clientUDP, target: b.serviceUDP, done: make(chan struct{})}
-	go s.monitor(ctx)
-	return s
+	return &liveStream{out: out, in: in, source: a.clientUDP, target: b.serviceUDP, done: make(chan struct{})}
 }
 
 func (s *liveStream) monitor(ctx context.Context) {

@@ -246,3 +246,16 @@ func (p *Pairs) Path(a Assignment, now time.Time) Path {
 	}
 	return Relayed
 }
+
+// Leased verifies a specific operation before exchanging a candidate or
+// switching transport. Path alone may describe the approved relay baseline
+// even when an individual caller's demand has already ended.
+func (p *Pairs) Leased(a Assignment, operation string, now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.expire(now) {
+		return false
+	}
+	d := p.entries[a.Pair]
+	return d != nil && d.a == a && now.Before(d.users[operation])
+}
