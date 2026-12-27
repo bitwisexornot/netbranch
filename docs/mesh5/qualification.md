@@ -77,6 +77,8 @@ only and does not replace schema fingerprints for other APIs.
   reported missing PipeWire support and some test HTTP peers reported closed
   connections. Retain those observations for the live media and transport trials.
 
+The Redis replica trial first failed its one-shot readiness check after promotion. In a fresh run the coordinator returned HTTP 503 while Redis was unavailable. After the original Redis writer was stopped and masked, the promoted TLS replica kept the cluster binding. B completed the rename and lookup, and the promoted process recorded new publications and retained the binding across restart. Only health checks were polled. Service remapping and promotion were manual in one guest.
+
 ## Implementation order and remaining work
 
 | Phase | Work in the draft | Next executable boundary |
@@ -120,9 +122,7 @@ Do not activate a site whose required role, recovery path or acceptance gate is 
 ## Reproduce the NetBranch subset
 
 The routing and clean build source snapshot was
-`593afed7876f598062fab9dc4bcf059c661dccee`. The paired WAVE staging
-snapshot was `29e1cb190c8b6a8d3d00598db25af7cba1d148b19008e6d50f2c4943c39caa5b`.
-The earlier live decision trial used the product binaries identified in the
+`593afed7876f598062fab9dc4bcf059c661dccee`. The earlier live decision trial used the product binaries identified in the
 [guest record](evidence/guest.json). Supplemental tests and reporting can
 postdate those revisions. The original package timestamps differed from the
 controlled rebuild. For each of two independent, clean build trees use a

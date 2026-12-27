@@ -188,8 +188,8 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "Redis binding survived restart. The two-origin trial reconciled five operations and audit rows. A separate synchronous PostgreSQL standby accepted a new probe after a fenced promotion in 261 ms.",
-      "blocker": "Prove automatic independent-host failover with live clients. Fail the Redis leader, Signal and Relay separately, then validate restoration."
+      "observed": "Controlled Redis promotion preserved the binding and B wrote after recovery. The first readiness trial failed. The repeat recorded 503 during loss and 200 after remapping. Separately, the promoted synchronous PostgreSQL standby served a new write and readback in 261 ms.",
+      "blocker": "Prove automatic recovery across independent hosts, including promotion during live traffic, failback and separate Signal and Relay failures."
     },
     {
       "id": "Q13",
@@ -381,7 +381,7 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "Draft refs and local catalog checks exercised. The reviewed Exchange fixture is pinned by SHA-256.",
+      "observed": "Branch readback and source comparisons ran. Six scoped input checks and executable wire checks passed. Full release rebuild is open.",
       "blocker": "Regenerate every shared API, independently rebuild, repeat affected installed gates and verify the final paired revisions."
     }
   ],
