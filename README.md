@@ -1,105 +1,174 @@
 <!-- README.md|README.md|rev 5.0.0 -->
 # NetBranch 5.0.0
 
-**Development preview for fresh installations.** The Debian 13 amd64 packages
-provide a WAVE-authorized coordinator and Site Manager, a station request
-utility, a routed endpoint and three local services. Use an isolated lab.
-The [current engineering results](docs/mesh5/continuation-06.md) describe
-the verified scope. Keep production networks and their stores separate.
+NetBranch connects Linux clients and site gateways to private IPv4 services
+over WireGuard. Operators use **Site Manager** to reserve address ranges,
+enroll gateways and control which services a site publishes. Each endpoint
+checks a signed, time-limited network plan and applies its routes, firewall
+rules and private DNS settings locally.
 
-[NetBranch](https://github.com/bitwisexornot/netbranch) is a fork of
-[NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended
-from NetBird HA. Its 5.0 design connects users and machines to private WAVE
-services across sites. A user's issuing site and the site they enter can
-differ. Services retain their own authorization. A network grant never
-supplies a host account or permission to call an application.
+A user can sign in through one site and enter the network through another.
+The destination still controls access to its application and host accounts.
 
-## What runs today
+**Use a fresh Debian 13 amd64 installation with systemd.** Version 5.0.0
+requires empty stores, new identities, contract `netbranch-5.0` and schema
+`5`. There is no in-place upgrade or import path from earlier versions.
 
-| Component | Scope |
-| --- | --- |
-| `netbranch-mesh` | Installs fresh schemas, runs the HTTPS coordinator and Site Manager, consumes separate WAVE feeds, and submits administrative requests. |
-| `netbranch-request` | Generates a station key and certificate signing request locally. Checks the returned leaf against a pinned CA. Certificate issuance and machine approval are separate steps. |
-| [netbranch-mesh-agent](infrastructure_files/native/mesh/ENDPOINTS.md) | Runs one dedicated station, attended or unattended endpoint with WireGuard, approved routes, nftables and Unbound. |
-| [netbranch-mobile-client and netbranch-device-manager](infrastructure_files/native/mesh/ROLES.md) | Keep signed device assignments and handoff journals under separate local accounts. |
-| [netbranch-fleet-updater](infrastructure_files/native/mesh/ROLES.md) | Checks site, arm, operation, approval and release bindings before requesting activation from a separate local adapter. |
-| PostgreSQL | Stores site and location labels, address reservations, issuer history, grants and operation receipts. A durable outbox delivers audit records to a separate Events database. |
-| A/B control and Redis | Two configured HTTPS origins share the installation, PostgreSQL stores and a dedicated TLS Redis database for cluster binding and change notifications. Single-member mode omits Redis. The guest trials cover selection and recovery using generated identities. |
+## Choose the packages
 
-[WAVE Platform](https://github.com/bitwisexornot/WAVE_Platform) can run
-independently. Pairing is optional for WAVE. NetBranch requires a matching
-WAVE authority and Exchange services for enrollment and administration.
-There is no NetBranch password database, independent administrator list or
-local recovery login. **A current WAVE platform administrator at any trusted
-issuer can administer the entire network.** Trusting another site expands
-who can change every site.
+Choose the [packages](infrastructure_files/native/mesh/roles.json) for each host.
 
-## Start a lab
+| Package | Where it runs | What it does |
+| --- | --- | --- |
+| `netbranch-mesh` | Coordinator | Serves the HTTPS API and Site Manager, reads revocations and records operations and audit events. Includes the setup and administration CLI. |
+| `netbranch-request` | Station being provisioned | Creates a private key and certificate signing request locally. Verifies the returned certificate against a pinned CA. |
+| `netbranch-mesh-agent` | Dedicated Linux host | Runs one station gateway, attended user client or unattended machine client. |
+| `netbranch-mobile-client` | One enrolled device | Records signed assignments and handoffs for that device. |
+| `netbranch-device-manager` | Home site | Manages signed assignments for all devices registered at that site. |
+| `netbranch-fleet-updater` | One site member (A or B) | Verifies a coordinator release and its approved maintenance operation before requesting local activation. |
 
-Use contract `netbranch-5.0` and schema `5`. Create new stores, identities,
-TOML profiles and enrollments. There is no import, in-place upgrade or
-compatibility listener for earlier installations. Use only the following
-5.0 instructions for this package set.
+The [device and update services](infrastructure_files/native/mesh/ROLES.md)
+use separate accounts and protected local sockets. The mobile service needs
+a separate network client. Fleet activation requires a local maintenance
+authority and application health checks. Signal and Relay are separate
+services. The optional `--transport-checks` build produces diagnostic
+executables outside the packages.
 
-1. Follow the [native build and package guide](infrastructure_files/native/mesh/README.md).
-   Build on a prepared Linux amd64 host using a new output directory outside
-   the checkout. Review the [role manifest](infrastructure_files/native/mesh/roles.json).
+## Prepare the deployment
+
+- **Identity.** Pair NetBranch with a compatible third-party environment
+  that provides user authentication, administrative approvals, machine
+  authorization and revocation feeds. NetBranch has no local administrator
+  login. **A full administrator at any trusted issuer can manage every
+  site in the network.** Review that scope before adding an issuer.
+- **Storage.** Create separate, empty Management and Events databases on
+  PostgreSQL 17.11 or a later 17.x release. Use verified TLS 1.3, restricted
+  database owners and separate runtime accounts. The [database role script](infrastructure_files/native/mesh/roles.sql)
+  revokes public access in the selected database. Run it only on the new stores.
+- **Availability.** A single coordinator uses one HTTPS origin and no Redis.
+  For high availability, configure two distinct HTTPS origins with separate
+  TLS keys, the same network identity and the same databases. Use a dedicated
+  Redis database 0 over TLS with AOF, `appendfsync always` and `noeviction`.
+  Enforce a single writable PostgreSQL primary independently of the coordinators.
+- **Configuration.** Synchronize clocks. Keep TOML profiles, keys, approvals
+  and database connection files in protected absolute paths. Keep secrets
+  out of command lines, environment variables and logs.
+
+## Build and install
+
+On a Debian 13 amd64 build host, prepare Go 1.26.10 or 1.26.12, a verified
+module cache, GCC 14 with C++20 support, OpenSSL 3 development files, GNU
+Make, Git, binutils, Python 3.11 or later and Debian packaging tools. Keep
+the toolchain copyright files installed. The [native build guide](infrastructure_files/native/mesh/README.md)
+describes the offline build and its outputs. To rebuild the retained HTTP
+and daemon bindings, follow the [generator setup and comparison guide](tests/integration/native/README.md#retained-generators).
+
+From a clean checkout, choose a new absolute output path outside the
+repository. Its parent directory must already exist and be writable.
+
+```sh
+set -eu
+out=/srv/build/netbranch-5.0.0
+infrastructure_files/native/build.sh "$out"
+sha256sum --check --quiet "$out/SOURCES.sha256"
+(cd "$out" && sha256sum --check --quiet SHA256SUMS)
+```
+
+Authenticate the build manifest through a trusted channel and verify the
+transferred packages against it. On the coordinator, install the system
+dependencies first. Then run as root from the verified package directory.
+
+```sh
+set -eu
+dpkg -i ./netbranch-mesh_5.0.0_amd64.deb
+(cd / && sha256sum --check --quiet /usr/share/doc/netbranch-mesh/SHA256SUMS)
+netbranch-mesh version
+```
+
+Installation creates service accounts and configuration directories.
+It leaves both services stopped.
+
+## Bring the first site online
+
+1. Follow the [trust setup](docs/IDENTITY_TRUST.md) and [coordinator guide](management/server/mesh/README.md).
+   Pin the issuer and topology signing keys, record the installation
+   fingerprint and review the bootstrap plan. Obtain a one-use approval
+   for that exact request. Initialize the network once. A second coordinator
+   joins the same installation.
+2. Remove installer credentials and bootstrap approval files from the
+   service host. Give the coordinator and readers separate runtime
+   credentials. Install their profiles at `/etc/netbranch/mesh/coordinator/runtime.toml`
+   and `/etc/netbranch/mesh/readers/readers.toml`. On each configured member,
+   run as root. Allow the readers to synchronize before checking status.
 
    ```sh
-   infrastructure_files/native/build.sh /srv/build/netbranch-5.0-001
-   (cd /srv/build/netbranch-5.0-001 && sha256sum --check SHA256SUMS)
+   systemctl enable --now netbranch-readers.service netbranch-mesh.service
+   runuser -u netbranch-mesh -- netbranch-mesh status /etc/netbranch/mesh/coordinator/runtime.toml
    ```
 
-2. Authenticate the manifest and verify transferred artifacts on the target.
-   As root, install the coordinator from the verified package directory.
+3. Open `/v5/sites` at a configured HTTPS origin. Select the issuer and
+   load the sites. Reserve nonoverlapping service and return subnets.
+   Place both private resolvers inside the service subnet. Move the bootstrap
+   site to `enrollment_pending`. Additional sites require approval from both
+   the administrator's issuer and the joining site's issuer.
+4. Follow the [endpoint installation guide](infrastructure_files/native/mesh/ENDPOINTS.md)
+   and [agent enrollment guide](client/internal/meshagent/README.md).
+   Install `netbranch-mesh-agent` and generate keys on the destination.
+   Prepare kernel WireGuard, nftables and a dedicated Unbound resolver.
+   For gateways, configure IPv4 forwarding, the approved UDP port and
+   LAN return routes. Register the gateway and advance the site through
+   `installed`, `verified` and `active`.
+5. Start the enrolled station and check its plan and expiration.
 
    ```sh
-   dpkg -i ./netbranch-mesh_5.0.0_amd64.deb
-   (cd / && sha256sum --check /usr/share/doc/netbranch-mesh/SHA256SUMS)
-   netbranch-mesh version
+   systemctl enable --now netbranch-station-agent.service
+   netbranch-mesh-agent -config /etc/netbranch/station-agent.toml -action status
    ```
 
-3. Prepare dedicated databases and [enroll the first WAVE authority](docs/IDENTITY_TRUST.md).
-   The package creates service accounts and directories. The operator supplies
-   the protected profiles and completes bootstrap before starting either unit.
-4. Open `/v5/sites` at a configured origin. Follow the [approval and site
-   workflow](docs/WAVE_LOGIN.md). A working WAVE approval issuer is required.
-   Installing a coordinator alone cannot create an administrator.
-5. For a station, install the separate request package on the destination
-   and follow [station certificate handling](infrastructure_files/native/mesh/README.md#station-certificate-handling).
-   Keep the machine private key on that host.
+   Verify private DNS, WireGuard counters, an authorized application
+   request and its return path. The coordinator's `/v5/live` and
+   `/v5/ready` checks cover process health and control readiness only.
 
-## Deployment limits
+## Operate and recover
 
-Site Manager records approved intent and signed gateway evidence. The
-installed gateway applies the approved map. Operators still provision
-the hosts, profiles, keys and site services. Mobile assignments require
-a separate authorized capture service. Fleet activation requires the
-local maintenance authority. Signal and Relay have separate qualification
-records. The builder's optional transport checks produce diagnostic
-binaries only.
+**Coordinator outage.** The station can switch immediately to a healthy
+alternate. If all configured origins are unreachable, it waits a random
+5 to 10 seconds between probe cycles. The signed plan still expires on
+schedule. Keep the agent running during recovery.
 
-This profile omits the general Dashboard, Combined launcher, browser desktop,
-VNC, embedded SSH and MCP interfaces. Ordinary OpenSSH uses a site firewall
-rule and the destination host's own authentication. Broad access to published
-services is the routing goal. It does not expose every LAN or remove
-application-level access checks.
+**Lost response.** Save the operation ID and request digest before
+submitting a change. If the response is lost, request `operation.status`
+with a fresh approval at a healthy member. Compare the returned digest
+before deciding whether to retry. Each approval belongs to one origin.
 
-The [acceptance catalog](docs/mesh5/acceptance.json) separates installed
-guest results from synthetic workloads. See the [coordinator protocol](management/server/mesh/README.md)
-for the credential and site lifecycle rules. A successful package installation
-does not authorize an endpoint or approve a release.
+**OpenSSH access.** Gateways deny mesh-to-LAN traffic on TCP port 22 by default.
+Approve a specific destination in Site Manager and wait for the new plan
+to take effect. The host still authenticates each login. After withdrawal,
+confirm the new plan or wait for the earlier lease to expire and verify
+that access has stopped.
 
-For fork history see [changes from upstream](ALTERATIONS.md). Report defects
-to [the fork issue tracker](https://github.com/bitwisexornot/netbranch/issues)
-without credentials, identities or private traffic.
+**Site retirement.** Withdraw published services, resolve device assignments
+and drain the site. Confirm isolation of every gateway before retiring it.
+Keep the reserved keys, prefixes, identity history and private DNS guards
+through decommissioning.
 
-## Licenses and acknowledgements
+## Source and licenses
 
-NetBranch retains the attribution to NetBird GmbH and the upstream [AUTHORS](AUTHORS). The [root license](LICENSE) names BSD 3-Clause as the default and identifies `management/`, `signal/`, `relay/` and `combined/` as AGPLv3 components. The [proxy](proxy/LICENSE) and [IDP migration tool](tools/idp-migrate/LICENSE) also carry AGPLv3 license texts.
+NetBranch is a fork of NetBird v0.85.1. See the [change history](ALTERATIONS.md),
+[upstream authors](AUTHORS) and [license and asset inventory](docs/ha-parity/licenses-v0.85.1.md).
+The [root license](LICENSE) credits NetBird GmbH and contributors and applies
+BSD 3-Clause by default. [Management](management/LICENSE), [Signal](signal/LICENSE),
+[Relay](relay/LICENSE) and [Combined](combined/LICENSE) carry AGPLv3 terms.
+The [proxy](proxy/LICENSE) and [IDP migration tool](tools/idp-migrate/LICENSE)
+also include AGPLv3 license texts.
 
-The [Android integration](client/android/app-integration/LICENSE) and [Management integrations](management/internals/integrations/LICENSE) carry GPLv3 texts. The [Signal dispatcher](signal/dispatcher/LICENSE) carries its own BSD 3-Clause notice. See [upstream provenance and asset notices](docs/ha-parity/licenses-v0.85.1.md) for the corresponding source paths, local adaptations and third-party terms.
+The [Android integration](client/android/app-integration/LICENSE) and
+[Management integrations](management/internals/integrations/LICENSE) carry
+GPLv3 texts. The [Signal dispatcher](signal/dispatcher/LICENSE) has its own
+BSD 3-Clause notice. Preserve applicable notices and review the corresponding
+source obligations for the components you distribute or operate.
 
-NetBird builds on WireGuard, Pion ICE and Rosenpass. WireGuard and its logo are registered trademarks of Jason A. Donenfeld. [WireGuard](https://www.wireguard.com/) · [Pion ICE](https://github.com/pion/ice) · [Rosenpass](https://rosenpass.eu) · [WireGuard trademark policy](https://www.wireguard.com/trademark-policy/)
-
-Upstream NetBird acknowledges support from Germany's StartUpSecure program and the CISPA Helmholtz Center for Information Security. [Upstream acknowledgement](https://github.com/netbirdio/netbird/blob/v0.85.1/README.md#support-acknowledgement)
+NetBird builds on WireGuard, Pion ICE and Rosenpass. WireGuard and its logo
+are registered trademarks of Jason A. Donenfeld. Upstream NetBird acknowledges
+support from Germany's StartUpSecure program and the CISPA Helmholtz Center
+for Information Security.
