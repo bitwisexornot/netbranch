@@ -1,0 +1,326 @@
+{
+  "binaries": {
+    "netbranch-mesh": {
+      "debian": {
+        "archive": "netbranch-mesh_5.0.0_amd64.deb",
+        "archive_sha256": "761cde1f93f42d9db075e17b1e2d8c9061f78566e00672cf7664948ca289b580",
+        "control_entries": 4,
+        "depends": "libc6 (>= 2.41), systemd (>= 257)",
+        "installed_path": "/usr/lib/netbranch/5.0.0/netbranch-mesh",
+        "manifest_sha256": "870175de64d87c2308e9e6b5a609fc33c87f86bc2665f04ae01ee94a316346cb",
+        "notices_sha256": {
+          "AGPL-3": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+          "copyright": "8343fe949e32a30e2261c4f0967365271d08c4644e879dec5b998d1af666fdb3"
+        },
+        "payload_entries": 26
+      },
+      "elf_needed": [
+        "libc.so.6"
+      ],
+      "go": {
+        "main_module": "github.com/bitwisexornot/netbranch",
+        "modules": [
+          "github.com/cespare/xxhash/v2",
+          "github.com/google/uuid",
+          "github.com/jackc/pgpassfile",
+          "github.com/jackc/pgservicefile",
+          "github.com/jackc/pgx/v5",
+          "github.com/jackc/puddle/v2",
+          "github.com/pelletier/go-toml/v2",
+          "github.com/redis/go-redis/v9",
+          "go.uber.org/atomic",
+          "golang.org/x/crypto",
+          "golang.org/x/sync",
+          "golang.org/x/sys",
+          "golang.org/x/text",
+          "golang.zx2c4.com/wireguard/wgctrl"
+        ],
+        "package": "github.com/bitwisexornot/netbranch/management/tools/mesh",
+        "toolchain": "go1.26.12"
+      },
+      "sha256": "aa440d86e379be55e983d8e973ebf4966a3a62c6d07b3b2a49c86fc4bdd0266c"
+    },
+    "netbranch-mesh-agent": {
+      "debian": {
+        "archive": "netbranch-mesh-agent_5.0.0_amd64.deb",
+        "archive_sha256": "8eb1d0a21ca7ea4b59be74b39e71bf5b3cea6fb955aa60cd28595abc31d2fd82",
+        "control_entries": 4,
+        "depends": "libc6 (>= 2.41), systemd (>= 257), unbound (>= 1.22), iproute2",
+        "installed_path": "/usr/lib/netbranch/5.0.0/netbranch-mesh-agent",
+        "manifest_sha256": "94d558a318877233ac2e1e8053cdec85fd3318926072b4ad7fd81976f13fefdc",
+        "notices_sha256": {
+          "copyright": "8343fe949e32a30e2261c4f0967365271d08c4644e879dec5b998d1af666fdb3"
+        },
+        "payload_entries": 26
+      },
+      "elf_needed": [
+        "libc.so.6"
+      ],
+      "go": {
+        "main_module": "github.com/bitwisexornot/netbranch",
+        "modules": [
+          "github.com/godbus/dbus/v5",
+          "github.com/google/nftables",
+          "github.com/google/uuid",
+          "github.com/mdlayher/genetlink",
+          "github.com/mdlayher/netlink",
+          "github.com/mdlayher/socket",
+          "github.com/pelletier/go-toml/v2",
+          "github.com/vishvananda/netlink",
+          "github.com/vishvananda/netns",
+          "golang.org/x/crypto",
+          "golang.org/x/net",
+          "golang.org/x/sync",
+          "golang.org/x/sys",
+          "golang.org/x/text",
+          "golang.zx2c4.com/wireguard/wgctrl",
+          "google.golang.org/genproto/googleapis/rpc",
+          "google.golang.org/grpc",
+          "google.golang.org/protobuf"
+        ],
+        "package": "github.com/bitwisexornot/netbranch/client/cmd/mesh-agent",
+        "toolchain": "go1.26.12"
+      },
+      "sha256": "d7a43536f64f2ba6a2fee4f8247350a90dd5fa4b41f8ffd29603fa51fffdcabe"
+    },
+    "netbranch-request": {
+      "debian": {
+        "archive": "netbranch-request_5.0.0_amd64.deb",
+        "archive_sha256": "c05780845061d6a573280ec654f0f1632c7a7f87906e2c5350a151d22bdfa6fe",
+        "control_entries": 2,
+        "depends": "libc6 (>= 2.41), libssl3t64 (>= 3.0.0)",
+        "installed_path": "/usr/lib/netbranch/5.0.0/netbranch-request",
+        "manifest_sha256": "d1b95de4c31c2f7314c83ffef5e683c8669373a6deeb0406e1693685a437d637",
+        "notices_sha256": {
+          "copyright": "8343fe949e32a30e2261c4f0967365271d08c4644e879dec5b998d1af666fdb3"
+        },
+        "payload_entries": 15
+      },
+      "elf_needed": [
+        "libcrypto.so.3",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "sha256": "85a672024483605ca88f624455eb7a4097b039da282f1423ad31b6dacbbf270b"
+    }
+  },
+  "checks": "Embedded Go dependencies match pins and cached module ZIP h1. Root LICENSE* files match those archives.",
+  "debian": {
+    "build_manifest_sha256": "8c748186cf3e2b2d6920a411bff21ccddc539603642bd42f12a857e30f14156b",
+    "roles": {
+      "architecture": "amd64",
+      "contract": "netbranch-5.0",
+      "debian": 13,
+      "fleet_ready": false,
+      "missing_installable_roles": [
+        "mobile-client",
+        "device-manager",
+        "fleet-updater"
+      ],
+      "packages": {
+        "netbranch-mesh": [
+          "coordinator",
+          "readers",
+          "site-manager",
+          "approval-client"
+        ],
+        "netbranch-mesh-agent": [
+          "station-agent",
+          "human-client",
+          "machine-client"
+        ],
+        "netbranch-request": [
+          "station-csr",
+          "station-leaf-verification"
+        ]
+      },
+      "schema_version": 5,
+      "separate_qualification": [
+        "signal",
+        "relay"
+      ]
+    },
+    "roles_sha256": "2d083f2f9677d6d4110c5162d977238e64afda63a46cd35a5653feb5c47fb727"
+  },
+  "format": 1,
+  "go_dependencies": {
+    "github.com/cespare/xxhash/v2": {
+      "h1": "h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=",
+      "license_sha256": {
+        "LICENSE.txt": "f566a9f97bacdaf00d9f21dd991e81dc11201c4e016c86b470799429a1c9a79c"
+      },
+      "version": "v2.3.0"
+    },
+    "github.com/godbus/dbus/v5": {
+      "h1": "h1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=",
+      "license_sha256": {
+        "LICENSE": "e4646a82a976369d7ae8f6ed5c11d35dc0af18433a8ccc24c85b459ad8b95128"
+      },
+      "version": "v5.2.2"
+    },
+    "github.com/google/nftables": {
+      "h1": "h1:bkyZ0cbpVeMHXOrtlFc8ISmfVqq5gPJukoYieyVmITg=",
+      "license_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "version": "v0.3.0"
+    },
+    "github.com/google/uuid": {
+      "h1": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=",
+      "license_sha256": {
+        "LICENSE": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d"
+      },
+      "version": "v1.6.0"
+    },
+    "github.com/jackc/pgpassfile": {
+      "h1": "h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=",
+      "license_sha256": {
+        "LICENSE": "adb1663fda031df8f4344aa68f299fd87d80353e31339406742ded21dae65702"
+      },
+      "version": "v1.0.0"
+    },
+    "github.com/jackc/pgservicefile": {
+      "h1": "h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=",
+      "license_sha256": {
+        "LICENSE": "fc505773403fe869ed64cc2235cdd13988a427bb7e3a7e7004a3f4b27420f8fc"
+      },
+      "version": "v0.0.0-20240606120523-5a60cdf6a761"
+    },
+    "github.com/jackc/pgx/v5": {
+      "h1": "h1:VhSvgU2jSli8o3AqIEOTJr7rZwAEUVo4E4XhR94Zfr0=",
+      "license_sha256": {
+        "LICENSE": "467f95e074fe23079a5623ed652619682692041b8551da27e3c2ddb9659a1507"
+      },
+      "version": "v5.10.0"
+    },
+    "github.com/jackc/puddle/v2": {
+      "h1": "h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo=",
+      "license_sha256": {
+        "LICENSE": "2d50e98a4900b4d6457a38d39c1432fdc156fc2f7b365f2e33ec9344acbb0057"
+      },
+      "version": "v2.2.2"
+    },
+    "github.com/mdlayher/genetlink": {
+      "h1": "h1:KdrNKe+CTu+IbZnm/GVUMXSqBBLqcGpRDa0xkQy56gw=",
+      "license_sha256": {
+        "LICENSE.md": "fc7c6fc520ba7d8bded1f601c13ed3918709b13e8b45c37820fdeddaecc9992a"
+      },
+      "version": "v1.3.2"
+    },
+    "github.com/mdlayher/netlink": {
+      "h1": "h1:A1Cq6Ysb0GM0tpKMbdCXCIfBclan4oHk1Jb+Hrejirg=",
+      "license_sha256": {
+        "LICENSE.md": "fc7c6fc520ba7d8bded1f601c13ed3918709b13e8b45c37820fdeddaecc9992a"
+      },
+      "version": "v1.7.3-0.20250113171957-fbb4dce95f42"
+    },
+    "github.com/mdlayher/socket": {
+      "h1": "h1:VZaqt6RkGkt2OE9l3GcC6nZkqD3xKeQLyfleW/uBcos=",
+      "license_sha256": {
+        "LICENSE.md": "7ac20f598f63dfd35c7c6c3844073af0bebfa436cfe58b91af9ac17cd727ea42"
+      },
+      "version": "v0.5.1"
+    },
+    "github.com/pelletier/go-toml/v2": {
+      "h1": "h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0t5Ec4=",
+      "license_sha256": {
+        "LICENSE": "26844e4b53c5adec04e557fd7dfef281cc0205a7d355626b1c68b778b99e9e7b"
+      },
+      "version": "v2.2.4"
+    },
+    "github.com/redis/go-redis/v9": {
+      "h1": "h1:WZ9a1QO2mkLFLYyQ1IPFvS4xBuCuZy9eXtIxppdj/Z0=",
+      "license_sha256": {
+        "LICENSE": "a3a7dff87da3927db65cb4c87b1cfbc96ca2755704461a485d457be7ae300a86"
+      },
+      "version": "v9.24.1"
+    },
+    "github.com/vishvananda/netlink": {
+      "h1": "h1:3AEMt62VKqz90r0tmNhog0r/PpWKmrEShJU0wJW6bV0=",
+      "license_sha256": {
+        "LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
+      },
+      "version": "v1.3.1"
+    },
+    "github.com/vishvananda/netns": {
+      "h1": "h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zdEY=",
+      "license_sha256": {
+        "LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe"
+      },
+      "version": "v0.0.5"
+    },
+    "go.uber.org/atomic": {
+      "h1": "h1:BvcXdFKuviU4fTL/f+SxdQ5qJX/Jix8pAkgdUcb3XOE=",
+      "license_sha256": {
+        "LICENSE.txt": "edbb5a4d165ac69376c765b551c0662ff42bea87e1f1eda85f42ac90c34b09d0"
+      },
+      "version": "v1.12.0"
+    },
+    "golang.org/x/crypto": {
+      "h1": "h1:3ZVCjf8Ggz7zneR/EHRVx68Ctf+2pmIMP2UFhh9cC6M=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "version": "v0.57.0"
+    },
+    "golang.org/x/net": {
+      "h1": "h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "version": "v0.60.0"
+    },
+    "golang.org/x/sync": {
+      "h1": "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "version": "v0.23.0"
+    },
+    "golang.org/x/sys": {
+      "h1": "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "version": "v0.50.0"
+    },
+    "golang.org/x/text": {
+      "h1": "h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI=",
+      "license_sha256": {
+        "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      "version": "v0.42.0"
+    },
+    "golang.zx2c4.com/wireguard/wgctrl": {
+      "h1": "h1:3GDAcqdIg1ozBNLgPy4SLT84nfcBjr6rhGtXYtrkWLU=",
+      "license_sha256": {
+        "LICENSE.md": "e386a66ee99a45d00b07eb636c934bfb5d3c34b580b9404aaae8a9135ee400f7"
+      },
+      "version": "v0.0.0-20241231184526-a9ab2273dd10"
+    },
+    "google.golang.org/genproto/googleapis/rpc": {
+      "h1": "h1:b0xCahf3FK2m2Cv0p4vTozGPWncCvLfwV86UNg8xWU8=",
+      "license_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "version": "v0.0.0-20260921155816-b14227669459"
+    },
+    "google.golang.org/grpc": {
+      "h1": "h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=",
+      "license_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "version": "v1.86.0"
+    },
+    "google.golang.org/protobuf": {
+      "h1": "h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=",
+      "license_sha256": {
+        "LICENSE": "4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20"
+      },
+      "version": "v1.36.12"
+    }
+  },
+  "limits": "Module-level source evidence and direct ELF NEEDED only. Native code, standard library, plugins, transitive libraries and individual source file notices require separate review. No licensing determination.",
+  "pin_file": "MODULES.txt",
+  "pin_sha256": "96bc69a51f29816c0b80def0c39fafedc8dee98d5ebf35c6724644a4040c2386"
+}
