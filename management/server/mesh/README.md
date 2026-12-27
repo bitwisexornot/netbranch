@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/README.md|rev 5.0.0 -->
+<!-- README.md|management/server/mesh/README.md|rev 5.0.1 -->
 # NetBranch 5.0 coordinator and Site Manager
 
 This is a fresh installation profile. Keep existing installations, databases,
@@ -329,6 +329,27 @@ TCP 22 with an empty certificate ID and retains its OS authentication.
    draining sites cannot resume through a receipt. A receipt records the
    station's report of application. Independently check routes, Unbound,
    service availability and the return path before admitting traffic.
+
+### Rotate an unattended credential
+
+For the same installation, commission a different credential UUID at the
+same WAVE issuer with the existing credential as its explicit predecessor.
+Advance the revision by exactly one. Preserve the subject, attestation key,
+scope and both endpoint keys. Keep the predecessor enabled and valid until
+the successor connects. A separately commissioned root for that scope or
+a second successor is invalid. This change requires paired authorities with
+predecessor enforcement on fresh stores. It adds no operator SQL privileges.
+
+Change the protected agent credential ID and revision together. Preserve the
+agent's enrollment record and identity. On the first approved
+`machine_connect`, WAVE retires the predecessor. The coordinator checks the
+current registration, actor, sequence and history, advances the revocation
+floor, records the new credential, and replaces the grant in one transaction.
+An ambiguous response requires the same operation and a fresh WAVE check.
+Recovery cannot extend a committed cutoff. A disabled machine, replaced
+installation or changed key requires a separate commissioning decision.
+Stations require a new signed and approved `gateway.verify` for the new
+generation before forwarding resumes.
 
 ### Authenticated plans and withdrawal
 

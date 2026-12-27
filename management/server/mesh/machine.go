@@ -1,4 +1,4 @@
-// machine.go|management/server/mesh/machine.go|rev 5.0.0
+// machine.go|management/server/mesh/machine.go|rev 5.0.1
 package mesh
 
 import (
@@ -16,6 +16,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
+	"github.com/jackc/pgx/v5"
 )
 
 // Credential carries a proof from a preregistered endpoint. Only public
@@ -278,8 +279,23 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 		return empty, ErrUnavailable
 	}
 	defer tx.Rollback(ctx)
+	grant, e := bindMachineTx(ctx, tx, p, a, r, state, evidence, wg, address)
+	if e != nil {
+		return empty, e
+	}
+	if e = commit(ctx, tx); e != nil {
+		return empty, e
+	}
+	if grant.Cutoff <= time.Now().UnixMilli() {
+		return empty, ErrUnknown
+	}
+	return grant, nil
+}
+
+func bindMachineTx(ctx context.Context, tx pgx.Tx, p Credential, a Authority, r machineRequest, state machineState, evidence, wg, address string) (network.PeerGrant, error) {
+	var empty network.PeerGrant
 	var generation, until int64
-	e = tx.QueryRow(ctx, `SELECT generation FROM mesh.network WHERE singleton FOR UPDATE`).Scan(&generation)
+	e := tx.QueryRow(ctx, `SELECT generation FROM mesh.network WHERE singleton FOR UPDATE`).Scan(&generation)
 	if e != nil {
 		return empty, dbError(e)
 	}
@@ -299,14 +315,11 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 		return empty, ErrDenied
 	}
 	cred := exchange.Hash(a.ID, p.CredentialID, p.Subject, r.Proof, r.Scope)
+	actor := exchange.Hash(a.ID, a.OrgID, p.Subject)
 	args := []any{p.MachineID, a.ID, p.SiteID, p.PeerID, cred, evidence, state.Sequence, time.UnixMilli(cutoff), p.Revision}
 	if p.Action == "machine_enroll" {
 		_, e = tx.Exec(ctx, `INSERT INTO mesh.machine(machine_id,authority_id,site_id,peer_id,credential_sha256,approval_sha256,sequence,cutoff,generation)
   VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid,$5,$6,$7,$8,$9)`, args...)
-		if e != nil {
-			return empty, dbError(e)
-		}
-		_, e = tx.Exec(ctx, `INSERT INTO mesh.credential_history(credential_sha256,machine_id,generation) VALUES($1,$2::text::uuid,$3)`, cred, p.MachineID, p.Revision)
 		if e != nil {
 			return empty, dbError(e)
 		}
@@ -318,14 +331,37 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 	if e != nil {
 		return empty, dbError(e)
 	}
-	if row.RowsAffected() != 1 {
-		return empty, ErrConflict
+	rotated := row.RowsAffected() == 0
+	if rotated {
+		if p.Action != "machine_connect" || p.Revision < 2 {
+			return empty, ErrConflict
+		}
+		if e = checkRotationBinding(ctx, tx, p, r, wg); e != nil {
+			return empty, e
+		}
+		row, e = tx.Exec(ctx, rotateMachineSQL, append(args, actor, wg)...)
+		if e != nil {
+			return empty, dbError(e)
+		}
+		if row.RowsAffected() != 1 {
+			// A reply can be lost after the Management commit. A fresh signed
+			// check can recover only that exact, still-live operation.
+			return recoverRotation(ctx, tx, p, r, state, actor, cred, wg, address, cutoff)
+		}
 	}
-	_, e = tx.Exec(ctx, `UPDATE mesh.network_grant SET terminal=true WHERE peer_id=$1::text::uuid AND NOT terminal`, p.PeerID)
+	if rotated || p.Action == "machine_enroll" {
+		_, e = tx.Exec(ctx, `INSERT INTO mesh.credential_history(credential_sha256,machine_id,generation) VALUES($1,$2::text::uuid,$3)`, cred, p.MachineID, p.Revision)
+		if e != nil {
+			return empty, dbError(e)
+		}
+	}
+	row, e = tx.Exec(ctx, `UPDATE mesh.network_grant SET terminal=true WHERE peer_id=$1::text::uuid AND NOT terminal`, p.PeerID)
 	if e != nil {
 		return empty, dbError(e)
 	}
-	actor := exchange.Hash(a.ID, a.OrgID, p.Subject)
+	if rotated && row.RowsAffected() != 1 {
+		return empty, ErrConflict
+	}
 	_, e = tx.Exec(ctx, `INSERT INTO mesh.network_grant(authority_id,org_id,actor_ref,generation,peer_id,wireguard_key,issued_at,cutoff,operation_id)
  VALUES($1::text::uuid,$2::text::uuid,$3,$4::text::uuid,$5::text::uuid,$6,$7,$8,$9::text::uuid)`,
 		a.ID, a.OrgID, actor, state.Decision, p.PeerID, wg, time.UnixMilli(state.Issued), time.UnixMilli(cutoff), p.OperationID)
@@ -342,12 +378,6 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 	approved.Params.ProofDigest = state.Hash
 	if e = receipt(ctx, tx, i, approved, nil, generation, b); e != nil {
 		return empty, e
-	}
-	if e = commit(ctx, tx); e != nil {
-		return empty, e
-	}
-	if cutoff <= time.Now().UnixMilli() {
-		return empty, ErrUnknown
 	}
 	return network.PeerGrant{PeerID: p.PeerID, Generation: state.Decision, Address: address, Cutoff: cutoff}, nil
 }
