@@ -1,4 +1,4 @@
-# contracts_test.py|tests/integration/native/contracts_test.py|rev 5.0.0
+# contracts_test.py|tests/integration/native/contracts_test.py|rev 5.0.1
 """Exercise comparison and pin handling without invoking a generator."""
 import importlib.util
 from pathlib import Path
@@ -48,6 +48,27 @@ class ContractComparison(unittest.TestCase):
     def test_missing_output(self):
         (self.folder / "daemon.pb.go").unlink()
         self.assertRaises(ValueError, self.compare)
+
+    def test_old_output_in_stage(self):
+        self.initial = contracts.manifest(self.root)
+        self.assertRaises(ValueError, self.compare)
+
+    def test_unreviewed_output(self):
+        outputs = self.compare()
+        pins = {str(contracts.CLIENT / key): value for key, value in outputs.items()}
+        (self.folder / "daemon.pb.go").write_bytes(b"wrong")
+        self.assertEqual(set(contracts.reviewed_family(contracts.CLIENT, {}, self.compare(), pins)),
+                         {"client/proto/daemon.pb.go"})
+
+    def test_untrusted_protoc_never_runs(self):
+        from unittest.mock import patch
+        compiler = self.root / "bin/protoc"
+        compiler.parent.mkdir()
+        compiler.write_bytes(b"unexpected")
+        with patch.object(contracts, "run", side_effect=AssertionError("ran untrusted tool")):
+            info = contracts.inspect_tools(self.root, {"bin/protoc": "0" * 64})
+        self.assertFalse(info["bin/protoc"]["digest_approved"])
+        self.assertNotIn("observed", info["bin/protoc"])
 
     def test_symlink(self):
         (self.root / "link").symlink_to(self.source)

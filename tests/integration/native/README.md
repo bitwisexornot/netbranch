@@ -1,4 +1,4 @@
-<!-- README.md|tests/integration/native/README.md|rev 5.0.0 -->
+<!-- README.md|tests/integration/native/README.md|rev 5.0.1 -->
 
 # Two native builds on Debian 13 amd64
 
@@ -47,41 +47,63 @@ and deployment configuration have no role in this build.
 
 ## Retained generators
 
-From the checkout root, verify each retained generator family on a
-disconnected build host with a complete, immutable tool directory and a
-populated module cache. Keep this work in the host build lane. The legacy
-shell scripts install Go tools and are unsuitable for this offline step.
+Run these steps at the repository root on Linux amd64. The connected
+step needs Go 1.26.12, Python 3.11 or later, curl and a **new** absolute
+directory outside the checkout. Use one host build lane. No service,
+database or guest is needed for these checks.
 
 ```bash
+set -eu
 d=tests/integration/native
-python3 -IB "$d/contracts_test.py"
-python3 -IB "$d/contracts.py" /approved/tools > /tmp/bindings-inventory.json
-python3 -IB "$d/contracts.py" /approved/tools --pins /approved/reviewed.json
+tools=/srv/build/netbranch-5-bindings
+python3 -IB "$d/prepare-contracts.py" "$tools"
 ```
 
-The first inventory records inputs and checks tool metadata without
-generating files. Its expected exit code is 2. Run the second command
-with reviewed pins when the toolchain is available. Exit 0 means all
-three families reproduced their checked-in outputs twice. Exit 1 means
-an error or a comparison failure. Exit 2 means at least one family
-remains unverified. Review each family's status even when another fails.
+Preparation fetches the [protoc 33.1 archive](https://github.com/protocolbuffers/protobuf/releases/tag/v33.1),
+checks the published SHA-256 before extraction and installs four Go
+commands at explicit module versions. It uses the public Go module proxy
+and checksum database. A fresh module cache under `tools/mod` records the
+required archives and module metadata. The alpha build selects only the
+generator package, excluding runtime code that embeds the previous bundle.
+Keep the entire prepared directory together. The compiler and plugins
+are build tools and stay out of the six packages.
 
-The pin file is a flat JSON object mapping paths to 64 lowercase SHA-256
-hex digits. Use tool-relative names from `tools` such as `bin/protoc`
-and `include/google/protobuf/descriptor.proto`. Use repository-relative
-names from each family's `inputs_sha256` and prefix its `outputs_sha256`
-names with that family's directory, such as `client/proto/daemon.pb.go`.
-Include both alpha generator source files, the module manifests and all
-alpha YAML inputs. Obtain pins from a reviewed checkout and approved
-toolchain. The inventory under test cannot grant approval to itself.
+| Family | Required tools | Outputs |
+| --- | --- | --- |
+| Stable HTTP | [oapi-codegen v2.7.1](https://github.com/oapi-codegen/oapi-codegen/releases/tag/v2.7.1) | Go types |
+| Alpha HTTP | [Mage v1.17.2](https://pkg.go.dev/github.com/magefile/mage@v1.17.2) and [libopenapi v0.41.2](https://pkg.go.dev/github.com/pb33f/libopenapi@v0.41.2) from the project module graph | YAML bundle and Go types |
+| Client daemon | protoc 33.1, matching descriptor, duration and timestamp imports, [protoc-gen-go v1.36.6](https://pkg.go.dev/google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6), [protoc-gen-go-grpc v1.6.1](https://pkg.go.dev/google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.1), [protoc-gen-grpc-gateway v2.26.3](https://pkg.go.dev/github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.26.3) | Protobuf, gRPC and gateway Go bindings |
 
-The stable HTTP model needs oapi-codegen v2.7.1. The alpha generator uses
-Mage v1.17.2, libopenapi v0.41.2 and their transitive sources. The daemon
-uses protoc 33.1, the matching standard includes, protoc-gen-go v1.36.6,
-protoc-gen-go-grpc v1.6.1 and protoc-gen-grpc-gateway v2.26.3.
-The separate Management plugin pair cannot regenerate the daemon family.
-The comparison uses two fresh directories per family and rejects changed
-inputs, unexpected files, symlinks, missing files or output drift.
+The daemon's generated header uses the version string `v6.33.1` for
+the upstream 33.1 compiler. Management and proxy use a [separate toolchain](generators-06.json)
+with protoc 34.1, protoc-gen-go v1.26.0 and protoc-gen-go-grpc v1.1.0.
+The stable generator warns about limited OpenAPI 3.1 support. The comparison
+establishes reproducible bytes for this specification. Review new 3.1
+features separately before relying on them.
+
+On the offline host, use a fresh working copy of the prepared directory
+and a reviewed checkout. Keep the binaries and include files unchanged.
+Go needs write access to its build and module caches. Network module
+lookups, VCS acquisition and automatic toolchain downloads are disabled
+by the verifier. Skip legacy install scripts during verification.
+
+```bash
+set -eu
+d=tests/integration/native
+tools=/srv/build/netbranch-5-bindings
+python3 -IB "$d/contracts_test.py"
+python3 -IB "$d/contracts.py" "$tools" --pins "$d/contract-pins-07.json" > "$tools/report.json"
+cmp "$tools/report.json" "$d/contracts-07.json"
+```
+
+The verifier generates each family in two empty trees and compares
+each result with the checkout. Changed inputs, unexpected files, symlinks,
+missing files and byte drift fail verification. Exit 0 indicates a match,
+1 signals a failure and 2 means at least one family remains unverified.
+Omitting `--pins` runs inventory only and returns 2. Never use the inventory
+to approve its own hashes. Review changes to the [pins](contract-pins-07.json)
+against independent sources. The [supplier inventory](contract-suppliers-07.json)
+records Go module checksums, notice files and compiler provenance.
 
 ## Resolver revision
 

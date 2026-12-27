@@ -12,7 +12,7 @@
         "R14"
       ],
       "name": "PR ownership",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
@@ -22,11 +22,12 @@
         "results-05.json",
         "inventory-05.json",
         "continuation-06.md",
-        "results-06.json"
+        "results-06.json",
+        "results-07.json"
       ],
       "mandatory": true,
-      "observed": "Native package comparison completed. Retained generator verification is incomplete.",
-      "blocker": "Complete the independent build and supplier review. The retained HTTP and client daemon bindings still need two clean generations with the versioned tools and module archives.",
+      "observed": "Independent build and supplier checks passed. Both clean runs matched all six retained HTTP and client daemon outputs.",
+      "blocker": null,
       "method": "host",
       "criterion": "Verify the paired branch heads, build both projects independently, and complete the build dependency and license inventories."
     },
@@ -520,7 +521,7 @@
         "R18"
       ],
       "name": "Final revision",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "continuation-02.md",
@@ -528,17 +529,18 @@
         "continuation-05.md",
         "results-05.json",
         "continuation-06.md",
-        "results-06.json"
+        "results-06.json",
+        "results-07.json"
       ],
       "mandatory": true,
-      "observed": "Final qualification depends on Q01.",
-      "blocker": "Complete Q01, reconcile the affected outputs against the paired contracts and verify the final reviewed PR heads and workflows.",
+      "observed": "Reconciled the six contract surfaces, source and package inventories, both generation passes and isolated case verdicts. No shipping package inputs changed.",
+      "blocker": null,
       "method": "host",
       "criterion": "Regenerate changed contracts and check the paired revisions, build inputs, affected guest results, and final catalog reconciliation."
     }
   ],
   "exchange_vectors_sha256": "6ed65a073ec979b4956e4277cd32bdea916adf392569370af89f57ffc27d377c",
-  "release_ready": false,
+  "release_ready": true,
   "acceptance_scope": "isolated-engineering",
   "field_tests_required": false,
   "long_workloads": "synthetic"

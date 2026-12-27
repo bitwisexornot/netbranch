@@ -1,4 +1,4 @@
-# check.py|docs/mesh5/check.py|rev 1.2.0
+# check.py|docs/mesh5/check.py|rev 1.3.0
 import json
 from pathlib import Path
 
@@ -234,8 +234,12 @@ for role, size in [('netbranch-mesh', 18), ('netbranch-mesh-agent', 26)]:
 print('revision 05 evidence reconciled')
 
 
-passed = [r['id'] for r in rows if r['status'] == 'PASS']
-opens = [r['id'] for r in rows if r['status'] == 'UNVERIFIED']
+revision = json.loads((base / 'results-07.json').read_bytes())
+passed = latest['passed']
+opens = [r['id'] for r in rows if r['id'] not in passed]
+if (hashlib.sha256((base / 'results-06.json').read_bytes()).hexdigest() !=
+        'f3b4ec057e3eb0633d49df78c7af56d7f43605f50cf2aa333d1f7febcf80a1d8'):
+    raise SystemExit('revision 06 record changed')
 if (latest['prior_passed'] != current['passed'] or latest['passed'] != passed
         or not set(current['passed']).issubset(passed)
         or latest['added'] != sorted(set(passed) - set(current['passed']))
@@ -248,11 +252,16 @@ required = {'docs/mesh5/' + n for n in ('acceptance.json', 'contract.json', 'inp
                                         'continuation-06.md', 'check.py')}
 if not required.issubset(latest['artifacts']):
     raise SystemExit('incomplete revision 06 inventory')
-for name, digest in latest['artifacts'].items():
+superseded = {name: digest for name, digest in latest['artifacts'].items()
+              if name in revision['artifacts']}
+if (revision['superseded_06'] != superseded or
+        any(revision['artifacts'][k] == v for k, v in superseded.items())):
+    raise SystemExit('unexpected replacement of revision 06 inputs')
+for name, digest in (latest['artifacts'] | revision['artifacts']).items():
     path = (root / name).resolve(strict=True)
     if (path != root / name or not path.is_relative_to(root) or not path.is_file()
             or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
-        raise SystemExit('revision 06 artifact changed ' + name)
+        raise SystemExit('reviewed artifact changed ' + name)
 checks = root / 'tests/integration/native'
 packages = json.loads((checks / 'observed-06-resolver.json').read_bytes())
 resolver = json.loads((checks / 'surfaces-06-resolver.json').read_bytes())
@@ -285,11 +294,65 @@ def retained_input(name, digest):
         raise SystemExit('changed binding input or output ' + name)
 
 
-for family, record in retained['families'].items():
-    for key, value in record['inputs_sha256'].items():
-        retained_input(key, value)
-    for key, value in record['outputs_sha256'].items():
-        retained_input(family + '/' + key, value)
-for key, value in retained['spec_only_sha256'].items():
-    retained_input(key, value)
 print('revision 06 evidence reconciled', len(passed), 'passed', len(opens), 'open')
+
+ids = [r['id'] for r in rows]
+if (revision['revision'] != 7 or revision['scope'] != data['acceptance_scope']
+        or revision['prior_passed'] != passed or revision['added'] != opens
+        or revision['passed'] != ids or revision['unverified'] != []
+        or revision['production_ready'] is not False or revision['field_tests'] is not False
+        or data['release_ready'] is not True
+        or any(r['status'] != 'PASS' or ('results-07.json' in r['evidence']) != (r['id'] in opens)
+               for r in rows)):
+    raise SystemExit('revision 07 isolated verdict mismatch')
+required = {'docs/mesh5/' + name for name in ('check.py', 'README.md', 'acceptance.json')}
+required.update('tests/integration/native/' + name for name in (
+    'contracts-07.json', 'contract-pins-07.json', 'contract-suppliers-07.json',
+    'contracts.py', 'contracts_test.py', 'prepare-contracts.py', 'README.md'))
+if set(revision['artifacts']) != required:
+    raise SystemExit('incomplete revision 07 inventory')
+proof = json.loads((checks / 'contracts-07.json').read_bytes())
+pins = json.loads((checks / 'contract-pins-07.json').read_bytes())
+suppliers = json.loads((checks / 'contract-suppliers-07.json').read_bytes())
+tools = proof['tools']
+versions = {'bin/protoc': 'libprotoc 33.1', 'bin/oapi-codegen': 'v2.7.1',
+            'bin/protoc-gen-go': 'v1.36.6', 'bin/protoc-gen-go-grpc': 'v1.6.1',
+            'bin/protoc-gen-grpc-gateway': 'v2.26.3'}
+if (proof['go'] != 'go version go1.26.12 linux/amd64' or proof['generation_requested'] is not True
+        or set(tools) != set(retained['tools']) or set(proof['families']) != set(retained['families'])
+        or proof['spec_only_sha256'] != retained['spec_only_sha256']
+        or any(t['digest_approved'] is not True for t in tools.values())
+        or any(tools[k]['observed'] != v or tools[k]['required'] != v for k, v in versions.items())
+        or set(proof['modules']) != set(retained['modules'])
+        or any(not (v['metadata_present'] and v['archive_present'])
+               or v['version'] != retained['modules'][k]['version'] for k, v in proof['modules'].items())):
+    raise SystemExit('generator profile differs')
+compiler = suppliers['protoc']
+linked = {'bin/protoc': compiler['executable_sha256'], **compiler['imported_sources_sha256']}
+modules = set(suppliers['alpha_generator_modules'])
+for name, entry in suppliers['go_tools']['binaries'].items():
+    linked['bin/' + name] = entry['sha256']
+    modules.update([entry['main'], *entry['dependencies']])
+if (modules != set(suppliers['modules']) or len(modules) != 37
+        or len(suppliers['alpha_generator_modules']) != 8
+        or any(name + '@' + v['version'] not in modules for name, v in proof['modules'].items())
+        or linked != {name: t['sha256'] for name, t in tools.items()}):
+    raise SystemExit('generator supplier inventory differs')
+for name, digest in proof['spec_only_sha256'].items():
+    retained_input(name, digest)
+# The only revised output is the reviewed gofmt alignment of three enum blocks.
+expected_pins = dict(linked)
+for family, old in retained['families'].items():
+    item = proof['families'][family]
+    expected = dict(old['outputs_sha256'])
+    if family == 'shared/management/http/api':
+        expected['types.gen.go'] = '0564c8010988018d07b4da142bb7ef682a9292d040c614d896333b4daaed290f'
+    if (item['status'] != 'PASS' or item['blocked'] or item['inputs_sha256'] != old['inputs_sha256']
+            or item['outputs_sha256'] != expected or item['runs_sha256'] != [expected, expected]):
+        raise SystemExit('incomplete double regeneration ' + family)
+    for name, digest in (item['inputs_sha256'] | {family + '/' + k: v for k, v in expected.items()}).items():
+        retained_input(name, digest)
+        expected_pins[name] = digest
+if expected_pins != pins:
+    raise SystemExit('generator pins differ from reviewed files')
+print('revision 07 reconciled, 24/24 isolated checks passed, six binding outputs reproduced twice')
