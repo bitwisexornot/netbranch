@@ -1,0 +1,261 @@
+{
+  "change": "wave-mesh-5",
+  "component": "netbranch",
+  "base": "cfd09f381551bc56274c0974260c21f29b92cd57",
+  "tree": "2a6a8b8adcad880018dfff936a52379d102c7b93",
+  "contract": "netbranch-5.0",
+  "gates": [
+    {
+      "id": "Q01",
+      "requirements": [
+        "R01",
+        "R14"
+      ],
+      "name": "PR ownership",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q02",
+      "requirements": [
+        "R02",
+        "R18"
+      ],
+      "name": "Standalone install",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q03",
+      "requirements": [
+        "R11",
+        "R18"
+      ],
+      "name": "Empty stores",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q04",
+      "requirements": [
+        "R05",
+        "R07"
+      ],
+      "name": "Local users",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q05",
+      "requirements": [
+        "R05",
+        "R06",
+        "R07"
+      ],
+      "name": "Admin decisions",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q06",
+      "requirements": [
+        "R05",
+        "R06",
+        "R16"
+      ],
+      "name": "Issuer keys",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q07",
+      "requirements": [
+        "R16",
+        "R18"
+      ],
+      "name": "Native Exchange",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q08",
+      "requirements": [
+        "R10",
+        "R16"
+      ],
+      "name": "Withdrawals",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q09",
+      "requirements": [
+        "R03",
+        "R04"
+      ],
+      "name": "Site reachability",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q10",
+      "requirements": [
+        "R03",
+        "R08"
+      ],
+      "name": "Path changes",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q11",
+      "requirements": [
+        "R04",
+        "R08",
+        "R15"
+      ],
+      "name": "Coordinator failover",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q12",
+      "requirements": [
+        "R08",
+        "R15"
+      ],
+      "name": "Datastore failure",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q13",
+      "requirements": [
+        "R04",
+        "R10"
+      ],
+      "name": "Clients",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q14",
+      "requirements": [
+        "R02",
+        "R05",
+        "R09"
+      ],
+      "name": "Desktop",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q15",
+      "requirements": [
+        "R03",
+        "R09"
+      ],
+      "name": "Tunnel loss",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q16",
+      "requirements": [
+        "R06",
+        "R11",
+        "R13"
+      ],
+      "name": "Site lifecycle",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q17",
+      "requirements": [
+        "R12"
+      ],
+      "name": "Position",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q18",
+      "requirements": [
+        "R03",
+        "R12"
+      ],
+      "name": "Audio",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q19",
+      "requirements": [
+        "R11",
+        "R15",
+        "R18"
+      ],
+      "name": "Fleet updates",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q20",
+      "requirements": [
+        "R13",
+        "R14",
+        "R18"
+      ],
+      "name": "Package inventory",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q21",
+      "requirements": [
+        "R06",
+        "R16",
+        "R17"
+      ],
+      "name": "Steady state and bursts",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q22",
+      "requirements": [
+        "R08",
+        "R15",
+        "R16",
+        "R17"
+      ],
+      "name": "Overload and recovery",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q23",
+      "requirements": [
+        "R03",
+        "R04",
+        "R08",
+        "R17"
+      ],
+      "name": "Ordered paths",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "Q24",
+      "requirements": [
+        "R01",
+        "R14",
+        "R18"
+      ],
+      "name": "Final revision",
+      "status": "NOT_RUN",
+      "evidence": []
+    }
+  ]
+}
