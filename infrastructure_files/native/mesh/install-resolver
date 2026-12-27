@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-resolver|infrastructure_files/native/mesh/install-resolver|rev 5.0.0
+# install-resolver|infrastructure_files/native/mesh/install-resolver|rev 5.0.1
 # Fresh dedicated Debian guest only. Do not edit resolv.conf or replace unrelated zones.
 set -eu
 test "$(id -u)" = 0 && test "$#" -ge 1 || exit 2
@@ -23,6 +23,25 @@ if [ -e "$dir" ] || [ -L "$dir" ]; then
 else
     install -d -m0755 "$dir"
 fi
+# The static guard outlives the package. Its empty include directory
+# must exist before Unbound starts, even when all endpoints are disabled.
+policy=/etc/tmpfiles.d/netbranch-dns.conf
+if [ ! -d /etc/tmpfiles.d ]; then install -d -m0755 /etc/tmpfiles.d; fi
+test ! -L /etc/tmpfiles.d && test "$(stat -c %u /etc/tmpfiles.d)" = 0
+test -z "$(find /etc/tmpfiles.d -maxdepth 0 -perm /022 -print)"
+tmp=$(mktemp /etc/tmpfiles.d/.nb-XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+{
+    echo "# netbranch-dns.conf|/etc/tmpfiles.d/netbranch-dns.conf|rev 5.0.0"
+    echo "d $dir 0755 root root -"
+} >"$tmp"
+chmod 0644 "$tmp"
+if [ -e "$policy" ] || [ -L "$policy" ]; then
+    test ! -L "$policy" && test -f "$policy" && test "$(stat -c %u:%a "$policy")" = 0:644 && cmp -s "$tmp" "$policy" || exit 1
+else
+    ln -T "$tmp" "$policy"
+fi
+rm -f "$tmp"
 tmp=$(mktemp /etc/unbound/unbound.conf.d/.nb-XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 {

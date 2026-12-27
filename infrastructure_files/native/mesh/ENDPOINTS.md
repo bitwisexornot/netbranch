@@ -1,4 +1,4 @@
-<!-- ENDPOINTS.md|infrastructure_files/native/mesh/ENDPOINTS.md|rev 5.0.0 -->
+<!-- ENDPOINTS.md|infrastructure_files/native/mesh/ENDPOINTS.md|rev 5.0.1 -->
 
 # Dedicated Debian 13 endpoint
 
@@ -24,7 +24,11 @@ installer. The service does not install a default route or alter forwarding.
    approved underlay forwarders. Run `netbranch-mesh-resolver wavenet.lan` as root, replacing
    the sample argument with the approved private parent or parents. The
    helper creates `/etc/unbound/unbound.conf.d/netbranch.conf`, checks the
-   configuration, restarts Unbound and verifies the static zones. On Debian
+   configuration, restarts Unbound and verifies the static zones. It also
+   installs `/etc/tmpfiles.d/netbranch-dns.conf`. On each boot systemd
+   recreates the empty root-owned include directory before Unbound starts.
+   Keep this rule with the static parent zones even if all agents are
+   disabled or the package is removed. On Debian
    with AppArmor enabled it adds two read permissions to the local Unbound
    policy and reloads it. An existing differing file causes refusal. Run
    only before activating an endpoint. The helper leaves a failed

@@ -1,4 +1,4 @@
-// station_linux_test.go|client/internal/meshagent/station_linux_test.go|rev 5.0.0
+// station_linux_test.go|client/internal/meshagent/station_linux_test.go|rev 5.0.1
 //go:build linux && !android && integration
 
 package meshagent
@@ -81,6 +81,8 @@ type stationDecisions struct {
 	serial           uint64
 	pending          mesh.SignedTopology
 	applied          map[uint64]mesh.SignedTopology
+	leaves           map[int]stationLeaf
+	lan              *stationLAN
 }
 
 func (s *stationDecisions) execute(_ context.Context, r mesh.PeerRequest, k wgtypes.Key) (any, error) {
@@ -153,11 +155,20 @@ func (s *stationDecisions) execute(_ context.Context, r mesh.PeerRequest, k wgty
 // Use different leaf keys and host names, both pinned in the protected profile.
 func stationMember(t *testing.T, host string, port int, c profile, signer ed25519.PrivateKey, s *stationDecisions) ([]byte, func() func()) {
 	t.Helper()
-	public, key, e := ed25519.GenerateKey(rand.Reader)
-	stationMust(t, e)
-	leaf := &x509.Certificate{SerialNumber: big.NewInt(int64(port)), DNSNames: []string{host}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
-	der, e := x509.CreateCertificate(rand.Reader, leaf, leaf, public, key)
-	stationMust(t, e)
+	if s.leaves == nil {
+		s.leaves = map[int]stationLeaf{}
+	}
+	saved, exists := s.leaves[port]
+	if !exists {
+		public, key, e := ed25519.GenerateKey(rand.Reader)
+		stationMust(t, e)
+		leaf := &x509.Certificate{SerialNumber: big.NewInt(int64(port)), DNSNames: []string{host}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+		der, e := x509.CreateCertificate(rand.Reader, leaf, leaf, public, key)
+		stationMust(t, e)
+		saved = stationLeaf{key, der}
+		s.leaves[port] = saved
+	}
+	key, der := saved.Key, saved.DER
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), func() func() {
 		l, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 		stationMust(t, e)
@@ -178,7 +189,7 @@ func stationMember(t *testing.T, host string, port int, c profile, signer ed2551
 
 // The remote peer is a separate Linux network namespace with one veth
 // underlay and one WireGuard endpoint. Neither side needs a default route.
-func stationRemote(t *testing.T, local wgtypes.Key) (wgtypes.Key, *net.UDPConn) {
+func stationRemote(t *testing.T, local wgtypes.Key, lan *stationLAN) (wgtypes.Key, *net.UDPConn) {
 	t.Helper()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -218,10 +229,17 @@ func stationRemote(t *testing.T, local wgtypes.Key) (wgtypes.Key, *net.UDPConn) 
 	wg, e := wgctrl.New()
 	stationMust(t, e)
 	defer wg.Close()
+	allowed := []net.IPNet{*address(overlayLocal, 32)}
+	if lan != nil {
+		allowed = append(allowed, *address("172.29.1.0", 24))
+	}
 	port := stationPort
-	stationMust(t, wg.ConfigureDevice("nb4peer", wgtypes.Config{PrivateKey: &private, ListenPort: &port, Peers: []wgtypes.PeerConfig{{PublicKey: local, AllowedIPs: []net.IPNet{*address(overlayLocal, 32)}}}}))
+	stationMust(t, wg.ConfigureDevice("nb4peer", wgtypes.Config{PrivateKey: &private, ListenPort: &port, Peers: []wgtypes.PeerConfig{{PublicKey: local, AllowedIPs: allowed}}}))
 	stationMust(t, h.LinkSetUp(link))
 	stationMust(t, h.RouteAdd(&netlink.Route{LinkIndex: link.Attrs().Index, Dst: address(overlayLocal, 32), Scope: netlink.SCOPE_LINK}))
+	if lan != nil {
+		lan.remote(t, h, link)
+	}
 	listener, e := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(overlayPeer)})
 	stationMust(t, e)
 	t.Cleanup(func() { _ = listener.Close() })
@@ -230,9 +248,11 @@ func stationRemote(t *testing.T, local wgtypes.Key) (wgtypes.Key, *net.UDPConn) 
 
 func (s *stationDecisions) setup(t *testing.T) *net.UDPConn {
 	t.Helper()
-	raw, e := exec.Command("/usr/bin/netbranch-mesh-agent", "-config", stationConfig, "-action", "init").Output()
-	stationMust(t, e)
-	stationMust(t, json.Unmarshal(raw, &s.registration))
+	if s.registration == nil {
+		raw, e := exec.Command("/usr/bin/netbranch-mesh-agent", "-config", stationConfig, "-action", "init").Output()
+		stationMust(t, e)
+		stationMust(t, json.Unmarshal(raw, &s.registration))
+	}
 	key, e := hex.DecodeString(s.registration["wireguard_key"])
 	stationMust(t, e)
 	if len(key) != 32 {
@@ -247,7 +267,7 @@ func (s *stationDecisions) setup(t *testing.T) *net.UDPConn {
 	s.attempts = map[string]bool{}
 	s.applied = map[uint64]mesh.SignedTopology{}
 	s.remoteID = stationID(t)
-	remote, listener := stationRemote(t, s.caller)
+	remote, listener := stationRemote(t, s.caller, s.lan)
 	site := func(i int, id, gateway, installation, overlay string, wire wgtypes.Key) mesh.Site {
 		slug := fmt.Sprintf("station%d", i)
 		return mesh.Site{ID: id, Slug: slug, Label: slug, LocationLabel: "synthetic", EntryOrigin: "https://" + slug + ".example.org",
@@ -282,9 +302,25 @@ func TestInstalledStation(t *testing.T) {
 	stationMust(t, e)
 	c := profile{Contract: mesh.Contract, Version: mesh.SchemaVersion, Role: p.name, Location: "station test", Network: stationID(t), Cluster: stationID(t), Authority: stationID(t), Site: stationID(t),
 		HA: true, Origins: []string{"https://arm-a.mesh.test:54001", "https://arm-b.mesh.test:54002"}, CA: "/etc/netbranch/station-test.pem", Management: base64.StdEncoding.EncodeToString(public), Interface: "nb4station", MTU: 1380, Port: stationPort, Attempt: 5000, Refresh: 8000, Credential: stationID(t), Subject: stationID(t), Revision: 1}
-	for _, path := range []string{stationConfig, p.state, p.runtime, c.CA} {
-		if _, e := os.Lstat(path); !os.IsNotExist(e) {
-			t.Fatal("refusing occupied station", path)
+
+	stage := *stationBoot
+	if stage != "" && stage != "prepare" && stage != "resume" {
+		t.Fatal("unknown station boot stage")
+	}
+	var prior stationRecord
+	if stage == "resume" {
+		prior = loadStationRecord(t)
+		c, _, e = p.load()
+		stationMust(t, e)
+		signer = prior.Signer
+		if c.CA != "/etc/netbranch/station-test.pem" || c.Interface != "nb4station" || c.Management != base64.StdEncoding.EncodeToString(signer.Public().(ed25519.PublicKey)) {
+			t.Fatal("different coordinator")
+		}
+	} else {
+		for _, path := range []string{stationConfig, p.state, p.runtime, c.CA} {
+			if _, e := os.Lstat(path); !os.IsNotExist(e) {
+				t.Fatal("refusing occupied station", path)
+			}
 		}
 	}
 	for _, host := range []string{"arm-a.mesh.test", "arm-b.mesh.test"} {
@@ -294,14 +330,40 @@ func TestInstalledStation(t *testing.T) {
 		}
 	}
 	s := &stationDecisions{c: c}
+	if stage == "resume" {
+		s.registration = prior.Registration
+		s.leaves = prior.Leaves
+		s.serial = prior.Serial
+		s.enrolled = true
+		s.lan = newStationLAN(t)
+	}
 	remote := s.setup(t)
+	if stage == "prepare" {
+		s.measureMargin(t)
+	}
+	if stage == "resume" {
+		// Both coordinators are still offline. A positive map, route or
+		// forwarded answer here would have survived a machine restart.
+		for _, path := range []string{p.runtime + "/network.json", "/run/netbranch-dns/active.conf", "/sys/class/net/" + c.Interface} {
+			if _, err := os.Lstat(path); !os.IsNotExist(err) {
+				t.Fatal("positive publication before admission", path)
+			}
+		}
+		s.lan.resolve(t, false)
+		t.Log("STATION_COLD isolated before coordinator startup, private name denied")
+	}
 	caA, startA := stationMember(t, "arm-a.mesh.test", 54001, c, signer, s)
 	caB, startB := stationMember(t, "arm-b.mesh.test", 54002, c, signer, s)
-	stationMust(t, write(c.CA, append(caA, caB...), 0644, true, 0))
-	stationMust(t, save(stationConfig, c, true))
+	if stage != "resume" {
+		stationMust(t, write(c.CA, append(caA, caB...), 0644, true, 0))
+		stationMust(t, save(stationConfig, c, true))
+	}
 	// Remove only the two files we created. The stopped unit leaves its
 	// checkpoint intact for inspection. Another role may then be tested.
 	t.Cleanup(func() {
+		if stage == "prepare" && !t.Failed() {
+			return
+		}
 		stationMust(t, os.Remove(stationConfig))
 		stationMust(t, os.Remove(c.CA))
 	})
@@ -368,8 +430,21 @@ func TestInstalledStation(t *testing.T) {
 		stationMust(t, e)
 		return snap, link.Index
 	}
-	service("start")
-	a, index := installed("A", 0, 0)
+	if stage == "resume" {
+		service("is-enabled")
+		service("is-active")
+	} else {
+		service("start")
+	}
+	a, index := installed("A", 0, prior.Serial)
+	if stage == "resume" {
+		id, e := bootID(s.registration["installation_id"])
+		stationMust(t, e)
+		if a.Session.BootID != id || id == prior.Boot || a.Session.SessionID == prior.Session || a.GrantGeneration == prior.Grant {
+			t.Fatal("reused authority on reboot")
+		}
+		t.Log("STATION_BOOT_PASS enabled service, same identity, new boot, session and grant")
+	}
 	client, e := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(overlayLocal)}, remote.LocalAddr().(*net.UDPAddr))
 	stationMust(t, e)
 	defer client.Close()
@@ -413,6 +488,16 @@ func TestInstalledStation(t *testing.T) {
 		t.Log("STATION UDP round trip", label)
 	}
 	exchange("A", true)
+	if stage == "prepare" {
+		service("stop")
+		service("enable")
+		saveStationRecord(t, stationRecord{Registration: s.registration, Leaves: s.leaves, Signer: signer, Serial: a.Plan.Serial, Boot: a.Session.BootID, Session: a.Session.SessionID, Grant: a.GrantGeneration})
+		t.Log("STATION_ENROLLED boot fixture ready")
+		return
+	}
+	if s.lan != nil {
+		s.lan.check(t, "A")
+	}
 	stopA()
 	exchange("A-down", true)
 	b, nextIndex := installed("B", 1, a.Plan.Serial)
@@ -420,6 +505,9 @@ func TestInstalledStation(t *testing.T) {
 		t.Fatal("incorrect handoff")
 	}
 	exchange("B", true)
+	if s.lan != nil {
+		s.lan.check(t, "B")
+	}
 	stopB()
 	// Trigger a fresh attempt explicitly while the current lease has time left.
 	var response bytes.Buffer
@@ -453,6 +541,9 @@ func TestInstalledStation(t *testing.T) {
 		}
 	}
 	withdrawn()
+	if s.lan != nil {
+		s.lan.denied(t, "expiry")
+	}
 	startA()
 	recovered, _ := installed("recovered-A", 0, b.Plan.Serial)
 	if recovered.Session != b.Session || recovered.GrantGeneration == b.GrantGeneration {
@@ -461,6 +552,9 @@ func TestInstalledStation(t *testing.T) {
 	exchange("recovered-A", true)
 	service("stop")
 	withdrawn()
+	if s.lan != nil {
+		stationQuota(t, p.state)
+	}
 	c.Revision++
 	c.Credential = stationID(t)
 	s.mu.Lock()
@@ -474,6 +568,43 @@ func TestInstalledStation(t *testing.T) {
 		t.Fatal("restart reused authority or lost boot binding")
 	}
 	exchange("rotated", true)
+	if s.lan != nil {
+		s.lan.check(t, "rotated")
+		free := stationFill(t, p.state)
+		s.mu.Lock()
+		count := len(s.attempts)
+		s.mu.Unlock()
+		response.Reset()
+		if p.control("connect", "", "", nil, &response) == nil {
+			t.Fatal("renewal succeeded without storage")
+		}
+		end := time.Now().Add(8 * time.Second)
+		for {
+			result, e := exec.Command("systemctl", "show", stationUnit, "-p", "Result", "--value").Output()
+			stationMust(t, e)
+			if strings.TrimSpace(string(result)) == "exit-code" {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatal("storage failure did not stop service", string(result))
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		withdrawn()
+		s.lan.denied(t, "ENOSPC")
+		service("stop")
+		s.mu.Lock()
+		observed := len(s.attempts)
+		s.mu.Unlock()
+		if count != observed {
+			t.Fatal("sent proof before persisting operation")
+		}
+		free()
+		service("start")
+		installed("storage-recovered", 0, rotated.Plan.Serial)
+		exchange("storage-recovered", true)
+		t.Log("STATION_STORAGE_PASS ENOSPC before proof, service failed closed and recovered")
+	}
 	s.mu.Lock()
 	s.denied = true
 	attempts := len(s.attempts)
@@ -486,10 +617,48 @@ func TestInstalledStation(t *testing.T) {
 		return !v.Installed && v.State == "authorization_denied" && v.NextProbe == 0 && v.Pending == ""
 	})
 	withdrawn()
+	if s.lan != nil {
+		s.lan.denied(t, "revocation")
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.attempts) != attempts+1 || len(s.applied) != attempts {
 		t.Fatal("attempt or receipt mismatch")
 	}
 	t.Logf("STATION_PASS receipts=%d attempts=%d", len(s.applied), len(s.attempts))
+}
+
+// Sweep every possible millisecond of a one-second plan timestamp
+// for a two-second machine decision. This is a deterministic bound on
+// usable time, separate from the longer emulated network exercise.
+func (s *stationDecisions) measureMargin(t *testing.T) {
+	t.Helper()
+	floor := time.Now().Truncate(time.Second)
+	shortest, longest := 2*time.Second, time.Duration(0)
+	var before, after int
+	for i := 0; i < 1000; i++ {
+		issued := floor.Add(time.Duration(i) * time.Millisecond)
+		expires := issued.Add(2 * time.Second)
+		self := mesh.Attachment{ID: s.registration["gateway_id"], SiteID: s.c.Site, Key: s.caller.String(), Address: netip.MustParseAddr(overlayLocal), Role: mesh.Station, GrantUntil: expires, CertificateUntil: expires}
+		p, e := s.network.Plan(issued, uint64(i+1), s.c.MTU, expires, self, nil)
+		stationMust(t, e)
+		stop := time.Unix(refreshCutoff(p), 0).Add(-250 * time.Millisecond)
+		remaining := stop.Sub(issued)
+		if remaining <= 0 || stop.After(expires) || p.Deadline != expires.Unix() {
+			t.Fatal("decision exceeded or lost its cutoff")
+		}
+		shortest = min(shortest, remaining)
+		longest = max(longest, remaining)
+		// Compare a fixed one-second install cost at every phase. Equality
+		// with the cutoff is outside the admissible interval.
+		if issued.Add(time.Second).Before(stop) {
+			before++
+		} else {
+			after++
+		}
+	}
+	if shortest != 751*time.Millisecond || longest != 1750*time.Millisecond || before != 750 || after != 250 {
+		t.Fatal("unexpected two-second decision margins", shortest, longest, before, after)
+	}
+	t.Logf("STATION_MARGIN samples=1000 budget=2s usable=%v..%v after_1s=%d expired_by_1s=%d", shortest, longest, before, after)
 }

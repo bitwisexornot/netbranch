@@ -1,4 +1,4 @@
-<!-- STATION_TEST.md|client/internal/meshagent/STATION_TEST.md|rev 5.0.0 -->
+<!-- STATION_TEST.md|client/internal/meshagent/STATION_TEST.md|rev 5.0.1 -->
 
 # Installed station renewal and cutoff
 
@@ -13,6 +13,8 @@ test during the same build window.
 ```sh
 go test -p 3 -mod=readonly -tags integration -c -o /absolute/staging/station.test ./client/internal/meshagent
 ```
+
+## Single boot
 
 In the guest, install the matching package, verify its SHA-256 manifest
 and provision Unbound for `wavenet.lan` as described in
@@ -51,3 +53,69 @@ registration or rotation transaction, or a machine reboot. The remote
 endpoint is a kernel WireGuard peer in a second network namespace.
 Traffic checks cover the directly addressed overlay endpoints. LAN
 forwarding, external services and negotiated relay paths remain separate.
+
+## Unattended second boot and forwarded service tests
+
+Use a separate, fresh systemd guest and the same package, manifest,
+Unbound setup and reserved address ranges. Give QEMU a disposable,
+writable snapshot that survives reset. Permit the virtual machine to
+reboot and disable any first-boot image customization on subsequent
+boots. Keep both boots isolated with no default route, a persistent
+loopback resolver in `/etc/resolv.conf` and no existing endpoint state.
+Run these commands as root inside the guest after installing the
+package. Supply the newly compiled `station.test` and the
+[guest driver](station-reboot) from this directory.
+
+```sh
+install -d -m 0700 /opt/station
+install -m 0700 station.test station-reboot /opt/station/
+install -m 0600 /dev/null /opt/station/.disposable
+bash /opt/station/station-reboot prepare
+```
+
+This driver reboots and then powers off the guest. It writes disposable
+service configuration, entries in `/etc/hosts`, IPv4 forwarding policy,
+an enabled observation unit and a root-only coordinator fixture in
+`/root/station-boot.json`. Keep the entire disk inside the test boundary
+and discard it afterwards. Never reuse the synthetic identities or
+export the fixture. The first boot enrolls the agent and verifies its
+first signed topology and UDP echo. The test stops the unit and enables
+it for startup. On the next boot the observer makes no start or connect
+request before it reads a fresh installed map. It verifies the running
+unit, installation credentials, serial progression, a different kernel
+boot identity and a new session and grant. The second simulated site
+gets a fresh peer key on this boot.
+
+Require all of the following on the serial console.
+
+- `STATION_MARGIN` reports the signed plan's two-second decision window for
+  all 1,000 issuance millisecond offsets. The usable time excludes the
+  fraction lost when the deadline is rounded down to a whole second and
+  the 250 ms kernel reserve. The check models a one-second install cost
+  separately from the packet exercise. It measures no production latency.
+- `STATION_ENROLLED`, `STATION_REBOOT`, `STATION_COLD`, then
+  `STATION_BOOT_PASS`. With both fixture origins still offline, the
+  private name must be absent, with no map, interface or active DNS
+  fragment.
+- `STATION_LAN` at A, B and after rotation. At each point a service on
+  a separate LAN namespace exchanges traffic with a remote service and
+  a client return prefix. Check all four directed UDP paths, three TCP
+  streams with verified source addresses and payloads, no default route, and Unbound
+  resolution of `app.station2.wavenet.lan.` through the tunnel. IPv4 UDP
+  with DF must pass at 1,380 bytes and fail at 1,381 between services in
+  each direction. Those sizes include IPv4 and UDP headers.
+- `STATION_DENIED` after expiry, storage interruption and explicit denial.
+  The test requires no delivery in either service direction and an
+  NXDOMAIN answer without another forwarded lookup.
+- `STATION_STORAGE_PASS`. After reboot and before rotation the fixture
+  copies the station identity and checkpoint onto a 256 KiB tmpfs.
+  Filling only that mount produces ENOSPC. The unit must stop without
+  sending another proof. Restoring space and starting the unit must
+  admit a new topology and pass traffic.
+- `STATION_PASS`, the passing Go test and `STATION_END_0`.
+
+The observer uses the same simulated decision service and grant duration
+as the single-boot trial. It proves kernel forwarding through one
+installed station and a fixture WireGuard peer. It does not qualify
+issuer feed pagination, receipt loss, CRL updates, the production
+machine decision horizon or negotiation of the underlying transport.
