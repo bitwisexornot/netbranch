@@ -1,0 +1,107 @@
+// main.go|management/tools/mesh/main.go|rev 5.0.0
+
+// Command netbranch-mesh installs and serves one current-contract coordinator.
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/bitwisexornot/netbranch/management/server/mesh"
+	network "github.com/bitwisexornot/netbranch/shared/mesh"
+)
+
+func run(ctx context.Context, args []string) error {
+	if len(args) == 1 && args[0] == "version" {
+		fmt.Println("netbranch-mesh 5.0.0")
+		return nil
+	}
+	if len(args) == 1 && args[0] == "id" {
+		id, e := network.NewID()
+		if e == nil {
+			fmt.Println(id)
+		}
+		return e
+	}
+	if len(args) != 2 {
+		return mesh.ErrInvalid
+	}
+	cmd, path := args[0], args[1]
+	switch cmd {
+	case "submit":
+		result, e := mesh.Submit(ctx, path)
+		if e != nil {
+			return e
+		}
+		fmt.Println(string(result))
+		return nil
+	case "readers":
+		return mesh.RunReaders(ctx, path)
+	case "trust":
+		a, e := mesh.ReadAuthority(path)
+		if e != nil {
+			return e
+		}
+		fmt.Println(a.Digest())
+		return nil
+	case "digest":
+		i, e := mesh.ReadIntent(path)
+		if e != nil {
+			return e
+		}
+		hash, e := i.Digest()
+		if e == nil {
+			fmt.Println(hash)
+		}
+		return e
+	case "plan", "apply", "verify", "status", "serve", "fingerprint":
+	default:
+		return mesh.ErrInvalid
+	}
+	c, e := mesh.LoadConfig(path)
+	if e != nil {
+		return e
+	}
+	if cmd == "fingerprint" {
+		fmt.Println(c.Fingerprint())
+		return nil
+	}
+	start, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	owner := cmd == "plan" || cmd == "apply"
+	if !owner && (c.BootstrapProof != "" || c.BootstrapIntent != "") {
+		return mesh.ErrInvalid
+	}
+	s, e := mesh.Open(start, c, owner)
+	if e != nil {
+		return e
+	}
+	defer s.Close()
+	switch cmd {
+	case "plan", "apply":
+		e = s.Install(start, cmd == "apply")
+	case "verify":
+		e = s.Verify(start)
+	case "status":
+		e = s.Ready(start)
+	case "serve":
+		return s.Serve(ctx)
+	}
+	if e == nil {
+		fmt.Printf("%s %s %s ok\n", network.Contract, c.NetworkID, cmd)
+	}
+	return e
+}
+
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if e := run(ctx, os.Args[1:]); e != nil {
+		fmt.Fprintln(os.Stderr, "netbranch-mesh:", e)
+		os.Exit(1)
+	}
+}

@@ -26,7 +26,7 @@ type Inventory struct {
 	NetworkID     string
 	Generation    uint64
 	CentralSiteID string
- SingleCentral bool
+	SingleCentral bool
 	Overlay       netip.Prefix
 	Exclusions    []netip.Prefix
 	Sites         []Site
@@ -223,8 +223,8 @@ func (n *Network) eligible(s Site, now time.Time) []Gateway {
 	if s.Status == "active" {
 		for _, g := range s.Gateways {
 			// Gateway verification advances independently of site renames,
-            // sibling verification and the mesh-wide allocation generation.
-            if g.Enabled && g.Generation > 0 && g.ObservedRevision > 0 && g.ObservedRevision <= s.Revision && g.HealthUntil.Unix() > now.Unix() {
+			// sibling verification and the mesh-wide allocation generation.
+			if g.Enabled && g.Generation > 0 && g.ObservedRevision > 0 && g.ObservedRevision <= s.Revision && g.HealthUntil.Unix() > now.Unix() {
 				candidates = append(candidates, g)
 			}
 		}
