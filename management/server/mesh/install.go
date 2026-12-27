@@ -31,25 +31,32 @@ func ReadIntent(path string) (Intent, error) {
 // Refuse imports and repairs by inference. The events transaction can have
 // committed first, so only the exact same bootstrap intent can resume it.
 func (s *Store) inspect(ctx context.Context, tx pgx.Tx, events bool, hash string) (bool, error) {
-	var empty, owned bool
+	var clean, owned, namespace bool
+	expected := "mesh"
 	marker := "mesh.network"
 	if events {
 		marker = "mesh_events.installation"
+		expected = "mesh_events"
 	}
 	if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(52253778197242)"); e != nil {
 		return false, dbError(e)
 	}
 	e := tx.QueryRow(ctx, `SELECT
- NOT EXISTS(SELECT FROM pg_namespace WHERE nspname NOT IN ('public','information_schema') AND left(nspname,3)<>'pg_')
+ NOT EXISTS(SELECT FROM pg_namespace WHERE nspname NOT IN ('public','information_schema',$2::text) AND left(nspname,3)<>'pg_')
  AND NOT EXISTS(SELECT FROM pg_class WHERE relnamespace='public'::regnamespace)
  AND NOT EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace)
  AND NOT EXISTS(SELECT FROM pg_type WHERE typnamespace='public'::regnamespace)
  AND NOT EXISTS(SELECT FROM pg_extension WHERE extname<>'plpgsql'),
- to_regclass($1::text) IS NOT NULL`, marker).Scan(&empty, &owned)
+ to_regclass($1::text) IS NOT NULL, to_regnamespace($2::text) IS NOT NULL`, marker, expected).Scan(&clean, &owned, &namespace)
 	if e != nil {
 		return false, dbError(e)
 	}
-	if empty {
+	// A matching installation marker never authorizes adopting another
+	// application's objects or a partially created namespace.
+	if !clean {
+		return false, ErrForeign
+	}
+	if !namespace {
 		return false, nil
 	}
 	if !owned || s.matches(ctx, tx, events) != nil {
@@ -118,12 +125,8 @@ func (s *Store) Install(ctx context.Context, apply bool) error {
 		return nil
 	}
 	if !eventsReady {
-		if _, e = ev.Exec(ctx, ddl("events.sql")); e != nil {
-			return dbError(e)
-		}
-		if _, e = ev.Exec(ctx, `INSERT INTO mesh_events.installation(network_id,installation_sha256,bootstrap_digest,contract,schema_version)
-  VALUES($1::text::uuid,$2,$3,'netbranch-5.0',5)`, c.NetworkID, c.fingerprint(), hash); e != nil {
-			return dbError(e)
+		if e = s.prepareEvents(ctx, ev, hash); e != nil {
+			return e
 		}
 	}
 	for _, path := range []string{"schema.sql", "feed/schema.sql"} {
@@ -167,4 +170,18 @@ func (s *Store) Install(ctx context.Context, apply bool) error {
 		return e
 	}
 	return s.bindRedis(ctx)
+}
+
+// prepareEvents creates the independent installation record. The caller
+// owns the transaction and commits it before the coordinator transaction.
+func (s *Store) prepareEvents(ctx context.Context, ev pgx.Tx, hash string) error {
+	c := s.c
+	if _, e := ev.Exec(ctx, ddl("events.sql")); e != nil {
+		return dbError(e)
+	}
+	if _, e := ev.Exec(ctx, `INSERT INTO mesh_events.installation(network_id,installation_sha256,bootstrap_digest,contract,schema_version)
+  VALUES($1::text::uuid,$2,$3,'netbranch-5.0',5)`, c.NetworkID, c.fingerprint(), hash); e != nil {
+		return dbError(e)
+	}
+	return nil
 }
