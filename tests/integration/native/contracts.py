@@ -1,4 +1,4 @@
-# contracts.py|tests/integration/native/contracts.py|rev 5.0.0
+# contracts.py|tests/integration/native/contracts.py|rev 5.0.1
 """Check retained HTTP and daemon bindings offline from the repository root.
 
     python3 -IB tests/integration/native/contracts.py /approved/tools > inventory.json
@@ -7,8 +7,8 @@
 Default inventory never runs generators. Supply an independently reviewed JSON
 map of names to SHA-256 hex digests to enable regeneration in the host
 build lane. Include tool-relative bin/<name> and include/google/protobuf/
-entries and both repository-relative alpha generator .go files from the
-report. Use an immutable tool directory, a reviewed checkout with local
+entries and the repository-relative inputs and outputs for each family.
+See README.md for the layout. Use an immutable tool directory, a reviewed checkout with local
 references only, a disconnected host and a disposable Go cache. Go module
 checks use repository pins. More transitive dependencies may be required.
 No package installation occurs.
@@ -91,10 +91,36 @@ def inspect_tools(tools, pins):
     return result
 
 
+def reviewed_family(family, inputs, outputs, pins):
+    files = {**inputs, **{str(family / name): value for name, value in outputs.items()}}
+    return {name: "unreviewed file or content change" for name, value in files.items()
+            if pins.get(name) != value}
+
+
+def manifest(root):
+    files = {}
+    for path in root.rglob("*"):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ValueError("unexpected generator filesystem entry")
+        if path.is_file():
+            files[path.relative_to(root)] = digest(path)
+    return files
+
+
+def generated_files(family, root, initial):
+    current = manifest(root)
+    required = {family / name for name in OUTPUTS[family]}
+    if (set(current) != initial.keys() | required or required & initial.keys()
+            or any(current[path] != value for path, value in initial.items())):
+        raise ValueError("generator changed inputs or emitted unexpected file set")
+    return {path.name: current[path] for path in required}
+
+
 def generate(family, tools, root):
     for path in INPUTS[family]:
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, root / path)
+    initial = manifest(root)
     if family == V1:
         run(tools / "bin/oapi-codegen", "--config", "cfg.yaml", "openapi.yml", cwd=root / V1)
     elif family == CLIENT:
@@ -108,10 +134,11 @@ def generate(family, tools, root):
         (root / "magefiles/main.go").write_text(
             "// main.go|magefiles/main.go|rev 5.0.0\npackage main\n"
             "func main() { var o Openapi; if err := o.GenerateV1Bindings(nil); err != nil { panic(err) } }\n")
+        initial = manifest(root)
         run("go", "list", "-mod=readonly", "-deps", "-p", "2", "./magefiles", cwd=root)
         run("go", "mod", "verify", cwd=root)
         run("go", "run", "-mod=readonly", "-p", "2", "./magefiles", cwd=root)
-    return {name: digest(root / family / name) for name in OUTPUTS[family]}
+    return generated_files(family, root, initial)
 
 
 def main():
@@ -160,6 +187,8 @@ def main():
             "inputs_sha256": {str(p): digest(p) for p in INPUTS[family]},
             "outputs_sha256": expected, "blocked": blocked, "status": "UNVERIFIED",
         }
+        if args.pins:
+            blocked.update(reviewed_family(family, record["inputs_sha256"], expected, pins))
         if args.pins and not blocked:
             try:
                 for _ in range(2):
