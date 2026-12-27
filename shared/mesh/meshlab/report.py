@@ -1,5 +1,5 @@
 # report.py|shared/mesh/meshlab/report.py|rev 5.0.0
-"""Reconcile a completed direct UDP run. No synthetic missing records."""
+"""Reconcile a completed direct run. No synthetic missing records."""
 import argparse
 from hashlib import sha256
 import json
@@ -15,10 +15,10 @@ def reconcile(data):
     lines = [v.strip() for v in data.decode('utf-8', 'replace').splitlines() if v.startswith('DIRECT_')]
     check(len(lines) > 1)
     start = re.fullmatch(r'DIRECT_READY sites=(\d+) time_ms=(\d+)', lines[0])
-    end = re.fullmatch(r'DIRECT_PASS sites=(\d+) ordered=(\d+) protocol=UDP time_ms=(\d+)', lines[-1])
+    end = re.fullmatch(r'DIRECT_PASS sites=(\d+) ordered=(\d+) protocol=(UDP|TCP,UDP) time_ms=(\d+)', lines[-1])
     check(start and end)
     n, begin = map(int, start.groups())
-    sites, count, finish = map(int, end.groups())
+    sites, count, finish = map(int, (end[1], end[2], end[4]))
     check(n == sites and 4 <= n <= 100 and n % 2 == 0 and count == n*(n-1) and finish >= begin)
     check(len(lines) == 2*n+1)
     identifiers = []
@@ -41,7 +41,7 @@ def reconcile(data):
         rounds.append(dict(round=i, duration_ms=int(row[3]), scheduled_paths=directed))
         order[1:] = order[-1:] + order[1:-1]
     check(len(pairs) == count)
-    return dict(scope='isolated Linux WireGuard direct UDP only', log_sha256=sha256(data).hexdigest(),
+    return dict(scope=f'isolated Linux WireGuard direct {end[3]} only', log_sha256=sha256(data).hexdigest(),
                 stations=identifiers, ordered=count, begin_ms=begin, finish_ms=finish, rounds=rounds)
 
 if __name__ == '__main__':

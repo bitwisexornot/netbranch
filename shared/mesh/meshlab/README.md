@@ -22,14 +22,17 @@ For a larger **routing-only** experiment select `-mesh-sites=100` and a suitable
 
 The test directly supplies synthetic underlay endpoints and uses the single-central fixture profile. It does not start Management, the WAVE authority, service DNS, production ICE, Signal, Relay, a second central member, a physical LAN or the endpoint authorization service. Its static fixtures do not renew live grants. An installed C100 result requires those separate systems, concurrent Exchange work and independent packet evidence.
 
-## Direct UDP coverage
+## Direct UDP and TCP coverage
 
 This second test keeps 100 isolated kernel interfaces active together.
 It uses a rotating round-robin schedule to give each socket one partner at
 a time. It sends a fresh 1,200-byte challenge in each direction, checks the
 reply, and reads back both peer endpoints, handshakes and byte counters.
 The 99 rounds test 4,950 unordered pairs, or 9,900 directed paths. The
-four-site test above is still required for TCP and transitions.
+four-site test above is still required for transitions. Add the
+`-mesh-tcp` flag to also exchange a client-source UDP nonce and a
+TCP service nonce in each direction, verify addresses and drain both FINs.
+The TCP probes run on namespace-bound OS threads, one per active pair.
 
 Provision the disposable guest with a large enough file descriptor limit
 and neighbor cache. One simulated underlay on a single Linux kernel must

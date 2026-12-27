@@ -32,6 +32,7 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/mesh"
 )
 
+var withTCP = flag.Bool("mesh-tcp", false, "include TCP and client return probes in direct coverage")
 var sites = flag.Int("mesh-sites", 4, "number of isolated stations, 4 through 100")
 
 const device = "wgmesh"
@@ -557,7 +558,7 @@ func TestKernelMatrix(t *testing.T) {
 }
 
 // TestDirectCoverage isolates simultaneous kernel installation and bidirectional
-// service UDP on every ordered pair. The full path transition test is separate.
+// traffic on every ordered pair. The full path transition test is separate.
 // Circle scheduling gives each station exclusive use of its socket per round.
 func TestDirectCoverage(t *testing.T) {
 	runtime.LockOSThread()
@@ -595,6 +596,14 @@ func TestDirectCoverage(t *testing.T) {
 					t.Parallel()
 					udp(t, a.serviceUDP, b.serviceUDP)
 					udp(t, b.serviceUDP, a.serviceUDP)
+					if *withTCP {
+						udp(t, a.clientUDP, b.serviceUDP)
+						udp(t, b.clientUDP, a.serviceUDP)
+						runtime.LockOSThread()
+						defer runtime.UnlockOSThread()
+						tcp(t, parent, a, b)
+						tcp(t, parent, b, a)
+					}
 				})
 			}
 		})
@@ -633,5 +642,9 @@ func TestDirectCoverage(t *testing.T) {
 	if total != len(nodes)*(len(nodes)-1) {
 		t.Fatal("direct matrix count")
 	}
-	fmt.Printf("DIRECT_PASS sites=%d ordered=%d protocol=UDP time_ms=%d\n", len(nodes), total, time.Now().UnixMilli())
+	protocol := "UDP"
+	if *withTCP {
+		protocol = "TCP,UDP"
+	}
+	fmt.Printf("DIRECT_PASS sites=%d ordered=%d protocol=%s time_ms=%d\n", len(nodes), total, protocol, time.Now().UnixMilli())
 }
