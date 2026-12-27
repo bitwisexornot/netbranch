@@ -48,6 +48,35 @@ four refusal codes and rejection of trailing or request-mismatched bytes.
 The fixture SHA-256 is recorded in both catalogs. It covers those examples
 only and does not replace schema fingerprints for other APIs.
 
+## Follow-up trials
+
+- **Q05, Q11 and Q16.** Two installed HTTPS coordinators and two reader services
+  ran on one 1,280 MiB, two-vCPU Debian guest with separate TLS names, test
+  host mappings and one issuer. Both origins became ready. After stopping A
+  and waiting 17 seconds beyond its last operation, B made progress on both
+  streams, committed the rename and returned A's original receipt. The test
+  used a new synthetic session for B. Both origins consumed three decisions
+  each. It did not measure automatic discovery or live public DNS.
+- **Q12.** The original TLS Redis binding survived a server restart. Five
+  operations and five independent audit records matched again after the
+  PostgreSQL restart. A separate host test created a synchronous physical
+  standby from an isolated copy of that store, confirmed 100 test rows,
+  stopped and fenced the first writer and promoted the standby. A new write
+  and readback succeeded 261 ms after shutdown began. Both sets of five
+  original records remained identical. This is one local promotion without
+  active application clients or a network partition.
+- **Q14.** The first Qt VM stalled during boot. The next one failed the Qt
+  processor check because its emulated CPU lacked BMI2. The same four
+  executables passed on two virtual CPUs with QEMU's max model and 3,328
+  MiB. The unprivileged, offscreen tests exercised profile and CRL checks,
+  four mTLS Audio endpoints, an explicit administrative link, sign-in,
+  scoped workbench navigation, shared Notes, private draft recovery, renewal
+  and confirmed logout. The test services ran on loopback. The administrative
+  test intercepted the launch action. There was no real browser, microphone,
+  transcript database, playback session or remote business write. The guest
+  reported missing PipeWire support and some test HTTP peers reported closed
+  connections. Retain those observations for the live media and transport trials.
+
 ## Implementation order and remaining work
 
 | Phase | Work in the draft | Next executable boundary |

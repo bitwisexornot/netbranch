@@ -18,7 +18,7 @@
         "evidence/guest.json"
       ],
       "mandatory": true,
-      "observed": "Both draft PRs read back on main with reciprocal links. Two Debian roles and native Exchange staged.",
+      "observed": "Both draft PRs read back on main with reciprocal links. Repeated native Exchange and Debian package builds. Four NetBranch PR workflows were skipped and WAVE returned no associated pull request runs at the check.",
       "blocker": "Complete independent WAVE rebuild, all workflow and dependency inventories, and release licenses."
     },
     {
@@ -77,7 +77,7 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "One synthetic issuer, signed proof and live administrative decision. A spent proof returned 409 and a demoted administrator returned 403.",
+      "observed": "Two HTTPS origins and two synthetic WAVE sessions from one issuer. A spent proof returned 409 and a demoted administrator returned 403.",
       "blocker": "Exercise every enrolled issuer and both public origins with normal login, scoped operators, isolation and outage."
     },
     {
@@ -173,7 +173,7 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "TestCoordinatorChoice exercised deterministic origin selection.",
+      "observed": "Both HTTPS members ready in one guest. After stopping A and waiting past its checkpoints, B refreshed both feeds, committed a rename and retrieved the first operation receipt.",
       "blocker": "Cold boot both directions with two public DNS names and exercise ambiguous completion on the deployed system."
     },
     {
@@ -188,8 +188,8 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "Five management operations matched five event records after a cold PostgreSQL restart in the single-member trial.",
-      "blocker": "Promote a fenced PostgreSQL writer and fail Redis, Signal and Relay separately, then validate restoration."
+      "observed": "Redis binding survived restart. The two-origin trial reconciled five operations and audit rows. A separate synchronous PostgreSQL standby accepted a new probe after a fenced promotion in 261 ms.",
+      "blocker": "Prove automatic independent-host failover with live clients. Fail the Redis leader, Signal and Relay separately, then validate restoration."
     },
     {
       "id": "Q13",
@@ -220,7 +220,7 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "Five desktop inventory tests and subscriber scope checks passed.",
+      "observed": "Five inventory tests, subscriber scope checks and four unprivileged Qt fixtures passed with loopback test services, including Notes recovery and Audio readiness.",
       "blocker": "Use an installed Qt session with both transports, all companion services, browser, transcript, playback and committed audit."
     },
     {
@@ -251,7 +251,7 @@
         "qualification.md"
       ],
       "mandatory": true,
-      "observed": "One installed origin served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths.",
+      "observed": "Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths.",
       "blocker": "Exercise both origins in a browser and complete installation, retirement, rotation, firewall and standard SSH checks."
     },
     {
