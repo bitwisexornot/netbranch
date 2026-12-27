@@ -1,4 +1,4 @@
-// admission_linux_test.go|management/server/mesh/admission_linux_test.go|rev 5.0.0
+// admission_linux_test.go|management/server/mesh/admission_linux_test.go|rev 5.0.1
 //go:build integration && linux && !android
 
 package mesh
@@ -149,6 +149,33 @@ type machineLab struct {
 	Subject    string          `toml:"subject"`
 }
 
+// Lose precisely the enrollment reply after a successful native write.
+// All subsequent reads still go through the authenticated channel.
+type lostCredentialReply struct {
+	*exchange.Client
+	submits int
+	reads   int
+	fault   error
+}
+
+func (c *lostCredentialReply) Post(ctx context.Context, path string, request []byte) ([]byte, error) {
+	if path == "/private/credential" {
+		c.submits++
+		if c.fault != nil {
+			return nil, c.fault
+		}
+		if _, err := c.Client.Post(ctx, path, request); err != nil {
+			return nil, err
+		}
+		return nil, exchange.ErrUnavailable
+	}
+	c.reads++
+	if c.Client == nil {
+		return nil, exchange.ErrUnavailable
+	}
+	return c.Client.Post(ctx, path, request)
+}
+
 func TestMachineListener(t *testing.T) {
 	s, ctx := labOpen(t)
 	var cfg machineLab
@@ -186,12 +213,21 @@ func TestMachineListener(t *testing.T) {
 		return wire, hash
 	}
 	wire, hash := sign(10, -100)
-	// Discard the transport result, keeping only the pre-submission operation identity.
-	if _, err = client.Post(ctx, "/private/credential", wire); err != nil {
-		t.Fatal("enroll", err)
+	for _, failure := range []error{exchange.ErrInvalid, exchange.ErrRefused, exchange.ErrConflict} {
+		failed := &lostCredentialReply{fault: failure}
+		if _, _, e := machineCheck(ctx, failed, r, hash, wire, true); !errors.Is(e, ErrUnknown) || failed.submits != 1 || failed.reads != 0 {
+			t.Fatal("invalid response triggered recovery")
+		}
 	}
-	state, proof, err := machineCheck(ctx, client, r, hash, nil, false)
-	if err != nil || !state.Active || !digest(proof) {
+	expired := r
+	expired.Expires = expired.Issued
+	dead := &lostCredentialReply{fault: exchange.ErrUnavailable}
+	if _, _, e := machineCheck(ctx, dead, expired, hash, wire, true); !errors.Is(e, ErrUnknown) || dead.reads != 0 {
+		t.Fatal("expired decision triggered recovery")
+	}
+	loss := &lostCredentialReply{Client: client}
+	state, proof, err := machineCheck(ctx, loss, r, hash, wire, true)
+	if err != nil || !state.Active || !digest(proof) || loss.submits != 1 || loss.reads != 1 {
 		t.Fatal("status reconciliation", err)
 	}
 	// Read the original disposition again. A status is never a new admission.
@@ -216,5 +252,6 @@ func TestMachineListener(t *testing.T) {
 	if err != nil || !active.Active || active.Decision == state.Decision {
 		t.Fatal("connect", err)
 	}
+	t.Log("REPLY_RECOVERY writes=1 status=1 protected_refusals=4")
 	t.Log("MACHINE_VERIFIED enroll=1 status=2 check=3 connect=1 stale=1 clock=2")
 }

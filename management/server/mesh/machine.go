@@ -1,4 +1,4 @@
-// machine.go|management/server/mesh/machine.go|rev 5.0.1
+// machine.go|management/server/mesh/machine.go|rev 5.0.2
 package mesh
 
 import (
@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -141,10 +142,20 @@ func current(issued, expires, limit int64) bool {
 	return issued > 0 && issued <= now && expires > now && expires-issued <= limit
 }
 
+type credentialChannel interface {
+	Post(context.Context, string, []byte) ([]byte, error)
+	PostEvidence(context.Context, string, []byte) ([]byte, exchange.Evidence, error)
+}
+
 // Resolve only a previously journaled intent. A status receipt is never an
 // authorization. A separate signed current check must still succeed.
-func machineCheck(ctx context.Context, client *exchange.Client, r machineRequest, hash string, wire []byte, first bool) (machineState, string, error) {
+func machineCheck(ctx context.Context, client credentialChannel, r machineRequest, hash string, wire []byte, first bool) (machineState, string, error) {
 	var state machineState
+	if first {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+	}
 	n, e := nonce()
 	if e != nil {
 		return state, "", e
@@ -154,6 +165,14 @@ func machineCheck(ctx context.Context, client *exchange.Client, r machineRequest
 	if first {
 		body, e := client.Post(ctx, "/private/credential", wire)
 		if e != nil {
+			// The issuer may have committed before the connection ended.
+			// Try one read-only reconciliation under the original budget.
+			// Never submit the credential twice or convert a denial into a lookup.
+			if errors.Is(e, exchange.ErrUnavailable) && ctx.Err() == nil && current(r.Issued, r.Expires, 5000) {
+				lookup, cancel := context.WithDeadline(ctx, time.UnixMilli(r.Expires))
+				defer cancel()
+				return machineCheck(lookup, client, r, hash, nil, false)
+			}
 			return state, "", ErrUnknown
 		}
 		var d machineDecision
