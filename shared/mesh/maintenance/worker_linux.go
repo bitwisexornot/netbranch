@@ -1,4 +1,4 @@
-// worker_linux.go|shared/mesh/maintenance/worker_linux.go|rev 5.0.0
+// worker_linux.go|shared/mesh/maintenance/worker_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package maintenance
@@ -150,13 +150,12 @@ func (w *Worker) atomic(name string, data []byte) error {
 	if e != nil {
 		return e
 	}
-	defer w.root.Remove(temporary)
 	_, write := file.Write(data)
-	if e := errors.Join(write, file.Sync(), file.Close()); e != nil {
-		return e
+	if e = errors.Join(write, file.Sync(), file.Close()); e == nil {
+		e = w.root.Rename(temporary, name)
 	}
-	if e := w.root.Rename(temporary, name); e != nil {
-		return e
+	if e != nil {
+		return errors.Join(e, w.root.Remove(temporary))
 	}
 	return w.lock.Sync()
 }
@@ -196,9 +195,8 @@ func (w *Worker) switchTo(hash string) error {
 	if e := w.root.Symlink(hash, tmp); e != nil {
 		return e
 	}
-	defer w.root.Remove(tmp)
 	if e := w.root.Rename(tmp, "current"); e != nil {
-		return e
+		return errors.Join(e, w.root.Remove(tmp))
 	}
 	return w.lock.Sync()
 }

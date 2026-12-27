@@ -1,4 +1,4 @@
-// profile_linux.go|client/cmd/mesh-role/profile_linux.go|rev 5.0.0
+// profile_linux.go|client/cmd/mesh-role/profile_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package main
@@ -36,33 +36,33 @@ func parse(raw []byte) (profile, []byte, error) {
 	var fields map[string]any
 	var p profile
 	if len(raw) > 4096 || toml.NewDecoder(bytes.NewReader(raw)).DisallowUnknownFields().Decode(&c) != nil || toml.Unmarshal(raw, &fields) != nil {
-		return p, nil, denied
+		return p, nil, errDenied
 	}
 	typ := reflect.TypeFor[config]()
 	for i := range typ.NumField() {
 		key, _, _ := strings.Cut(typ.Field(i).Tag.Get("toml"), ",")
 		required := i < 7 || kind == mobileClient && key == "device_id" || kind == updater && i >= 8
 		if _, ok := fields[key]; ok != required {
-			return p, nil, denied
+			return p, nil, errDenied
 		}
 		delete(fields, key)
 	}
 	if len(fields) != 0 {
-		return p, nil, denied
+		return p, nil, errDenied
 	}
 	signer, e := base64.StdEncoding.Strict().DecodeString(c.Signer)
 	if e != nil || base64.StdEncoding.EncodeToString(signer) != c.Signer {
-		return p, nil, denied
+		return p, nil, errDenied
 	}
 	p = profile{Scope: scope{c.Contract, c.Version, c.Role, c.Network, c.Site, c.Installation}, Signer: signer, Device: c.Device, Arm: c.Arm, ContractDigest: c.ContractDigest, SchemaDigest: c.SchemaDigest}
 	if kind == updater {
 		p.ReleaseKey, e = base64.StdEncoding.Strict().DecodeString(c.ReleaseKey)
 		if e != nil || base64.StdEncoding.EncodeToString(p.ReleaseKey) != c.ReleaseKey {
-			return profile{}, nil, denied
+			return profile{}, nil, errDenied
 		}
 	}
 	if !p.valid() {
-		return profile{}, nil, denied
+		return profile{}, nil, errDenied
 	}
 	canonical, e := json.Marshal(c)
 	return p, canonical, e

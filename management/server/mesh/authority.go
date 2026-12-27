@@ -1,4 +1,4 @@
-// authority.go|management/server/mesh/authority.go|rev 5.0.0
+// authority.go|management/server/mesh/authority.go|rev 5.0.1
 package mesh
 
 import (
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	"github.com/jackc/pgx/v5"
 )
@@ -292,7 +293,7 @@ func (s *Store) VerifyCLI(ctx context.Context, authorityID, compact string, peer
 	if e != nil {
 		return CLIClaims{}, ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	if e = a.observe(ctx, tx, k); e != nil {
 		return CLIClaims{}, e
 	}

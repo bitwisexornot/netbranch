@@ -1,9 +1,10 @@
-// install.go|management/server/mesh/install.go|rev 5.0.0
+// install.go|management/server/mesh/install.go|rev 5.0.1
 package mesh
 
 import (
 	"context"
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -101,12 +102,12 @@ func (s *Store) Install(ctx context.Context, apply bool) error {
 	if e != nil {
 		return ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	ev, e := s.events.Begin(ctx)
 	if e != nil {
 		return ErrUnavailable
 	}
-	defer ev.Rollback(ctx)
+	defer txguard.Rollback(ctx, ev)
 	mainReady, e := s.inspect(ctx, tx, false, hash)
 	if e != nil {
 		return e

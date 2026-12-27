@@ -1,0 +1,194 @@
+{
+  "independent_outputs_compared": true,
+  "modules_sha256": "96bc69a51f29816c0b80def0c39fafedc8dee98d5ebf35c6724644a4040c2386",
+  "packages": {
+    "netbranch-device-manager": {
+      "deb_sha256": "70994ffdbf2bc6e0da9245e89f918ab0290384e91531da7305538c4800f794c2",
+      "distribution_notices": {
+        "golang-1.26-go/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "golang-1.26-src/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "libc6-dev/copyright": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d"
+      },
+      "executable_sha256": "0a6ad86ab06eeae45cce4762a215d28b91d5a619ace06da6e5008b426d08b884"
+    },
+    "netbranch-fleet-updater": {
+      "deb_sha256": "360834e9d67b486283c20defd87f0297441d06261817b40499daad7e98d6c135",
+      "distribution_notices": {
+        "golang-1.26-go/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "golang-1.26-src/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "libc6-dev/copyright": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d"
+      },
+      "executable_sha256": "1e72799e19ac7140eb31f28a33a9a02cb7b1d243470c55bd12ea4e28be39eb7d"
+    },
+    "netbranch-mesh": {
+      "deb_sha256": "21fb2a9af6562c322b2de8be6db3acebc040a3c71ab2510f291da695a3425af3",
+      "distribution_notices": {
+        "golang-1.26-go/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "golang-1.26-src/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "libc6-dev/copyright": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d"
+      },
+      "executable_sha256": "ec979969c0b47022d6b47a92943e273905248990974cd45902110db008565647"
+    },
+    "netbranch-mesh-agent": {
+      "deb_sha256": "6e1a9390d44c3d5e23c319e2f533e74e2fc6180e322f5e9e08aa911f48102507",
+      "distribution_notices": {
+        "golang-1.26-go/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "golang-1.26-src/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "libc6-dev/copyright": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d"
+      },
+      "executable_sha256": "b76385a4bb0170e2e1338df06dc9db680bb93fcf37ea422b6fe1f25aeb1d77dd"
+    },
+    "netbranch-mobile-client": {
+      "deb_sha256": "ba59d70a2a5cc0cbadd5a388896b788f4fb21f521efe65f1f0fc338bb5ff1a1b",
+      "distribution_notices": {
+        "golang-1.26-go/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "golang-1.26-src/copyright": "185d6f08eba17367c04b9fac971388c002eb3662aa0616ea6ba92fc0aacb8503",
+        "libc6-dev/copyright": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d"
+      },
+      "executable_sha256": "b1d744b9d4a9a6eae58ccb814861d7f755e98af99967467db94a4f3a5f1501e5"
+    },
+    "netbranch-request": {
+      "deb_sha256": "b6ecbe7a2c451bbd75375830356e5b18ca1b9913c9c989613c2c20efbe08eccc",
+      "distribution_notices": {
+        "gcc-14-base/copyright": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
+        "libc6-dev/copyright": "f5788886720a2605a946e81d571e6c8162b09f58d2e2ceb8d36e5768fccd850d",
+        "libssl3t64/copyright": "6a7da622fe0637a334d2a8fc470852d2ffb77d9a2b2f930f854e32a41ad6ef35"
+      },
+      "executable_sha256": "85a672024483605ca88f624455eb7a4097b039da282f1423ad31b6dacbbf270b"
+    }
+  },
+  "request": {
+    "compile_inputs": 379,
+    "compile_inputs_sha256": "080679ce691b0ea0951abc5f32823b580c962bafbcd7ebcffceb09844fdb90ba",
+    "loaded": {
+      "/usr/lib/gcc/x86_64-linux-gnu/14/crtbeginS.o": "37af2040527c75078f900a29ea4a71b22576aa5c26f1f29af7b5935cebbe571e",
+      "/usr/lib/gcc/x86_64-linux-gnu/14/crtendS.o": "8981687575c10a2e2146947bce387769cbd118f5b8c5dda489f514dc7d2ed4c7",
+      "/usr/lib/gcc/x86_64-linux-gnu/14/libgcc.a": "c53c33f587ceaf0fc9a4b6bb5c5437082068f64ac70eb3b7a0d899e7ac5ffd3d",
+      "/usr/lib/gcc/x86_64-linux-gnu/14/libgcc_eh.a": "4622efa3af50eaea4fbb4bc520ada4c88008c5343e0ad306633821fd2432102d",
+      "/usr/lib/gcc/x86_64-linux-gnu/14/libstdc++.a": "3a7def7eb48c699651c0a301d1f5eb1263bbfd2ec186b152bfbc5debb60ad3d7",
+      "/usr/lib/x86_64-linux-gnu/Scrt1.o": "4ca31259aee8415b60fe566c00cecfa5858f1103296b8043f175ccf2489f00ec",
+      "/usr/lib/x86_64-linux-gnu/crti.o": "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a",
+      "/usr/lib/x86_64-linux-gnu/crtn.o": "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101",
+      "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2": "b2df024c2ba0a5885e975534a53531a4af5294a1427deb5518ceea2280e8fdd5",
+      "/usr/lib/x86_64-linux-gnu/libc.so": "fe2a4ce2930fc6b3966aa987fae808375446c8d3823b8c21792e991aad9c75df",
+      "/usr/lib/x86_64-linux-gnu/libc.so.6": "c66a84daaeb6dc9e981282f22685037ba36914860f749c45dff6ab4273f4ffde",
+      "/usr/lib/x86_64-linux-gnu/libc_nonshared.a": "22a836e3aff767b559a703d42bde40fdb0e550297dbd99dd565f6a68b3ae8dda",
+      "/usr/lib/x86_64-linux-gnu/libcrypto.so.3": "95b6c56e628dbd98abd9b4a3c1b1e9784352d9209a05d29eb31e11aeb20178ab",
+      "/usr/lib/x86_64-linux-gnu/libm.so": "55de4a3e12e17c3e2b18eb95ee21b3f46a8893ea6cab68c0a1c3a5caaf32e6cf",
+      "/usr/lib/x86_64-linux-gnu/libm.so.6": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3",
+      "/usr/lib/x86_64-linux-gnu/libmvec.so.1": "cd2f99df70ed0fa44f79bd6322396180d19eaa1fb527b1b6e2aec9cdfc034d9d"
+    },
+    "object_sha256": "70a9a53c7093216a78382c4a3e4e9b000590e3f6c4869aa8994e627312eb206e",
+    "static_selection": {
+      "/usr/lib/gcc/x86_64-linux-gnu/14/libgcc_eh.a": {
+        "archive_sha256": "4622efa3af50eaea4fbb4bc520ada4c88008c5343e0ad306633821fd2432102d",
+        "count": 2,
+        "members": [
+          "unwind-dw2-fde-dip.o",
+          "unwind-dw2.o"
+        ]
+      },
+      "/usr/lib/gcc/x86_64-linux-gnu/14/libstdc++.a": {
+        "archive_sha256": "3a7def7eb48c699651c0a301d1f5eb1263bbfd2ec186b152bfbc5debb60ad3d7",
+        "count": 93,
+        "members": [
+          "bad_alloc.o",
+          "bad_array_new.o",
+          "bad_cast.o",
+          "bad_typeid.o",
+          "basic_file.o",
+          "c++locale.o",
+          "class_type_info.o",
+          "codecvt.o",
+          "codecvt_members.o",
+          "collate_members.o",
+          "collate_members_cow.o",
+          "compatibility.o",
+          "cow-locale_init.o",
+          "cow-shim_facets.o",
+          "cow-stdexcept.o",
+          "cow-string-inst.o",
+          "cow-wstring-inst.o",
+          "cp-demangle.o",
+          "ctype.o",
+          "ctype_configure_char.o",
+          "ctype_members.o",
+          "cxx11-ios_failure.o",
+          "cxx11-locale-inst.o",
+          "cxx11-shim_facets.o",
+          "cxx11-stdexcept.o",
+          "cxx11-wlocale-inst.o",
+          "del_op.o",
+          "del_ops.o",
+          "del_opv.o",
+          "dyncast.o",
+          "eh_alloc.o",
+          "eh_aux_runtime.o",
+          "eh_call.o",
+          "eh_catch.o",
+          "eh_exception.o",
+          "eh_globals.o",
+          "eh_personality.o",
+          "eh_term_handler.o",
+          "eh_terminate.o",
+          "eh_throw.o",
+          "eh_type.o",
+          "eh_unex_handler.o",
+          "ext11-inst.o",
+          "fs_dir.o",
+          "fs_ops.o",
+          "fs_path.o",
+          "fstream-inst.o",
+          "functexcept.o",
+          "globals_io.o",
+          "guard.o",
+          "guard_error.o",
+          "hash_bytes.o",
+          "ios-inst.o",
+          "ios.o",
+          "ios_errcat.o",
+          "ios_failure.o",
+          "ios_init.o",
+          "ios_locale.o",
+          "iostream-inst.o",
+          "istream-inst.o",
+          "istream.o",
+          "locale-inst.o",
+          "locale.o",
+          "locale_facets.o",
+          "locale_init.o",
+          "lt1-codecvt.o",
+          "messages_members.o",
+          "messages_members_cow.o",
+          "misc-inst.o",
+          "monetary_members.o",
+          "monetary_members_cow.o",
+          "new_handler.o",
+          "new_op.o",
+          "new_opv.o",
+          "new_opvnt.o",
+          "numeric_members.o",
+          "numeric_members_cow.o",
+          "ostream-inst.o",
+          "random.o",
+          "si_class_type_info.o",
+          "snprintf_lite.o",
+          "sso_string.o",
+          "stdexcept.o",
+          "streambuf-inst.o",
+          "streambuf.o",
+          "string-inst.o",
+          "system_error.o",
+          "time_members.o",
+          "tinfo.o",
+          "vmi_class_type_info.o",
+          "vterminate.o",
+          "wlocale-inst.o",
+          "wstring-inst.o"
+        ]
+      }
+    }
+  },
+  "source_files": 176,
+  "sources_sha256": "7b70f91a46a24b2c32ed4b805462f2cfb7946820af519cc1e43738bcc8572acd"
+}

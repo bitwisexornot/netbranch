@@ -1,4 +1,4 @@
-// coordinator.go|shared/mesh/coordinator.go|rev 5.0.0
+// coordinator.go|shared/mesh/coordinator.go|rev 5.0.1
 
 package mesh
 
@@ -165,7 +165,7 @@ func (s *Coordinator) Select(ctx context.Context) (string, error) {
 	if len(origins) == 2 && s.active == origins[1] {
 		origins[0], origins[1] = origins[1], origins[0]
 	}
-	var cause error = ErrUnavailable
+	cause := ErrUnavailable
 	for _, origin := range origins {
 		if err := ctx.Err(); err != nil {
 			return "", err

@@ -1,4 +1,4 @@
-// profile_linux.go|client/internal/meshagent/profile_linux.go|rev 5.0.0
+// profile_linux.go|client/internal/meshagent/profile_linux.go|rev 5.0.1
 //go:build linux && !android
 
 // Package meshagent owns one provisioned Linux v5 endpoint. A different
@@ -527,7 +527,7 @@ func (p paths) publish(name string, plan mesh.Plan, uid uint32) error {
 			}
 		}
 	}
-	raw, e := json.Marshal(v)
+	payload, e := json.Marshal(v)
 	if e != nil {
 		return errState
 	}
@@ -536,7 +536,7 @@ func (p paths) publish(name string, plan mesh.Plan, uid uint32) error {
 		mode = 0600
 	}
 	path := p.runtime + "/network.json"
-	payload := append(raw, '\n')
+	payload = append(payload, '\n')
 	if e := write(path, payload, mode, false, uid); e != nil {
 		return e
 	}

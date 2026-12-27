@@ -1,4 +1,4 @@
-# check.py|docs/mesh5/check.py|rev 1.3.0
+# check.py|docs/mesh5/check.py|rev 1.3.1
 import json
 from pathlib import Path
 
@@ -151,6 +151,7 @@ print('revision 04 evidence reconciled')
 # source inventory and package records. This is an offline evidence check.
 current = json.loads((base / 'results-05.json').read_bytes())
 latest = json.loads((base / 'results-06.json').read_bytes())
+revision = json.loads((base / 'results-07.json').read_bytes())
 passed = current['passed']
 if (hashlib.sha256((base / 'results-05.json').read_bytes()).hexdigest() !=
         'faf9a2cc8bf0fd6fb5f07be94e188aaefdafd2cd8c787b4d2878406338eb1acb' or
@@ -162,6 +163,11 @@ if (hashlib.sha256((base / 'results-05.json').read_bytes()).hexdigest() !=
 # Historical evidence continues to reference its original inputs. Require
 # a replacement digest for each revised path and check its new bytes below.
 for name, digest in current['artifacts'].items():
+    if name == 'management/server/mesh/feed/fixture_snapshot.go':
+        if (revision['superseded_05'] != {name: digest} or
+                revision['artifacts'].get(name) in (None, digest)):
+            raise SystemExit('feed fixture must retain the historical digest')
+        continue
     if name in latest['superseded_05']:
         if name not in latest['artifacts']:
             raise SystemExit('invalid historical input ' + name)
@@ -234,7 +240,6 @@ for role, size in [('netbranch-mesh', 18), ('netbranch-mesh-agent', 26)]:
 print('revision 05 evidence reconciled')
 
 
-revision = json.loads((base / 'results-07.json').read_bytes())
 passed = latest['passed']
 opens = [r['id'] for r in rows if r['id'] not in passed]
 if (hashlib.sha256((base / 'results-06.json').read_bytes()).hexdigest() !=
@@ -305,12 +310,30 @@ if (revision['revision'] != 7 or revision['scope'] != data['acceptance_scope']
         or any(r['status'] != 'PASS' or ('results-07.json' in r['evidence']) != (r['id'] in opens)
                for r in rows)):
     raise SystemExit('revision 07 isolated verdict mismatch')
-required = {'docs/mesh5/' + name for name in ('check.py', 'README.md', 'acceptance.json')}
+required = {'docs/mesh5/' + name for name in ('check.py', 'README.md', 'acceptance.json',
+                                              'inputs.json', 'contract.json')}
+required.add('management/server/mesh/feed/fixture_snapshot.go')
 required.update('tests/integration/native/' + name for name in (
     'contracts-07.json', 'contract-pins-07.json', 'contract-suppliers-07.json',
-    'contracts.py', 'contracts_test.py', 'prepare-contracts.py', 'README.md'))
+    'contracts.py', 'contracts_test.py', 'prepare-contracts.py', 'README.md',
+    'observed-07.json', 'sources-07.sha256', 'surfaces.py'))
 if set(revision['artifacts']) != required:
     raise SystemExit('incomplete revision 07 inventory')
+rebuilt = json.loads((checks / 'observed-07.json').read_bytes())
+manifest = checks / 'sources-07.sha256'
+manifest_rows = [line.split('  ', 1) for line in manifest.read_text().splitlines()]
+if (rebuilt['independent_outputs_compared'] is not True
+        or rebuilt['sources_sha256'] != hashlib.sha256(manifest.read_bytes()).hexdigest()
+        or rebuilt['source_files'] != len(manifest_rows) or len(manifest_rows) != 176
+        or len(set(path for _, path in manifest_rows)) != len(manifest_rows)
+        or rebuilt['modules_sha256'] != packages['modules_sha256']
+        or rebuilt['packages'].keys() != packages['packages'].keys()
+        or rebuilt['packages']['netbranch-request'] != packages['packages']['netbranch-request']
+        or any(v['distribution_notices'] != packages['packages'][k]['distribution_notices']
+               for k, v in rebuilt['packages'].items())):
+    raise SystemExit('native rebuild inventory differs')
+for digest, name in manifest_rows:
+    retained_input(name, digest)
 proof = json.loads((checks / 'contracts-07.json').read_bytes())
 pins = json.loads((checks / 'contract-pins-07.json').read_bytes())
 suppliers = json.loads((checks / 'contract-suppliers-07.json').read_bytes())

@@ -1,4 +1,4 @@
-# surfaces.py|tests/integration/native/surfaces.py|rev 5.0.0
+# surfaces.py|tests/integration/native/surfaces.py|rev 5.0.1
 """Static Q20 inventory. Run from a matching source checkout with Go 1.26.
 
 python3 -IB tests/integration/native/surfaces.py /build/current /build/guest
@@ -94,6 +94,14 @@ def go_image(build, package, image, modules):
     allowed = {main, "shared/mesh"}
     if package == "netbranch-mesh":
         allowed.update((SERVER.rstrip("/"), SERVER + "feed", SERVER + "exchange"))
+        # Revision 07 centralizes deferred rollback. Require the new directory
+        # only for builds whose source manifest includes the reviewed helper.
+        helper = SERVER + "internal/txguard/rollback.go"
+        manifest = pins((build / "SOURCES.sha256").read_bytes())
+        if helper in manifest:
+            check(manifest[helper] == "70d5f15af249f2875e391cb9b9e91ac0092048b09a7dd18fa4d30f962300187b",
+                  "review transaction cleanup changes")
+            allowed.add(SERVER + "internal/txguard")
     elif package == "netbranch-mesh-agent":
         allowed.update(("client/internal/meshagent", "client/internal/leaseguard", "client/internal/routemanager/routed",
                         "shared/management/endpoint", "shared/management/proto", "shared/management/networkmap/routed"))

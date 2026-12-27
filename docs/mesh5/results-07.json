@@ -61,20 +61,32 @@
   "superseded_06": {
     "docs/mesh5/acceptance.json": "7b6345c66d1f1b35173dfb1459af415396cdbeb01cb11a32b2452ab25754d9ba",
     "docs/mesh5/check.py": "271afa2774c9847333badf560846cac5d340f216cfc4516e5f59823fea798067",
+    "docs/mesh5/contract.json": "30ed6476b7a26c0e6a50d9c52f9a2613dfe932dab1064d879dba2629dec72882",
+    "docs/mesh5/inputs.json": "222c6e7a94bd01b5625999f9e997bc8de3244e6397b4e43a4dc7c116b5c5ba34",
     "tests/integration/native/README.md": "2bcd2e82342e8c9c8455b9c8722dfce49221f49fa9855594c4190c173697d9e9",
     "tests/integration/native/contracts.py": "2ef2b38e162e55656ee75b464f5e8f05abade0d9f98a7b17c77acf15d415a918",
-    "tests/integration/native/contracts_test.py": "597100b1e543cb1a77e0f866342ed31ab63ebb2eb88542dd87a28e52b0275d88"
+    "tests/integration/native/contracts_test.py": "597100b1e543cb1a77e0f866342ed31ab63ebb2eb88542dd87a28e52b0275d88",
+    "tests/integration/native/surfaces.py": "025d83ba667eeecbc1bd6683a2a54371629823c4615e300cbbb70ec66beaa412"
   },
   "artifacts": {
-    "docs/mesh5/README.md": "9b41128e7c4c2ec488775a355015bbd84a78f8e1e681fb50139224cf6ab726e2",
-    "docs/mesh5/acceptance.json": "c6a58daf2aa7f9f6b48ee7ab595897113d0d08017e425d6739bac153372f37cb",
-    "docs/mesh5/check.py": "a0eacb6b53944fb6b7e0e7124c6b44648d186ac76dfc57a49c34dc8a1f913fb2",
+    "docs/mesh5/README.md": "05e862e4caddac2a9a0eea61ad8f42eb28b8983d3acf4357ec35c70a32cc466d",
+    "docs/mesh5/acceptance.json": "3d8c5e902e0ed432795f075b87e3ad21cc8ade4cee007ecfab5d83245bb41d2e",
+    "docs/mesh5/check.py": "832c1bf200459a582ef29c98fdb74cfc68a274980b7d69f21023602d30a4f78f",
+    "docs/mesh5/contract.json": "9158d44e390f82b62c79e0791ef3588bc5ecbbacbe2635b581b326c429a1044b",
+    "docs/mesh5/inputs.json": "bad59947b11234a574d01c2fc294d120f32a4f28baf2149a5ed483935f19339a",
+    "management/server/mesh/feed/fixture_snapshot.go": "f7f29fcdbc9e520f5ff3ce61c4e4cac8db653245cf04aec365e06073dd5d9f1b",
     "tests/integration/native/README.md": "d6c2038e634cbfdaefc1d31c663f2014fb4ac1519fd3b9df35fc79be350aea37",
     "tests/integration/native/contract-pins-07.json": "fdd56f9f4d27706bdba2ff5c63786ab329ebcd72c43a7dba36091217e7bdd1cd",
     "tests/integration/native/contract-suppliers-07.json": "84da383d755e231594940c33462a8e0c8676bbc927c7c6972b9901f9106bb7ed",
     "tests/integration/native/contracts-07.json": "717a4a502e556dc735c3687525a8b78e1445f1fa16671dafcc1f62f5470e5cc0",
     "tests/integration/native/contracts.py": "34892f88330c2566c3044bf547393929162476e49a9c18c45944d498036c4a32",
     "tests/integration/native/contracts_test.py": "8860bdeedc3f6a3b1fbb91478baa9116a706488555d0dd6aabef6525e37d6e40",
-    "tests/integration/native/prepare-contracts.py": "da6796d570cf2d7cd6c6c918718ace618d0765f160d3c0db92f32acd05d23044"
+    "tests/integration/native/observed-07.json": "2954e31c3919196bb5dbbac9d061a121ca558c5035fb4b2d4aa1799e75bb7c13",
+    "tests/integration/native/prepare-contracts.py": "da6796d570cf2d7cd6c6c918718ace618d0765f160d3c0db92f32acd05d23044",
+    "tests/integration/native/sources-07.sha256": "7b70f91a46a24b2c32ed4b805462f2cfb7946820af519cc1e43738bcc8572acd",
+    "tests/integration/native/surfaces.py": "8450d6e02fc15cbe88f899822e88e64a2308230ba97bd6c1725b58a82c71499b"
+  },
+  "superseded_05": {
+    "management/server/mesh/feed/fixture_snapshot.go": "7b893db08cfe914b07eb5030347e586116543017d5e1c3e3c0aa269140d5f46a"
   }
 }

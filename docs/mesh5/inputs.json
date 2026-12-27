@@ -10,6 +10,7 @@
     "infrastructure_files/native/mesh/toolchain-notices.py",
     "management/server/mesh/http.go",
     "management/server/mesh/install.go",
+    "management/server/mesh/internal/txguard/rollback.go",
     "management/server/mesh/maintenancepg/fixture.sql",
     "management/server/mesh/maintenancepg/repository.go",
     "management/server/mesh/manager.go",

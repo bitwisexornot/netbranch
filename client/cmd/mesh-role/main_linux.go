@@ -1,4 +1,4 @@
-// main_linux.go|client/cmd/mesh-role/main_linux.go|rev 5.0.0
+// main_linux.go|client/cmd/mesh-role/main_linux.go|rev 5.0.1
 //go:build linux && !android
 
 // Each packaged role has a fixed identity, separate account, signed control
@@ -36,7 +36,7 @@ const (
 	maxPacket    = 32768
 )
 
-var denied = errors.New("role operation denied")
+var errDenied = errors.New("role operation denied")
 
 // Profiles contain verification material only. Management and release keys
 // must be independently provisioned. The credential is selected by systemd.
@@ -114,54 +114,54 @@ type service struct {
 func (s *service) apply(ctx context.Context, r request) (response, error) {
 	c, now := r.Command, time.Now()
 	if !s.p.verified(r, now) {
-		return response{}, denied
+		return response{}, errDenied
 	}
 	out := response{Operation: c.Operation}
 	if s.worker != nil {
 		if c.Device != nil || c.Lease == nil {
-			return response{}, denied
+			return response{}, errDenied
 		}
 		return s.fleet(ctx, c)
 	}
 	if c.Device == nil || c.Lease != nil {
-		return response{}, denied
+		return response{}, errDenied
 	}
 	d := c.Device
 	a := d.Attachment
 	if a.NetworkID != s.p.Scope.Network || a.HomeID != s.p.Scope.Site || !mesh.ValidID(a.DeviceID) || kind == mobileClient && a.DeviceID != s.p.Device {
-		return response{}, denied
+		return response{}, errDenied
 	}
 	state, _, _, found := s.home.Lookup(a.DeviceID)
 	var err error
 	switch c.Action {
 	case "enroll":
 		if d.Revision != 0 || d.Path != nil || d.Receipt != nil || !d.Deadline.IsZero() || a.Cutoff.After(time.Unix(c.Expires, 0)) {
-			return response{}, denied
+			return response{}, errDenied
 		}
 		err = s.home.Enroll(a, now)
 	case "lookup":
 		if found != nil {
-			return response{}, denied
+			return response{}, errDenied
 		}
 	case "prepare":
 		if d.Receipt != nil || d.Path != nil || d.Deadline.After(time.Unix(c.Expires, 0)) || a.Cutoff.After(time.Unix(c.Expires, 0)) {
-			return response{}, denied
+			return response{}, errDenied
 		}
 		_, err = s.home.Prepare(d.Revision, c.Operation, a, now, d.Deadline)
 	case "advance":
 		if d.Receipt == nil || d.Path == nil || d.Receipt.Operation != c.Operation || d.Receipt.Revision != d.Revision || d.Receipt.Attachment != a {
-			return response{}, denied
+			return response{}, errDenied
 		}
 		_, err = s.home.Advance(*d.Receipt, *d.Path, now)
 	case "abort":
 		_, err = s.home.Abort(a.DeviceID, c.Operation, d.Revision, now)
 	case "revoke":
 		if found != nil || state.Current != a {
-			return response{}, denied
+			return response{}, errDenied
 		}
 		_, err = s.home.Revoke(a.DeviceID, d.Revision)
 	default:
-		return response{}, denied
+		return response{}, errDenied
 	}
 	if err != nil {
 		return response{}, err
@@ -182,7 +182,7 @@ func openService() (*service, error) {
 	raw, e := os.ReadFile(path)
 	p, canonical, parseErr := parse(raw)
 	if e != nil || parseErr != nil || os.Geteuid() == 0 {
-		return nil, denied
+		return nil, errDenied
 	}
 	root := "/var/lib/" + role
 	ledger := root + "/ledger"
@@ -199,20 +199,20 @@ func openService() (*service, error) {
 		if e != nil {
 			return nil, e
 		}
-		_, e = f.Write([]byte(hex.EncodeToString(pin[:])))
+		_, e = f.WriteString(hex.EncodeToString(pin[:]))
 		if errors.Join(e, f.Sync(), f.Close()) != nil {
-			return nil, denied
+			return nil, errDenied
 		}
 	}
 	saved, e := os.ReadFile(seal)
 	if e != nil || string(saved) != hex.EncodeToString(pin[:]) {
-		return nil, denied
+		return nil, errDenied
 	}
 	s := &service{p: p}
 	if kind == updater {
 		if !create {
 			if _, e = os.Lstat(ledger + "/worker.json"); e != nil {
-				return nil, denied
+				return nil, errDenied
 			}
 		}
 		policy := m.Policy{NetworkID: p.Scope.Network, Role: m.Coordinator, ContractSHA256: p.ContractDigest, SchemaSHA256: p.SchemaDigest, Key: p.ReleaseKey}
@@ -260,9 +260,9 @@ func (s *service) handle(ctx context.Context, c *net.UnixConn) {
 		_, _ = c.Write(b)
 	}
 	if out.OK {
-		fmt.Printf("role=%s action=%s operation=%s applied\n", kind, r.Command.Action, out.Operation)
+		fmt.Fprintf(os.Stdout, "role=%s action=%s operation=%s applied\n", kind, r.Command.Action, out.Operation)
 	} else {
-		fmt.Printf("role=%s command denied\n", kind)
+		fmt.Fprintf(os.Stdout, "role=%s command denied\n", kind)
 	}
 }
 func run() error {
@@ -283,7 +283,7 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
 	context.AfterFunc(ctx, func() { _ = l.Close() })
-	fmt.Printf("role=%s version=5.0.0 ready\n", kind)
+	fmt.Fprintf(os.Stdout, "role=%s version=5.0.0 ready\n", kind)
 	for {
 		c, e := l.AcceptUnix()
 		if e != nil {
@@ -297,11 +297,11 @@ func run() error {
 }
 func submit() error {
 	if os.Geteuid() != 0 {
-		return denied
+		return errDenied
 	}
 	b, e := io.ReadAll(io.LimitReader(os.Stdin, maxPacket+1))
 	if e != nil || len(b) > maxPacket {
-		return denied
+		return errDenied
 	}
 	c, e := net.DialUnix("unixpacket", nil, socket())
 	if e != nil {
@@ -309,7 +309,7 @@ func submit() error {
 	}
 	defer c.Close()
 	if c.SetDeadline(time.Now().Add(32*time.Second)) != nil {
-		return denied
+		return errDenied
 	}
 	if _, e = c.Write(b); e != nil {
 		return e
@@ -318,7 +318,7 @@ func submit() error {
 	n, e := c.Read(buf)
 	var out response
 	if e != nil || n > maxPacket || mesh.DecodePeer(buf[:n], &out) != nil || !out.OK {
-		return denied
+		return errDenied
 	}
 	return json.NewEncoder(os.Stdout).Encode(out)
 }
@@ -326,7 +326,7 @@ func main() {
 	if len(os.Args) == 2 && (kind == mobileClient || kind == manager || kind == updater) {
 		switch os.Args[1] {
 		case "version":
-			fmt.Println("netbranch-" + kind + " 5.0.0")
+			fmt.Fprintln(os.Stdout, "netbranch-"+kind+" 5.0.0")
 			return
 		case "serve":
 			if run() == nil {

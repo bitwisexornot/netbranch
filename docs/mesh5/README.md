@@ -1,4 +1,4 @@
-<!-- README.md|docs/mesh5/README.md|rev 1.2.0 -->
+<!-- README.md|docs/mesh5/README.md|rev 1.2.1 -->
 # NetBranch 5.0 engineering results
 
 All 24 [isolated engineering criteria](acceptance.json) passed. [Revision 07](results-07.json)
@@ -14,11 +14,19 @@ match all six retained files. The four Management and proxy bindings
 also matched in two fresh trees. The [build tools inventory](../../tests/integration/native/contract-suppliers-07.json)
 covers 37 Go module versions and the protoc distribution.
 
-The [two package builds](../../tests/integration/native/observed-06-resolver.json)
-retain identical inputs across the six packages. The formatting change
-is outside all 174 inputs to those builds. Earlier installed checks and
-their scope remain tied to those binaries. The third-party environment
-maintains its own integration evidence.
+The subsequent Go changes make transaction cleanup explicit, report
+file cleanup failures and distinguish a missing link from a lookup error.
+The mobile journal keeps its existing serialized fields. The new rollback
+test checks the normal closed-transaction case and confirms that database
+error details stay out of the diagnostic.
+
+[Two independent builds](../../tests/integration/native/observed-07.json)
+reproduced all six executable and package pairs from the [same 176 inputs](../../tests/integration/native/sources-07.sha256).
+The request helper remains byte-identical to revision 06. Five Go executables
+changed. The package file lists, control scripts, service units, notices,
+module pins, command surfaces, database declarations and embedded assets
+matched their predecessors. The third-party environment maintains separate
+installation evidence. Historical trials retain their original identities.
 
 ## Implementation sequence
 

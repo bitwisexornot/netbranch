@@ -1,4 +1,4 @@
-// agent_linux.go|client/internal/routemanager/routed/agent_linux.go|rev 5.0.0
+// agent_linux.go|client/internal/routemanager/routed/agent_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package routed
@@ -44,7 +44,7 @@ func NewManaged(name, installation string, private wgtypes.Key, listen int, deni
 	}
 	m := &Managed{kernel: &kernel{name: name, key: private.PublicKey().String()}, alias: "netbranch-5.0/" + installation, private: private, port: listen}
 	// Never install a drop hook on a pre-existing unrelated interface.
-	if _, err := m.owned(); err != nil {
+	if _, _, err := m.owned(); err != nil {
 		return nil, err
 	}
 	gate, err := leaseguard.NewRouted(name, denied)
@@ -59,20 +59,21 @@ func NewManaged(name, installation string, private wgtypes.Key, listen int, deni
 	return m, nil
 }
 
-func (m *Managed) owned() (netlink.Link, error) {
+// A missing link is normal before installation and after withdrawal.
+func (m *Managed) owned() (netlink.Link, bool, error) {
 	link, err := netlink.LinkByName(m.name)
 	if err != nil {
 		var absent netlink.LinkNotFoundError
 		if errors.As(err, &absent) {
-			return nil, nil
+			return nil, false, nil
 		}
-		return nil, err
+		return nil, false, err
 	}
 	if link.Type() != "wireguard" || link.Attrs().Alias != m.alias ||
 		m.link != nil && link.Attrs().Index != m.link.Attrs().Index {
-		return nil, fmt.Errorf("link ownership: %w", endpoint.ErrPolicy)
+		return nil, false, fmt.Errorf("link ownership: %w", endpoint.ErrPolicy)
 	}
-	return link, nil
+	return link, true, nil
 }
 
 // Withdraw shuts the gate first. Deleting only our owned link also removes
@@ -80,8 +81,8 @@ func (m *Managed) owned() (netlink.Link, error) {
 func (m *Managed) Withdraw() error {
 	m.forgetLayout()
 	closed := m.gate.Suspend()
-	link, err := m.owned()
-	if err == nil && link != nil {
+	link, present, err := m.owned()
+	if err == nil && present {
 		err = netlink.LinkDel(link)
 	}
 	if err == nil {
@@ -152,14 +153,14 @@ func (m *Managed) apply(p mesh.Plan) error {
 	if (p.Role == mesh.Station) != (m.port != 0) {
 		return fmt.Errorf("role and port: %w", endpoint.ErrPolicy)
 	}
-	link, err := m.owned()
+	_, present, err := m.owned()
 	if err != nil {
 		return err
 	}
-	if link == nil && m.steady {
+	if !present && m.steady {
 		return endpoint.ErrPolicy
 	}
-	if link == nil {
+	if !present {
 		attrs := netlink.NewLinkAttrs()
 		attrs.Name, attrs.MTU = m.name, p.MTU
 		fresh := &netlink.Wireguard{LinkAttrs: attrs}
@@ -180,8 +181,8 @@ func (m *Managed) apply(p mesh.Plan) error {
 			return errors.Join(err, netlink.LinkDel(created))
 		}
 		m.link = created
-		link, err = m.owned()
-		if err != nil || link == nil {
+		link, present, err := m.owned()
+		if err != nil || !present {
 			return fmt.Errorf("new link ownership: %w", endpoint.ErrPolicy)
 		}
 		m.link = link

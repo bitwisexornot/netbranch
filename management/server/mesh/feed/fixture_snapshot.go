@@ -1,4 +1,4 @@
-// fixture_snapshot.go|management/server/mesh/feed/fixture_snapshot.go|rev 5.0.0
+// fixture_snapshot.go|management/server/mesh/feed/fixture_snapshot.go|rev 5.0.1
 //go:build integration
 
 package feed
@@ -39,7 +39,7 @@ func (f *FixtureSnapshot) Append(row Event) {
 
 func (f *FixtureSnapshot) Restore(ctx context.Context, committed Checkpoint) ([]Event, Checkpoint, error) {
 	if len(f.Rows) < 33 || len(f.Rows) > 64 {
-		return nil, Checkpoint{}, invalid
+		return nil, Checkpoint{}, errInvalid
 	}
 	f.id, f.Requests = "", 0
 	issued := time.Now().UnixMilli()

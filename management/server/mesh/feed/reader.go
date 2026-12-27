@@ -1,4 +1,4 @@
-// reader.go|management/server/mesh/feed/reader.go|rev 5.0.0
+// reader.go|management/server/mesh/feed/reader.go|rev 5.0.1
 
 // Package feed verifies independent current-only streams with durable receipts.
 package feed
@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	transport "github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"strconv"
@@ -17,7 +18,7 @@ import (
 
 const domain = "wave-exchange/netbranch-5.0"
 
-var invalid = errors.New("invalid mesh feed")
+var errInvalid = errors.New("invalid mesh feed")
 var ErrBusy = errors.New("stream has another reader")
 
 func validUUID(s string) bool {
@@ -177,11 +178,11 @@ func (s state) fetch(ctx context.Context, action string, params, dst any) (Check
 	if transport.Decode(raw, &r) != nil || r.Scope != s.Scope || !r.Head.valid(time.Now().UnixMilli(), 0) ||
 		!r.Head.follows(s.Checkpoint) || (action == "poll") != (r.Events != nil) || (action == "ack") != (r.Receipt != nil) ||
 		(action == "snapshot") != (r.Snapshot != nil) {
-		return Checkpoint{}, invalid
+		return Checkpoint{}, errInvalid
 	}
 	payload := map[string]json.RawMessage{"poll": r.Events, "snapshot": r.Snapshot, "ack": r.Receipt}[action]
 	if transport.Decode(payload, dst) != nil {
-		return Checkpoint{}, invalid
+		return Checkpoint{}, errInvalid
 	}
 	return r.Head, nil
 }
@@ -190,12 +191,12 @@ func (s state) verify(rows []Event, cp Checkpoint) (Checkpoint, error) {
 	for _, row := range rows {
 		if row.Cursor != next.Cursor+1 || row.Cursor > cp.Cursor || row.Previous != next.Digest ||
 			row.Effective > cp.Issued || !row.valid(s.Scope) {
-			return Checkpoint{}, invalid
+			return Checkpoint{}, errInvalid
 		}
 		next.Cursor, next.Digest = row.Cursor, row.Digest
 	}
 	if next.Cursor == cp.Cursor && next.Digest != cp.Digest {
-		return Checkpoint{}, invalid
+		return Checkpoint{}, errInvalid
 	}
 	next.Issued, next.Expires = cp.Issued, cp.Expires
 	return next, nil
@@ -227,7 +228,7 @@ func (s state) restore(ctx context.Context) ([]Event, Checkpoint, error) {
 			p.Cursor > head.Cursor || p.Cursor < s.Cursor || p.Digest != root.Digest || p.Final != root.Final ||
 			p.Pages != (p.Cursor+31)/32 || int64(len(p.Items)) != min(int64(32), p.Cursor-n*32) ||
 			!head.follows(latest) {
-			return nil, Checkpoint{}, invalid
+			return nil, Checkpoint{}, errInvalid
 		}
 		latest = head
 		next, err := t.verify(p.Items, head)
@@ -239,14 +240,14 @@ func (s state) restore(ctx context.Context) ([]Event, Checkpoint, error) {
 		for _, e := range p.Items {
 			part.WriteString(e.Digest)
 			if e.Cursor == s.Cursor && e.Digest != s.Digest {
-				return nil, Checkpoint{}, invalid
+				return nil, Checkpoint{}, errInvalid
 			}
 			if e.Cursor > s.Cursor {
 				all = append(all, e)
 			}
 		}
 		if p.Chunk != transport.SHA256([]byte(part.String())) {
-			return nil, Checkpoint{}, invalid
+			return nil, Checkpoint{}, errInvalid
 		}
 		chunks.WriteString(p.Chunk)
 		if n+1 == p.Pages {
@@ -254,7 +255,7 @@ func (s state) restore(ctx context.Context) ([]Event, Checkpoint, error) {
 		}
 	}
 	if root.Digest != t.Digest || root.Cursor != t.Cursor || root.Final != transport.SHA256([]byte(chunks.String())) {
-		return nil, Checkpoint{}, invalid
+		return nil, Checkpoint{}, errInvalid
 	}
 	return all, latest, nil
 }
@@ -267,13 +268,13 @@ func (s *state) apply(ctx context.Context, db *pgxpool.Conn, rows []Event, head 
 		return err
 	}
 	if next.Cursor == 0 || next.Cursor == s.Cursor && head.Cursor > next.Cursor {
-		return invalid
+		return errInvalid
 	}
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	if len(rows) > 0 {
 		for _, e := range rows {
 			var actor any
@@ -301,7 +302,7 @@ func (s *state) apply(ctx context.Context, db *pgxpool.Conn, rows []Event, head 
 		return err
 	}
 	if tag.RowsAffected() != 1 {
-		return invalid
+		return errInvalid
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return err
@@ -322,19 +323,19 @@ func (s *state) acknowledge(ctx context.Context, db *pgxpool.Conn) error {
 		return err
 	}
 	if a.OperationID != op || a.Digest != s.Digest || a.Cursor != s.Cursor || a.Recorded < 1 || a.Recorded > time.Now().UnixMilli() {
-		return invalid
+		return errInvalid
 	}
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	tag, err := tx.Exec(ctx, `UPDATE mesh.feed_receipt SET recorded_ms=$2 WHERE operation_id=$1 AND recorded_ms IS NULL`, op, a.Recorded)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() != 1 {
-		return invalid
+		return errInvalid
 	}
 	tag, err = tx.Exec(ctx, `UPDATE mesh.stream SET acknowledged=$3,issued_ms=$4,expires_ms=$5,blocked=($3::bigint<>$6)
  WHERE authority_id=$1 AND audience=$2 AND cursor=$3 AND NOT terminal AND $5::bigint>floor(extract(epoch FROM clock_timestamp())*1000)
@@ -343,7 +344,7 @@ func (s *state) acknowledge(ctx context.Context, db *pgxpool.Conn) error {
 		return err
 	}
 	if tag.RowsAffected() != 1 {
-		return invalid
+		return errInvalid
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return err
@@ -358,7 +359,7 @@ func (s *state) acknowledge(ctx context.Context, db *pgxpool.Conn) error {
 // Never return a connection to the pool with an uncertain lock disposition.
 func Cycle(ctx context.Context, pool *pgxpool.Pool, authority, audience, trust string, c *transport.Client) (err error) {
 	if !validUUID(authority) || !transport.Digest(trust) || c == nil || (audience != "netbranch-admin" && audience != "netbranch-cli") {
-		return invalid
+		return errInvalid
 	}
 	db, err := pool.Acquire(ctx)
 	if err != nil {

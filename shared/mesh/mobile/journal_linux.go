@@ -1,4 +1,4 @@
-// journal_linux.go|shared/mesh/mobile/journal_linux.go|rev 5.0.0
+// journal_linux.go|shared/mesh/mobile/journal_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package mobile
@@ -34,14 +34,14 @@ type homeRecord struct {
 	JournalDigest   [32]byte
 }
 
-type homeState struct {
+type homeJournal struct {
 	Contract          string
 	SchemaVersion     int
 	NetworkID, HomeID string
 	Devices           map[string]homeRecord
 }
 
-func (h homeState) valid(id string, row homeRecord) bool {
+func (h homeJournal) valid(id string, row homeRecord) bool {
 	s := row.Assignment
 	a, b := s.Current, s.Next
 	if !a.valid() || a.NetworkID != h.NetworkID || a.DeviceID != id || a.HomeID != h.HomeID ||
@@ -97,7 +97,7 @@ func openHome(path, network, home string, maxAge time.Duration, create bool) (*M
 		maxAge < Interval || maxAge > time.Minute {
 		return nil, ErrJournal
 	}
-	if real, err := filepath.EvalSymlinks(path); err != nil || real != path {
+	if resolved, err := filepath.EvalSymlinks(path); err != nil || resolved != path {
 		return nil, ErrJournal
 	}
 	root, err := os.OpenRoot(path)
@@ -119,7 +119,7 @@ func openHome(path, network, home string, maxAge time.Duration, create bool) (*M
 		if names, err := dir.Readdirnames(1); len(names) != 0 || !errors.Is(err, io.EOF) {
 			return fail()
 		}
-		m.state = homeState{mesh.Contract, mesh.SchemaVersion, network, home, make(map[string]homeRecord)}
+		m.state = homeJournal{mesh.Contract, mesh.SchemaVersion, network, home, make(map[string]homeRecord)}
 		if m.flush() != nil {
 			return fail()
 		}
@@ -160,9 +160,14 @@ func (m *Manager) flush() error {
 	if err != nil {
 		return ErrJournal
 	}
-	defer m.root.Remove(tmp)
 	_, write := file.Write(raw)
-	if errors.Join(write, file.Sync(), file.Close()) != nil || m.root.Rename(tmp, snapshot) != nil || m.lock.Sync() != nil {
+	if errors.Join(write, file.Sync(), file.Close()) != nil || m.root.Rename(tmp, snapshot) != nil {
+		if cleanupErr := m.root.Remove(tmp); cleanupErr != nil {
+			return errors.Join(ErrJournal, cleanupErr)
+		}
+		return ErrJournal
+	}
+	if m.lock.Sync() != nil {
 		return ErrJournal
 	}
 	return nil
@@ -177,7 +182,9 @@ func (m *Manager) save(row homeRecord) error {
 	}
 	m.state.Devices[id] = row
 	if err := m.flush(); err != nil {
-		m.closeLocked()
+		if closeErr := m.closeLocked(); closeErr != nil {
+			return errors.Join(err, closeErr)
+		}
 		return err
 	}
 	return nil

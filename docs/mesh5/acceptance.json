@@ -533,7 +533,7 @@
         "results-07.json"
       ],
       "mandatory": true,
-      "observed": "Reconciled the six contract surfaces, source and package inventories, both generation passes and isolated case verdicts. No shipping package inputs changed.",
+      "observed": "Reconciled six contract surfaces and the two clean generation passes. Two fresh builds reproduced all six packages after the Go fixes. The native manifests cover 176 inputs.",
       "blocker": null,
       "method": "host",
       "criterion": "Regenerate changed contracts and check the paired revisions, build inputs, affected guest results, and final catalog reconciliation."

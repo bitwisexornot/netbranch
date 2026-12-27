@@ -1,4 +1,4 @@
-// projection.go|management/server/mesh/projection.go|rev 5.0.0
+// projection.go|management/server/mesh/projection.go|rev 5.0.1
 
 package mesh
 
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	"github.com/jackc/pgx/v5"
 )
@@ -47,7 +48,7 @@ func (s *Store) Projection(ctx context.Context, id string) ([]byte, error) {
 	if e != nil {
 		return nil, ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	if e = s.matches(ctx, tx, false); e != nil {
 		return nil, e
 	}

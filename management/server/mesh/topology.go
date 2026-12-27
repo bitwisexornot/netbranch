@@ -1,4 +1,4 @@
-// topology.go|management/server/mesh/topology.go|rev 5.0.1
+// topology.go|management/server/mesh/topology.go|rev 5.0.2
 
 package mesh
 
@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	"github.com/jackc/pgx/v5"
 )
@@ -34,7 +35,7 @@ func (s *Store) readRoutedPlan(ctx context.Context, r routeRequest) (network.Sig
 	if err != nil {
 		return empty, ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	if err = s.matches(ctx, tx, false); err != nil {
 		return empty, err
 	}

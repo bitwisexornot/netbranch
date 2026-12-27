@@ -1,4 +1,4 @@
-// main.go|management/tools/mesh/main.go|rev 5.0.0
+// main.go|management/tools/mesh/main.go|rev 5.0.1
 
 // Command netbranch-mesh installs and serves one current-contract coordinator.
 package main
@@ -17,13 +17,13 @@ import (
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Println("netbranch-mesh 5.0.0")
+		fmt.Fprintln(os.Stdout, "netbranch-mesh 5.0.0")
 		return nil
 	}
 	if len(args) == 1 && args[0] == "id" {
 		id, e := network.NewID()
 		if e == nil {
-			fmt.Println(id)
+			fmt.Fprintln(os.Stdout, id)
 		}
 		return e
 	}
@@ -37,7 +37,7 @@ func run(ctx context.Context, args []string) error {
 		if e != nil {
 			return e
 		}
-		fmt.Println(string(result))
+		fmt.Fprintln(os.Stdout, string(result))
 		return nil
 	case "readers":
 		return mesh.RunReaders(ctx, path)
@@ -46,7 +46,7 @@ func run(ctx context.Context, args []string) error {
 		if e != nil {
 			return e
 		}
-		fmt.Println(a.Digest())
+		fmt.Fprintln(os.Stdout, a.Digest())
 		return nil
 	case "digest":
 		i, e := mesh.ReadIntent(path)
@@ -55,7 +55,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		hash, e := i.Digest()
 		if e == nil {
-			fmt.Println(hash)
+			fmt.Fprintln(os.Stdout, hash)
 		}
 		return e
 	case "plan", "apply", "verify", "status", "serve", "fingerprint", "project":
@@ -67,7 +67,7 @@ func run(ctx context.Context, args []string) error {
 		return e
 	}
 	if cmd == "fingerprint" {
-		fmt.Println(c.Fingerprint())
+		fmt.Fprintln(os.Stdout, c.Fingerprint())
 		return nil
 	}
 	start, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -99,15 +99,16 @@ func run(ctx context.Context, args []string) error {
 		return s.Serve(ctx)
 	}
 	if e == nil {
-		fmt.Printf("%s %s %s ok\n", network.Contract, c.NetworkID, cmd)
+		fmt.Fprintf(os.Stdout, "%s %s %s ok\n", network.Contract, c.NetworkID, cmd)
 	}
 	return e
 }
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
-	if e := run(ctx, os.Args[1:]); e != nil {
+	e := run(ctx, os.Args[1:])
+	cancel()
+	if e != nil {
 		fmt.Fprintln(os.Stderr, "netbranch-mesh:", e)
 		os.Exit(1)
 	}

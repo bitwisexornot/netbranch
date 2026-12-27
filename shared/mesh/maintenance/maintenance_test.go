@@ -1,4 +1,4 @@
-// maintenance_test.go|shared/mesh/maintenance/maintenance_test.go|rev 5.0.0
+// maintenance_test.go|shared/mesh/maintenance/maintenance_test.go|rev 5.0.1
 
 package maintenance
 
@@ -132,7 +132,10 @@ func TestCanaryAndFencing(t *testing.T) {
 		t.Fatal("canary did not stop rollout")
 	}
 	receipt := Receipt{lease, Installed, r.hash}
-	if job.Record(receipt) != nil || job.Record(receipt) != nil || job.Wave != 1 {
+	if err := job.Record(receipt); err != nil {
+		t.Fatal(err)
+	}
+	if job.Record(receipt) != nil || job.Wave != 1 {
 		t.Fatal("lost acknowledgment")
 	}
 	if e := job.Control(approve(job.Revision, 6, "pause"), now); e != nil {

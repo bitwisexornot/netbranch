@@ -1,4 +1,4 @@
-// operations.go|management/server/mesh/operations.go|rev 5.0.1
+// operations.go|management/server/mesh/operations.go|rev 5.0.2
 package mesh
 
 import (
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -116,7 +117,7 @@ func (s *Store) Operate(ctx context.Context, r Request, token, joinToken string)
 	if e != nil {
 		return nil, ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	var serial int64
 	e = tx.QueryRow(ctx, `SELECT generation FROM mesh.network WHERE network_id=$1::text::uuid AND cluster_id=$2::text::uuid FOR UPDATE`, s.c.NetworkID, s.c.ClusterID).Scan(&serial)
 	if e != nil {

@@ -1,4 +1,4 @@
-// config.go|management/server/mesh/config.go|rev 5.0.0
+// config.go|management/server/mesh/config.go|rev 5.0.1
 package mesh
 
 import (
@@ -225,10 +225,12 @@ func (c Config) listenerTLS() (*tls.Config, error) {
 	}
 	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}, SessionTicketsDisabled: true,
 		GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) {
+			// Keep the original TLS configuration unless the handshake is denied.
+			var refusal error
 			if h.ServerName != u.Hostname() || time.Now().Before(leaf.NotBefore) || time.Now().After(leaf.NotAfter) {
-				return nil, ErrDenied
+				refusal = ErrDenied
 			}
-			return nil, nil
+			return nil, refusal
 		}}, nil
 }
 

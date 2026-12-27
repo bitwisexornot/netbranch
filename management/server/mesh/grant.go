@@ -1,4 +1,4 @@
-// grant.go|management/server/mesh/grant.go|rev 5.0.0
+// grant.go|management/server/mesh/grant.go|rev 5.0.1
 
 package mesh
 
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	"github.com/jackc/pgx/v5"
 )
@@ -148,7 +149,7 @@ func (s *Store) admitCLI(ctx context.Context, l Login, session peerSession) (Gra
 	if e != nil {
 		return empty, ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	var generation int64
 	e = tx.QueryRow(ctx, `SELECT generation FROM mesh.network WHERE singleton FOR UPDATE`).Scan(&generation)
 	if e != nil {

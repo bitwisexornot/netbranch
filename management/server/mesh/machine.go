@@ -1,4 +1,4 @@
-// machine.go|management/server/mesh/machine.go|rev 5.0.2
+// machine.go|management/server/mesh/machine.go|rev 5.0.3
 package mesh
 
 import (
@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/internal/txguard"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	"github.com/jackc/pgx/v5"
 )
@@ -297,7 +298,7 @@ func (s *Store) bindMachine(ctx context.Context, p Credential, a Authority, r ma
 	if e != nil {
 		return empty, ErrUnavailable
 	}
-	defer tx.Rollback(ctx)
+	defer txguard.Rollback(ctx, tx)
 	grant, e := bindMachineTx(ctx, tx, p, a, r, state, evidence, wg, address)
 	if e != nil {
 		return empty, e

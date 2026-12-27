@@ -1,4 +1,4 @@
-// authority_linux_test.go|management/server/mesh/authority_linux_test.go|rev 5.0.0
+// authority_linux_test.go|management/server/mesh/authority_linux_test.go|rev 5.0.1
 //go:build linux && !android
 
 package mesh
@@ -155,7 +155,9 @@ func testOrigin(t *testing.T, host string, key jwk) (*fixtureOrigin, Authority) 
 		h.Set("X-WAVE-JWKS-Issuer", issuer)
 		h.Set("X-WAVE-JWKS-Purpose", "sig")
 		h.Set("X-WAVE-JWKS-Version", "1")
-		w.Write(current.raw)
+		if _, err := w.Write(current.raw); err != nil {
+			t.Errorf("write test key set: %v", err)
+		}
 	}))
 	a := Authority{Issuer: issuer, CABundle: filepath.Join(dir, "root.pem"), CADigest: exchange.SHA256(cert),
 		JWKSEpoch: 1, JWKSDigest: f.publish(t, 1, "0", key), ValidUntil: now.Add(time.Hour).UnixMilli()}

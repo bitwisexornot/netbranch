@@ -1,4 +1,4 @@
-// fleet_linux.go|client/cmd/mesh-role/fleet_linux.go|rev 5.0.0
+// fleet_linux.go|client/cmd/mesh-role/fleet_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package main
@@ -35,14 +35,14 @@ func object(name string) (*os.File, error) {
 	st, e := f.Stat()
 	if e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0022 != 0 || st.Sys().(*syscall.Stat_t).Uid != 0 || st.Sys().(*syscall.Stat_t).Nlink != 1 {
 		f.Close()
-		return nil, denied
+		return nil, errDenied
 	}
 	return f, nil
 }
 
 func source(ctx context.Context, hash string, offset int64) (io.ReadCloser, error) {
 	if ctx.Err() != nil || !digest(hash) || offset < 0 {
-		return nil, denied
+		return nil, errDenied
 	}
 	f, e := object(hash)
 	if e != nil {
@@ -60,7 +60,7 @@ func (s *service) fleet(ctx context.Context, c command) (response, error) {
 	if l.NetworkID != s.p.Scope.Network || l.Target.SiteID != s.p.Scope.Site || l.Target.Arm != s.p.Arm ||
 		!mesh.ValidID(l.JobID) || !digest(l.Release) || l.OperationID != c.Operation || l.Sequence == 0 || l.Fence == 0 ||
 		l.Until.IsZero() || c.Action != "result" && (!time.Now().Before(l.Until) || l.Until.After(time.Unix(c.Expires, 0))) {
-		return response{}, denied
+		return response{}, errDenied
 	}
 	out := response{OK: true, Operation: c.Operation, Release: l.Release}
 	var receipt m.Receipt
@@ -80,7 +80,7 @@ func (s *service) fleet(ctx context.Context, c command) (response, error) {
 		policy := m.Policy{NetworkID: s.p.Scope.Network, Role: m.Coordinator, ContractSHA256: s.p.ContractDigest, SchemaSHA256: s.p.SchemaDigest, Key: s.p.ReleaseKey}
 		release, e := policy.Verify(raw, 0, time.Now())
 		if e != nil || release.Digest() != l.Release || release.Sequence() != l.Sequence {
-			return response{}, denied
+			return response{}, errDenied
 		}
 		if _, e = s.worker.Stage(ctx, raw, source); e != nil {
 			return response{}, e
@@ -91,7 +91,7 @@ func (s *service) fleet(ctx context.Context, c command) (response, error) {
 	case "result":
 		receipt, err = s.worker.Result(l)
 	default:
-		return response{}, denied
+		return response{}, errDenied
 	}
 	if err != nil {
 		return response{}, err
@@ -121,7 +121,7 @@ type confirmation struct {
 func (h *bridge) ask(ctx context.Context, step, release string) (m.Health, error) {
 	var empty m.Health
 	if ctx.Err() != nil {
-		return empty, denied
+		return empty, errDenied
 	}
 	nonce, e := mesh.NewID()
 	if e != nil {
@@ -139,7 +139,7 @@ func (h *bridge) ask(ctx context.Context, step, release string) (m.Health, error
 	}
 	defer c.Close()
 	if !rootPeer(c.(*net.UnixConn)) || c.SetDeadline(time.Now().Add(2*time.Second)) != nil {
-		return empty, denied
+		return empty, errDenied
 	}
 	if _, e = c.Write(payload); e != nil {
 		return empty, e
@@ -148,39 +148,39 @@ func (h *bridge) ask(ctx context.Context, step, release string) (m.Health, error
 	n, e := c.Read(buf)
 	var ack confirmation
 	if e != nil || n > maxPacket || mesh.DecodePeer(buf[:n], &ack) != nil || !ack.Accepted || ack.Probe != req || ctx.Err() != nil {
-		return empty, denied
+		return empty, errDenied
 	}
 	return ack.Health, nil
 }
 func (h *bridge) Authorize(ctx context.Context, l m.Lease) error {
 	if l != h.lease || !time.Now().Before(l.Until) {
-		return denied
+		return errDenied
 	}
 	_, e := h.ask(ctx, "authorize", l.Release)
 	return e
 }
 func (h *bridge) Preflight(ctx context.Context, t m.Target) (m.Health, error) {
 	if t != h.lease.Target {
-		return m.Health{}, denied
+		return m.Health{}, errDenied
 	}
 	return h.ask(ctx, "preflight", h.lease.Release)
 }
 func (h *bridge) Restart(ctx context.Context, r m.Role) error {
 	if r != m.Coordinator {
-		return denied
+		return errDenied
 	}
 	_, e := h.ask(ctx, "restart", "")
 	return e
 }
 func (h *bridge) Observe(ctx context.Context, t m.Target, release string) (m.Health, error) {
 	if t != h.lease.Target || !digest(release) {
-		return m.Health{}, denied
+		return m.Health{}, errDenied
 	}
 	return h.ask(ctx, "observe", release)
 }
 func (h *bridge) Isolate(ctx context.Context, t m.Target) error {
 	if t != h.lease.Target {
-		return denied
+		return errDenied
 	}
 	_, e := h.ask(ctx, "isolate", "")
 	return e

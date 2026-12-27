@@ -1,4 +1,4 @@
-// manager_linux.go|shared/mesh/mobile/manager_linux.go|rev 5.0.0
+// manager_linux.go|shared/mesh/mobile/manager_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package mobile
@@ -16,7 +16,7 @@ type Manager struct {
 	mu     sync.RWMutex
 	root   *os.Root
 	lock   *os.File
-	state  homeState
+	state  homeJournal
 	maxAge time.Duration
 	live   map[string]*liveDevice
 }
