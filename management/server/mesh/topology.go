@@ -1,4 +1,4 @@
-// topology.go|management/server/mesh/topology.go|rev 5.0.0
+// topology.go|management/server/mesh/topology.go|rev 5.0.1
 
 package mesh
 
@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/hex"
+	"net/netip"
 	"time"
 
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
@@ -67,6 +68,13 @@ func (s *Store) readRoutedPlan(ctx context.Context, r routeRequest) (network.Sig
 		plan, err = n.Plan(now, serial, r.Session.MTU, subject.GrantUntil, subject, clients)
 		if err != nil {
 			return empty, ErrUnavailable
+		}
+	}
+	// Read in the same generation snapshot as the routes. Serialize only
+	// the elected station's own live service destinations, never host keys.
+	if plan.Forwarding() {
+		if e := readOpenSSH(ctx, tx, &plan); e != nil {
+			return empty, e
 		}
 	}
 	challenge, err := nonce()
@@ -289,4 +297,18 @@ func readAssignments(ctx context.Context, tx pgx.Tx, r routeRequest) (network.At
 		return subject, nil, 0, 0, ErrDenied
 	}
 	return subject, clients, epoch, cursor, nil
+}
+
+func readOpenSSH(ctx context.Context, tx pgx.Tx, plan *network.Plan) error {
+	rows, e := tx.Query(ctx, `SELECT destination FROM mesh.service
+ WHERE site_id=$1::text::uuid AND exposed AND service_type='openssh' AND direction='ingress'
+ AND protocol='tcp' AND port=22 AND certificate_id IS NULL ORDER BY destination LIMIT 4097`, plan.Subject.SiteID)
+	if e != nil {
+		return dbError(e)
+	}
+	plan.OpenSSH, e = pgx.CollectRows(rows, pgx.RowTo[netip.Addr])
+	if e != nil || plan.Validate() != nil {
+		return ErrUnavailable
+	}
+	return nil
 }

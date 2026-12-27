@@ -1,4 +1,4 @@
-// station_linux_test.go|client/internal/meshagent/station_linux_test.go|rev 5.0.1
+// station_linux_test.go|client/internal/meshagent/station_linux_test.go|rev 5.0.3
 //go:build linux && !android && integration
 
 package meshagent
@@ -83,6 +83,10 @@ type stationDecisions struct {
 	applied          map[uint64]mesh.SignedTopology
 	leaves           map[int]stationLeaf
 	lan              *stationLAN
+	manager          func(string, http.Handler) http.Handler
+	policy           func(*mesh.Plan) error
+	deliver          func(mesh.SignedTopology, mesh.PeerGrant) error
+	acknowledge      func(mesh.SignedTopology, mesh.PlanReceipt) error
 }
 
 func (s *stationDecisions) execute(_ context.Context, r mesh.PeerRequest, k wgtypes.Key) (any, error) {
@@ -133,10 +137,20 @@ func (s *stationDecisions) execute(_ context.Context, r mesh.PeerRequest, k wgty
 		if e != nil {
 			return nil, e
 		}
+		if s.policy != nil {
+			if err := s.policy(&plan); err != nil {
+				return nil, err
+			}
+		}
 		var challenge [32]byte
 		rand.Read(challenge[:])
 		s.pending = mesh.SignedTopology{Plan: plan, ClusterID: s.c.Cluster, Origin: s.origin, AuthorityID: s.c.Authority, PeerID: r.PeerID, GrantGeneration: r.Generation, Session: *r.Session, Epoch: 1, Cursor: s.serial,
 			Challenge: hex.EncodeToString(challenge[:]), Gateways: []mesh.GatewayEndpoint{{ID: s.remoteID, Address: "192.0.2.66"}}}
+		if s.deliver != nil {
+			if err := s.deliver(s.pending, s.grant); err != nil {
+				return nil, err
+			}
+		}
 		return s.pending, nil
 	case "ack":
 		snap := s.pending
@@ -144,6 +158,11 @@ func (s *stationDecisions) execute(_ context.Context, r mesh.PeerRequest, k wgty
 		if e != nil || r.Receipt == nil || receipt != *r.Receipt || snap.GrantGeneration != r.Generation || snap.Session != *r.Session ||
 			snap.Origin != r.Identity.Origin || now.Unix() >= snap.Plan.Deadline || !snap.Plan.Forwarding() {
 			return nil, control.ErrDenied
+		}
+		if s.acknowledge != nil {
+			if err := s.acknowledge(snap, receipt); err != nil {
+				return nil, err
+			}
 		}
 		s.applied[s.serial] = snap
 		s.pending = mesh.SignedTopology{}
@@ -173,7 +192,11 @@ func stationMember(t *testing.T, host string, port int, c profile, signer ed2551
 		l, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 		stationMust(t, e)
 		origin := fmt.Sprintf("https://%s:%d", host, port)
-		srv := &http.Server{Handler: control.FixturePeerHandler(origin, c.Network, c.Cluster, signer, s.execute), ConnContext: control.FixturePeerConnection,
+		handler := control.FixturePeerHandler(origin, c.Network, c.Cluster, signer, s.execute)
+		if s.manager != nil {
+			handler = s.manager(origin, handler)
+		}
+		srv := &http.Server{Handler: handler, ConnContext: control.FixturePeerConnection,
 			ReadTimeout: 8 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 5 * time.Second}
 		listener := tls.NewListener(l, &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}})
 		go func() {

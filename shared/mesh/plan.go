@@ -1,4 +1,4 @@
-// plan.go|shared/mesh/plan.go|rev 5.0.0
+// plan.go|shared/mesh/plan.go|rev 5.0.1
 
 package mesh
 
@@ -29,6 +29,9 @@ type Plan struct {
 	Subject       Member        `json:"subject"`
 	Destinations  []Destination `json:"destinations"`
 	Clients       []Member      `json:"clients,omitempty"`
+	// OpenSSH contains only approved ingress TCP/22 destinations for the
+	// elected station. Omitting this field grants no such transit.
+	OpenSSH []netip.Addr `json:"openssh_ingress,omitempty"`
 }
 
 type Member struct {
@@ -160,7 +163,7 @@ func (p Plan) Validate() error {
 		p.Generation == 0 || p.Serial == 0 || p.Issued <= 0 || p.Deadline <= p.Issued || p.Deadline-p.Issued > int64(PolicyHorizon/time.Second) ||
 		p.MTU < 1280 || p.MTU > 9000 || ValidatePrefix(p.Overlay) != nil ||
 		p.Role != Station && p.Role != Machine && p.Role != Human || p.Subject.Until != p.Deadline ||
-		len(p.Destinations) == 0 || len(p.Destinations) > 4096 || len(p.Clients) > 4096 {
+		len(p.Destinations) == 0 || len(p.Destinations) > 4096 || len(p.Clients) > 4096 || len(p.OpenSSH) > 4096 {
 		return ErrPlan
 	}
 	seen := map[string]bool{p.NetworkID: true}
@@ -242,8 +245,14 @@ func (p Plan) Validate() error {
 			suffix = rest
 		}
 	}
-	if !central || ValidateReservations(prefixes) != nil || len(p.Clients) > 0 && !p.Forwarding() {
+	if !central || ValidateReservations(prefixes) != nil || (len(p.Clients) > 0 || len(p.OpenSSH) > 0) && !p.Forwarding() {
 		return ErrPlan
+	}
+	services := self.block("service")
+	for i, a := range p.OpenSSH {
+		if !hostIn(services, a) || i > 0 && !p.OpenSSH[i-1].Less(a) {
+			return ErrPlan
+		}
 	}
 	returns := self.block("return")
 	if p.Role == Station {
@@ -308,7 +317,7 @@ func (a Plan) SameRoutes(b Plan, now time.Time) bool {
 	same := func(x, y Member) bool {
 		return x.ID == y.ID && x.SiteID == y.SiteID && x.Key == y.Key && x.Address == y.Address && x.Until > now.Unix() && y.Until > now.Unix()
 	}
-	if !same(a.Subject, b.Subject) || !slices.EqualFunc(a.Clients, b.Clients, same) {
+	if !same(a.Subject, b.Subject) || !slices.EqualFunc(a.Clients, b.Clients, same) || !slices.Equal(a.OpenSSH, b.OpenSSH) {
 		return false
 	}
 	for i, x := range a.Destinations {

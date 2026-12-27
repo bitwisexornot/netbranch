@@ -1,4 +1,4 @@
-// manager.js|management/server/mesh/site/manager.js|rev 5.0.0
+// manager.js|management/server/mesh/site/manager.js|rev 5.0.1
 "use strict";
 (() => {
   const el = id => document.getElementById(id);
@@ -117,6 +117,50 @@
       data.textContent = JSON.stringify(site, null, 2);
       details.append(title, data);
       row.append(line, summary, details);
+      for (const gateway of site.gateways || []) {
+        const state = document.createElement("p");
+        state.className = "credential";
+        state.textContent = "Gateway " + gateway.arm + " · credential generation " +
+          (gateway.credential_generation ?? "pending") + " · verified generation " +
+          (gateway.verified_generation ?? "pending");
+        row.append(state);
+      }
+      if (site.status === "active") {
+        const ssh = document.createElement("button");
+        ssh.type = "button";
+        ssh.textContent = "Prepare OpenSSH ingress";
+        ssh.onclick = () => {
+          if (pending) return;
+          configure("service.publish", site);
+          el("field-service_type").value = "openssh";
+          el("field-port").value = "22";
+          el("field-destination").focus();
+        };
+        row.append(ssh);
+      }
+      const rules = site.service_rules || [];
+      for (const rule of rules) {
+        const item = document.createElement("div");
+        item.className = "row";
+        const withdraw = document.createElement("button");
+        withdraw.type = "button";
+        withdraw.className = "secondary";
+        withdraw.textContent = "Prepare withdrawal";
+        withdraw.onclick = () => {
+          if (pending) return;
+          configure("service.withdraw", site);
+          for (const [key] of services) el("field-" + key).value = rule[key];
+          compose.scrollIntoView();
+        };
+        item.append(document.createTextNode(rule.direction + " · " + rule.service_type + " · " +
+          rule.dns_name + " · " + rule.destination + ":" + rule.port + "/" + rule.protocol), withdraw);
+        row.append(item);
+      }
+      if (site.published_services > rules.length) {
+        const more = document.createElement("p");
+        more.textContent = "Showing the first " + rules.length + " rules. Use the original service details to withdraw another rule.";
+        row.append(more);
+      }
       el("sites").append(row);
     }
     el("empty").textContent = el("sites").childElementCount ? "" : "No sites match this view.";

@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/README.md|rev 5.0.1 -->
+<!-- README.md|management/server/mesh/README.md|rev 5.0.2 -->
 # NetBranch 5.0 coordinator and Site Manager
 
 This is a fresh installation profile. Keep existing installations, databases,
@@ -278,6 +278,37 @@ and active. Each operation must use the current site revision. Service
 publication records an approved private rule. Ordinary OpenSSH uses ingress
 TCP 22 with an empty certificate ID and retains its OS authentication.
 
+### Approve ordinary OpenSSH ingress
+
+Load sites at either origin. Check the current and verified credential
+generations for the target gateway. A new machine generation requires a
+fresh signed gateway verification. Select **Prepare OpenSSH ingress** on
+the active site. Enter an IPv4 host inside its service subnet and a DNS
+name beneath its private zone. Keep the assigned instance UUID with the
+approved tuple. Review the exact request and supply a fresh WAVE approval.
+
+The elected Linux station accepts a signed `openssh_ingress` list of up to
+4,096 unique addresses in its own service subnet. Empty and absent lists
+both deny forwarded TCP destination port 22 from mesh peers to the local
+LAN. Listed packets still need a live transport grant, a permitted source,
+a permitted route and host firewall approval. This rule leaves other
+ports, direct LAN traffic and logins to the gateway itself unchanged.
+The target host supplies and verifies its own OpenSSH keys and accounts.
+
+To reverse a change, reload sites and select **Prepare withdrawal** for
+the published tuple. The first 32 published rules appear inline. For
+another rule use the saved instance UUID and exact original fields in
+**Withdraw service rule**. A fresh approval can restore that same withdrawn
+tuple. Wait for an updated map acknowledgment or prior lease expiry before
+relying on the new packet behavior. Check the actual authorized application
+path independently of the operation receipt.
+
+**Upgrade scope.** Deploy matching coordinator and station binaries at
+both arms before relying on this policy. Older agents cannot enforce a
+missing ingress list and can reject maps containing the new field. Keep a
+separate deny policy in place during any mixed-version transition or
+rollback. No database schema or endpoint profile changes are needed.
+
 ### Register a signed endpoint
 
 1. Initialize the dedicated station or machine agent and retrieve its public
@@ -405,8 +436,9 @@ packet delivery. The server records signed gateway evidence but does not
 perform remote host installation or packet probes. The approval exchange
 uses files pending an integrated WAVE browser handoff. The endpoint agent
 requires independent site firewall, IPv4 forwarding, WireGuard reachability
-and resolver preparation. Service registration alone does not publish DNS,
-deliver certificates, configure a firewall or enable device handoff. Keep
+and resolver preparation. Beyond the station OpenSSH transit rule,
+service registration does not configure host firewalls, publish DNS,
+deliver certificates or enable device handoff. Keep
 unverified placements disabled.
 
 ## Checks

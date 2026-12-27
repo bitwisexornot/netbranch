@@ -1,4 +1,4 @@
-// plan_test.go|shared/mesh/plan_test.go|rev 5.0.0
+// plan_test.go|shared/mesh/plan_test.go|rev 5.0.1
 
 package mesh
 
@@ -243,5 +243,49 @@ func TestCoalescingAndFallback(t *testing.T) {
 	}
 	if pool.Advance(8) != nil || pool.Advance(7) == nil || pool.Path(link, at.Add(6*time.Second)) != Unavailable {
 		t.Fatal("generation rollback")
+	}
+}
+
+func TestOpenSSHIngress(t *testing.T) {
+	in := inventory(2)
+	n, err := Compile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := in.Sites[0]
+	before := plan(t, n, station(entry, 0))
+	enabled := before
+	hosts := func(values ...string) []netip.Addr {
+		var out []netip.Addr
+		for _, value := range values {
+			out = append(out, netip.MustParseAddr(value))
+		}
+		return out
+	}
+	enabled.OpenSSH = hosts("172.22.0.9", "172.22.0.10")
+	old, err := before.Digest()
+	changed, e := enabled.Digest()
+	raw, enc := enabled.Encode()
+	round, dec := Decode(raw)
+	if err != nil || e != nil || enc != nil || dec != nil || old == changed || before.SameRoutes(enabled, at) ||
+		!slices.Equal(round.OpenSSH, enabled.OpenSSH) || !round.SameRoutes(enabled, at) {
+		t.Fatal("service edits must change the authenticated plan and staged policy")
+	}
+	for _, ips := range [][]netip.Addr{
+		hosts("172.22.0.9", "172.22.0.9"), hosts("172.22.0.10", "172.22.0.9"),
+		hosts("172.22.0.0"), hosts("172.22.0.255"), hosts("172.22.1.9"), hosts("10.40.0.9"), hosts("::1"),
+	} {
+		bad := enabled
+		bad.OpenSSH = ips
+		if _, err := bad.Table(); err == nil {
+			t.Fatal("invalid destination accepted", ips)
+		}
+	}
+	for _, a := range []Attachment{client(entry), station(entry, 1)} {
+		other := plan(t, n, a)
+		other.OpenSSH = enabled.OpenSSH
+		if other.Validate() == nil {
+			t.Fatal("non-forwarding subject received ingress policy")
+		}
 	}
 }

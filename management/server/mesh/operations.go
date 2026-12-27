@@ -1,4 +1,4 @@
-// operations.go|management/server/mesh/operations.go|rev 5.0.0
+// operations.go|management/server/mesh/operations.go|rev 5.0.1
 package mesh
 
 import (
@@ -176,18 +176,24 @@ func read(ctx context.Context, tx pgx.Tx, i Intent) (json.RawMessage, error) {
   (SELECT s.site_id,s.slug,s.label,s.location_label,s.entry_origin,s.status,s.revision,a.authority_id,
    coalesce(a.active AND a.valid_until>clock_timestamp(),false) AS issuer_active,
    (SELECT count(*) FROM mesh.gateway_member g JOIN mesh.machine m USING(peer_id,site_id) WHERE g.site_id=s.site_id
-     AND g.enabled AND g.health_until>clock_timestamp() AND m.enabled AND m.cutoff>clock_timestamp()) AS healthy_gateways,
+     AND g.enabled AND g.health_until>clock_timestamp() AND m.enabled AND m.generation=g.verified_machine_generation
+     AND m.cutoff>clock_timestamp()) AS healthy_gateways,
    (SELECT count(*) FROM mesh.peer p JOIN mesh.network_grant n USING(peer_id) WHERE p.site_id=s.site_id AND p.kind IN('human','machine')
      AND NOT p.revoked AND NOT n.terminal AND n.cutoff>clock_timestamp()) AS clients,
    (SELECT count(*) FROM mesh.device d WHERE d.serving_site_id=s.site_id AND NOT d.revoked AND d.cutoff>clock_timestamp()) AS devices,
    (SELECT coalesce(jsonb_agg(jsonb_build_object('arm',g.arm,'gateway_id',g.gateway_id,'fault_domain',g.fault_domain,
-     'health_until',g.health_until,'observed_revision',g.observed_revision,'enabled',g.enabled,'isolated_at',g.isolated_at)
-     ORDER BY g.arm),'[]'::jsonb) FROM mesh.gateway_member g WHERE g.site_id=s.site_id) AS gateways,
+     'health_until',g.health_until,'observed_revision',g.observed_revision,'enabled',g.enabled,'isolated_at',g.isolated_at,
+     'credential_generation',m.generation,'verified_generation',g.verified_machine_generation)
+     ORDER BY g.arm),'[]'::jsonb) FROM mesh.gateway_member g LEFT JOIN mesh.machine m USING(peer_id,site_id) WHERE g.site_id=s.site_id) AS gateways,
    (SELECT coalesce(jsonb_agg(jsonb_build_object('purpose',p.purpose,'network',p.network::text,'retired',p.retired)
      ORDER BY p.purpose,p.network),'[]'::jsonb) FROM mesh.prefix p WHERE p.site_id=s.site_id) AS allocations,
    (SELECT count(*) FROM mesh.route_plan r WHERE r.source_site=s.site_id AND r.valid_until>clock_timestamp()
      AND r.applied_receipt IS NULL) AS pending_routes,
-   (SELECT count(*) FROM mesh.service x WHERE x.site_id=s.site_id AND x.exposed) AS published_services
+   (SELECT count(*) FROM mesh.service x WHERE x.site_id=s.site_id AND x.exposed) AS published_services,
+   (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.instance_id),'[]'::jsonb) FROM
+     (SELECT x.instance_id,x.service_type,host(x.destination) AS destination,x.dns_name,x.port,x.protocol,x.direction,
+      coalesce(x.certificate_id::text,'') AS certificate_id FROM mesh.service x WHERE x.site_id=s.site_id AND x.exposed
+      ORDER BY x.instance_id LIMIT 32) r) AS service_rules
    FROM mesh.site s LEFT JOIN mesh.authority a USING(site_id) WHERE s.slug>$1 ORDER BY s.slug LIMIT $2) t`, p.After, p.Limit).Scan(&raw)
 	case "operation.status":
 		e = tx.QueryRow(ctx, `SELECT jsonb_build_object('operation_id',operation_id,'action',action,'resource',resource,'generation',generation,

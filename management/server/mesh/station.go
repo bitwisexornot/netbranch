@@ -1,4 +1,4 @@
-// station.go|management/server/mesh/station.go|rev 5.0.0
+// station.go|management/server/mesh/station.go|rev 5.0.1
 package mesh
 
 import (
@@ -206,12 +206,22 @@ func service(ctx context.Context, tx pgx.Tx, i Intent, from string) error {
 			return ErrConflict
 		}
 		q = `INSERT INTO mesh.service(instance_id,site_id,service_type,destination,dns_name,port,protocol,direction,certificate_id,exposed)
-   SELECT $1::text::uuid,s.site_id,$3,$4::text::inet,$5,$6,$7,$8,NULLIF($9::text,'')::uuid,true
+   SELECT $1::text::uuid,s.site_id,$3::text,$4::text::inet,$5::text,$6::int,$7::text,$8::text,NULLIF($9::text,'')::uuid,true
    FROM mesh.site s JOIN mesh.prefix p USING(site_id)
    WHERE s.site_id=$2::text::uuid AND p.purpose='service' AND NOT p.retired AND $4::text::inet << p.network
    AND host($4::text::inet) NOT IN (host(p.network),host(broadcast(p.network)))
    AND right($5::text,length(s.private_zone)+1)='.'||s.private_zone
-   AND EXISTS(SELECT FROM mesh.gateway_member g WHERE g.site_id=s.site_id AND g.enabled AND g.health_until>clock_timestamp())`
+   AND EXISTS(SELECT FROM mesh.gateway_member g JOIN mesh.machine m USING(peer_id,site_id)
+     WHERE g.site_id=s.site_id AND g.enabled AND g.health_until>clock_timestamp()
+       AND m.enabled AND m.cutoff>clock_timestamp() AND m.generation=g.verified_machine_generation)
+   AND ($3::text<>'openssh' OR (SELECT count(*) FROM mesh.service x
+     WHERE x.site_id=s.site_id AND x.service_type='openssh' AND x.exposed)<4096)
+   ON CONFLICT (instance_id) DO UPDATE SET exposed=true, revision=mesh.service.revision+1
+   WHERE NOT mesh.service.exposed AND mesh.service.site_id=excluded.site_id
+     AND mesh.service.service_type=excluded.service_type AND mesh.service.destination=excluded.destination
+     AND mesh.service.dns_name=excluded.dns_name AND mesh.service.port=excluded.port
+     AND mesh.service.protocol=excluded.protocol AND mesh.service.direction=excluded.direction
+     AND mesh.service.certificate_id IS NOT DISTINCT FROM excluded.certificate_id`
 	}
 	row, e := tx.Exec(ctx, q, args...)
 	if e != nil {

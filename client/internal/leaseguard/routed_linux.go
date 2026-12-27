@@ -1,4 +1,4 @@
-// routed_linux.go|client/internal/leaseguard/routed_linux.go|rev 5.0.0
+// routed_linux.go|client/internal/leaseguard/routed_linux.go|rev 5.0.1
 //go:build linux && !android
 
 package leaseguard
@@ -244,6 +244,26 @@ func (p *routedPolicy) build(conn *nftables.Conn, t *nftables.Table) error {
 	}
 	transit := chain("mesh_transit")
 	p.transit = transit.Name
+	// Filter ordinary SSH only on ingress from this mesh to a local
+	// service or LAN. A listed host must still pass normal source, route,
+	// interface and deadline checks below. Host login remains with sshd.
+	if p.plan.Forwarding() {
+		ssh := chain("mesh_openssh")
+		for _, a := range p.plan.OpenSSH {
+			rule(ssh, addrMatch(16, netip.PrefixFrom(a, 32)), expr.VerdictReturn, "")
+		}
+		rule(ssh, nil, expr.VerdictDrop, "")
+		rule(transit, []expr.Any{
+			&expr.Meta{Key: expr.MetaKeyIIFNAME, Register: 1},
+			&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: p.name},
+			&expr.Meta{Key: expr.MetaKeyOIFNAME, Register: 1},
+			&expr.Cmp{Op: expr.CmpOpNeq, Register: 1, Data: p.name},
+			&expr.Meta{Key: expr.MetaKeyL4PROTO, Register: 1},
+			&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: []byte{unix.IPPROTO_TCP}},
+			&expr.Payload{DestRegister: 1, Base: expr.PayloadBaseTransportHeader, Offset: 2, Len: 2},
+			&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: binaryutil.BigEndian.PutUint16(22)},
+		}, expr.VerdictJump, ssh.Name)
+	}
 	// Share equal source lists across destinations. Each destination must
 	// pass its own cutoff, then exactly one source must also match.
 	type group struct {
