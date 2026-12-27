@@ -184,7 +184,7 @@ func (s State) Abort(op string, revision uint64, now time.Time) (State, error) {
 	if s.Admits(s.Current, now) {
 		s.Phase = Active
 	} else {
-		s.Phase = Stopped
+		s.Phase, s.RevokeFloor = Stopped, s.Current.Generation
 	}
 	s.Revision++
 	s.Next, s.Deadline = Attachment{}, time.Time{}
