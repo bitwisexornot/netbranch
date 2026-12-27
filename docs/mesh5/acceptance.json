@@ -20,11 +20,13 @@
         "results-04.json",
         "continuation-05.md",
         "results-05.json",
-        "inventory-05.json"
+        "inventory-05.json",
+        "continuation-06.md",
+        "results-06.json"
       ],
       "mandatory": true,
-      "observed": "Both draft PRs read back on main with reciprocal links. Repeated native Exchange and Debian package builds. Four NetBranch PR workflows were skipped and WAVE returned no associated pull request runs at the check. Revision 04. Both branches and product inventories were checked. The three Debian archives matched their staging trees. Embedded Go dependency pins and module-root license files matched the offline archives. Revision 05. Both draft bases and the preceding heads matched. Three Debian package payloads and 25 linked modules reconciled. Per-role copies cover all 18 and 26 selected notice files. The optional login client stages its four module notices and two distribution notices.",
-      "blocker": "Complete clean full-project builds in independent roots, with optional integration off and on, and reconcile remaining native, static, plugin and distribution dependencies.",
+      "observed": "Native package comparison completed. Retained generator verification is incomplete.",
+      "blocker": "Complete the independent build and supplier review. The retained HTTP and client daemon bindings still need two clean generations with the versioned tools and module archives.",
       "method": "host",
       "criterion": "Verify the paired branch heads, build both projects independently, and complete the build dependency and license inventories."
     },
@@ -266,7 +268,7 @@
         "R10"
       ],
       "name": "Clients",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
@@ -277,11 +279,13 @@
         "continuation-04.md",
         "results-04.json",
         "continuation-05.md",
-        "results-05.json"
+        "results-05.json",
+        "continuation-06.md",
+        "results-06.json"
       ],
       "mandatory": true,
-      "observed": "The optional Linux login helper completed synthetic peer-bound exchange, checked pin selection and suppressed renewal during isolation. The agent preserved safe admission boundaries and refreshed a live kernel link. Revision 04. The installed native portal, terminal helper and agent renewed and revoked a generated identity with a fixture issuer backend. An independent installed station changed origins, expired, restarted with a higher credential revision and removed access on denial. Revision 05. An enabled installed station reused its installation across a second kernel boot. Boot ID, session and grant changed. Before origin recovery it had no interface or map and returned NXDOMAIN. A separately tested native credential service and a synthetic station issuer do not yet establish the same continuous grant. The database owner and writer tests independently passed exact-predecessor replacement, rollback and stale grant refusal.",
-      "blocker": "Bind the installed agent, actual site issuer, reader, issuance and withdrawal to one identified grant in the same fresh installation.",
+      "observed": "Installed station rotation and withdrawal passed.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Exercise attended and unattended access with generated identities, including boot, renewal, rotation, revocation and expiry."
     },
@@ -340,16 +344,18 @@
         "R13"
       ],
       "name": "Site lifecycle",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "continuation-02.md",
         "continuation-05.md",
-        "results-05.json"
+        "results-05.json",
+        "continuation-06.md",
+        "results-06.json"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths. Revision 02. Fresh coordinator and event SQL literals were prepared in rollback transactions. Two-member commissioning review is implemented. Site installation and retirement remain unqualified. Revision 05. Both Site Manager origins served assets and accepted 12 previews while refusing 12 invalid or foreign requests, including ordinary SSH rule checks. The CLI provisioned and retired a separate staged site. Two prefixes stayed retired and a late rename failed. No active firewall or browser automation was exercised.",
-      "blocker": "Drive the browser through credential rotation and a live gateway firewall change, rollback and ordinary SSH authorization. Verify isolation of an activated site.",
+      "observed": "Site Manager policy publication, withdrawal and retirement passed.",
+      "blocker": null,
       "method": "guest",
       "criterion": "Automate both Site Manager origins with fixture administrators, including provisioning, retirement, rotation, firewall and ordinary SSH policy."
     },
@@ -421,7 +427,7 @@
         "R18"
       ],
       "name": "Package inventory",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
@@ -433,12 +439,14 @@
         "results-04.json",
         "continuation-05.md",
         "results-05.json",
-        "inventory-05.json"
+        "inventory-05.json",
+        "continuation-06.md",
+        "results-06.json"
       ],
       "mandatory": true,
-      "observed": "Three Linux packages and optional login and desktop staging manifests verified. Installed checks exercised the endpoint and the administrative package pair. Revision 04. The three available packages matched their role declarations and all 67 payload and 10 control entries, including directories, matched the staged type, content, links, permissions and expected ownership. Revision 05. Three amd64 Debian packages reconciled against their staged contents, including 178 payload and ten control entries. The optional terminal client now stages a nine-file manifest. Mobile, device manager and fleet service packages remain open.",
-      "blocker": "Stage and start the mobile, device manager and fleet roles. Reconcile their credentials, files, package removal and retired surfaces.",
-      "method": "host",
+      "observed": "Mobile client, device manager and updater package lifecycle passed.",
+      "blocker": null,
+      "method": "guest",
       "criterion": "Stage remaining roles, verify package inventories, retired surfaces, configuration ownership and isolated startup."
     },
     {
@@ -518,11 +526,13 @@
         "continuation-02.md",
         "continuation-03.md",
         "continuation-05.md",
-        "results-05.json"
+        "results-05.json",
+        "continuation-06.md",
+        "results-06.json"
       ],
       "mandatory": true,
-      "observed": "Source and contract inventories regenerated. The acceptance scope is isolated engineering only. Revision 05. The paired source inventories, per-case evidence and draft branch publication were checked. Final release reconciliation depends on the unresolved cases.",
-      "blocker": "Close the remaining engineering cases and reconcile the final source, artifacts, evidence and both draft heads.",
+      "observed": "Final qualification depends on Q01.",
+      "blocker": "Complete Q01, reconcile the affected outputs against the paired contracts and verify the final reviewed PR heads and workflows.",
       "method": "host",
       "criterion": "Regenerate changed contracts and check the paired revisions, build inputs, affected guest results, and final catalog reconciliation."
     }

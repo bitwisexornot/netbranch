@@ -1,9 +1,9 @@
-<!-- README.md|docs/mesh5/README.md|rev 1.0.0 -->
+<!-- README.md|docs/mesh5/README.md|rev 1.1.0 -->
 # netbranch implementation sequence
 
 Commission sites through a WAVE-authorized coordinator. Keep two independent public control origins, site reachability through redundant gateways, and direct paths under one current route plan.
 
-See the [qualification record](qualification.md) for measured outcomes, failures and pending installation work. The [acceptance catalog](acceptance.json) is authoritative for integrated gates.
+See the [current engineering results](continuation-06.md) and the [earlier qualification record](qualification.md) for measured outcomes, failures and pending installation work. The [acceptance catalog](acceptance.json) is authoritative for integrated gates.
 
 This draft tracks `wave-mesh-5`. Provision fresh network stores only. Never convert old enrollments or import older records. The catalog records isolated engineering checks. A source check alone does not qualify installed behavior.
 

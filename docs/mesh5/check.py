@@ -1,4 +1,4 @@
-# check.py|docs/mesh5/check.py|rev 1.1.0
+# check.py|docs/mesh5/check.py|rev 1.2.0
 import json
 from pathlib import Path
 
@@ -150,13 +150,22 @@ print('revision 04 evidence reconciled')
 # Preserve historical pass sets and bind the current results to the actual
 # source inventory and package records. This is an offline evidence check.
 current = json.loads((base / 'results-05.json').read_bytes())
-passed = [r['id'] for r in rows if r['status'] == 'PASS']
-if (current['passed'] != passed or current['prior_passed'] != observed['passed']
+latest = json.loads((base / 'results-06.json').read_bytes())
+passed = current['passed']
+if (hashlib.sha256((base / 'results-05.json').read_bytes()).hexdigest() !=
+        'faf9a2cc8bf0fd6fb5f07be94e188aaefdafd2cd8c787b4d2878406338eb1acb' or
+        current['prior_passed'] != observed['passed']
         or current['added'] != sorted(set(passed) - set(observed['passed']))
-        or current['unverified'] != [r['id'] for r in rows if r['status'] == 'UNVERIFIED']
+        or current['unverified'] != [r['id'] for r in rows if r['id'] not in passed]
         or current['field_tests'] or current['production_ready']):
     raise SystemExit('revision 05 verdict mismatch')
+# Historical evidence continues to reference its original inputs. Require
+# a replacement digest for each revised path and check its new bytes below.
 for name, digest in current['artifacts'].items():
+    if name in latest['superseded_05']:
+        if name not in latest['artifacts']:
+            raise SystemExit('invalid historical input ' + name)
+        continue
     path = (root / name).resolve(strict=True)
     if path != root / name or not path.is_relative_to(root) or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise SystemExit('revision 05 artifact changed ' + name)
@@ -223,3 +232,64 @@ for role, size in [('netbranch-mesh', 18), ('netbranch-mesh-agent', 26)]:
             or len(comparison['index_sha256']) != 64):
         raise SystemExit('module notices differ for ' + role)
 print('revision 05 evidence reconciled')
+
+
+passed = [r['id'] for r in rows if r['status'] == 'PASS']
+opens = [r['id'] for r in rows if r['status'] == 'UNVERIFIED']
+if (latest['prior_passed'] != current['passed'] or latest['passed'] != passed
+        or not set(current['passed']).issubset(passed)
+        or latest['added'] != sorted(set(passed) - set(current['passed']))
+        or latest['unverified'] != opens or len(passed) + len(opens) != 24
+        or latest['production_ready'] or latest['field_tests']):
+    raise SystemExit('revision 06 verdict mismatch')
+if not set(latest['superseded_05']).issubset(current['artifacts']):
+    raise SystemExit('unknown historical input')
+required = {'docs/mesh5/' + n for n in ('acceptance.json', 'contract.json', 'inputs.json',
+                                        'continuation-06.md', 'check.py')}
+if not required.issubset(latest['artifacts']):
+    raise SystemExit('incomplete revision 06 inventory')
+for name, digest in latest['artifacts'].items():
+    path = (root / name).resolve(strict=True)
+    if (path != root / name or not path.is_relative_to(root) or not path.is_file()
+            or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+        raise SystemExit('revision 06 artifact changed ' + name)
+checks = root / 'tests/integration/native'
+packages = json.loads((checks / 'observed-06-resolver.json').read_bytes())
+resolver = json.loads((checks / 'surfaces-06-resolver.json').read_bytes())
+if (not packages['independent_outputs_compared'] or len(packages['packages']) != 6
+        or packages['sources_sha256'] != resolver['source_manifests_sha256']['rebuild']
+        or set(packages['packages']) != set(resolver['package_sha256'])
+        or any(resolver['package_sha256'][key]['both_rebuilds'] != info['deb_sha256']
+               for key, info in packages['packages'].items())):
+    raise SystemExit('NetBranch package comparison changed')
+for name, change in resolver['source_changes_from_previous'].items():
+    if latest['artifacts'].get(name) != change['after']:
+        raise SystemExit('resolver source no longer matches the recorded comparison')
+generated = json.loads((checks / 'generators-06.json').read_bytes())
+for name, value in generated['files_sha256'].items():
+    if (Path(name).name != name or
+            hashlib.sha256((root / 'shared/management/proto' / name).read_bytes()).hexdigest() != value):
+        raise SystemExit('generator input or output differs ' + name)
+if (len(generated['files_sha256']) != 7 or not all(t.startswith('PASS.')
+        for t in generated['observations'].values())):
+    raise SystemExit('incomplete generation check')
+retained = json.loads((checks / 'contracts-06.json').read_bytes())
+if 'Q01' in passed and any(r['status'] != 'PASS' for r in retained['families'].values()):
+    raise SystemExit('unverified generation prevents build qualification')
+
+
+def retained_input(name, digest):
+    path = (root / name).resolve(strict=True)
+    if (not path.is_relative_to(root) or path != root / name
+            or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+        raise SystemExit('changed binding input or output ' + name)
+
+
+for family, record in retained['families'].items():
+    for key, value in record['inputs_sha256'].items():
+        retained_input(key, value)
+    for key, value in record['outputs_sha256'].items():
+        retained_input(family + '/' + key, value)
+for key, value in retained['spec_only_sha256'].items():
+    retained_input(key, value)
+print('revision 06 evidence reconciled', len(passed), 'passed', len(opens), 'open')

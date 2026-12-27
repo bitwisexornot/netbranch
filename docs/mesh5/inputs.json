@@ -3,6 +3,11 @@
     "infrastructure_files/native/build.sh",
     "infrastructure_files/native/mesh/notices.py",
     "infrastructure_files/native/mesh/package.sh",
+    "infrastructure_files/native/mesh/request.mk",
+    "infrastructure_files/native/mesh/role.postinst",
+    "infrastructure_files/native/mesh/role.prerm",
+    "infrastructure_files/native/mesh/role.service.in",
+    "infrastructure_files/native/mesh/toolchain-notices.py",
     "management/server/mesh/http.go",
     "management/server/mesh/install.go",
     "management/server/mesh/maintenancepg/fixture.sql",
@@ -24,6 +29,9 @@
     "management/server/mesh/store.go"
   ],
   "credentials": [
+    "client/cmd/mesh-role/fleet_linux.go",
+    "client/cmd/mesh-role/main_linux.go",
+    "client/cmd/mesh-role/profile_linux.go",
     "client/internal/meshagent/attest_linux.go",
     "infrastructure_files/native/mesh/request.cpp",
     "management/server/mesh/machine.go",

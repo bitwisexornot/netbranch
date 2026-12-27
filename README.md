@@ -2,9 +2,10 @@
 # NetBranch 5.0.0
 
 **Development preview for fresh installations.** The Debian 13 amd64 packages
-provide a WAVE-authorized coordinator, a small Site Manager and a station
-certificate request utility. They do not yet install a working WireGuard mesh.
-Use an isolated lab. Keep production networks and their stores separate.
+provide a WAVE-authorized coordinator and Site Manager, a station request
+utility, a routed endpoint and three local services. Use an isolated lab.
+The [current engineering results](docs/mesh5/continuation-06.md) describe
+the verified scope. Keep production networks and their stores separate.
 
 [NetBranch](https://github.com/bitwisexornot/netbranch) is a fork of
 [NetBird v0.85.1](https://github.com/netbirdio/netbird/tree/v0.85.1) descended
@@ -19,8 +20,11 @@ supplies a host account or permission to call an application.
 | --- | --- |
 | `netbranch-mesh` | Installs fresh schemas, runs the HTTPS coordinator and Site Manager, consumes separate WAVE feeds, and submits administrative requests. |
 | `netbranch-request` | Generates a station key and certificate signing request locally. Checks the returned leaf against a pinned CA. Certificate issuance and machine approval are separate steps. |
+| [netbranch-mesh-agent](infrastructure_files/native/mesh/ENDPOINTS.md) | Runs one dedicated station, attended or unattended endpoint with WireGuard, approved routes, nftables and Unbound. |
+| [netbranch-mobile-client and netbranch-device-manager](infrastructure_files/native/mesh/ROLES.md) | Keep signed device assignments and handoff journals under separate local accounts. |
+| [netbranch-fleet-updater](infrastructure_files/native/mesh/ROLES.md) | Checks site, arm, operation, approval and release bindings before requesting activation from a separate local adapter. |
 | PostgreSQL | Stores site and location labels, address reservations, issuer history, grants and operation receipts. A durable outbox delivers audit records to a separate Events database. |
-| A/B control and Redis | Two configured HTTPS origins share the installation, PostgreSQL stores and a dedicated TLS Redis database for cluster binding and change notifications. Single-member mode omits Redis. Installed failover remains unqualified. |
+| A/B control and Redis | Two configured HTTPS origins share the installation, PostgreSQL stores and a dedicated TLS Redis database for cluster binding and change notifications. Single-member mode omits Redis. The guest trials cover selection and recovery using generated identities. |
 
 [WAVE Platform](https://github.com/bitwisexornot/WAVE_Platform) can run
 independently. Pairing is optional for WAVE. NetBranch requires a matching
@@ -67,12 +71,13 @@ compatibility listener for earlier installations. Use only the following
 
 ## Deployment limits
 
-Site Manager records approved intent and signed gateway evidence. It cannot
-install remote hosts, enforce firewall rules, publish DNS records or prove
-traffic reached a WAVE service. The installable set lacks the station agent,
-human and machine VPN clients, mobile client, device manager and fleet
-updater. Signal and Relay require separate qualification. The builder's
-optional transport checks produce diagnostic binaries only.
+Site Manager records approved intent and signed gateway evidence. The
+installed gateway applies the approved map. Operators still provision
+the hosts, profiles, keys and site services. Mobile assignments require
+a separate authorized capture service. Fleet activation requires the
+local maintenance authority. Signal and Relay have separate qualification
+records. The builder's optional transport checks produce diagnostic
+binaries only.
 
 This profile omits the general Dashboard, Combined launcher, browser desktop,
 VNC, embedded SSH and MCP interfaces. Ordinary OpenSSH uses a site firewall
@@ -80,12 +85,10 @@ rule and the destination host's own authentication. Broad access to published
 services is the routing goal. It does not expose every LAN or remove
 application-level access checks.
 
-A single-member Debian 13 guest exercised package installation, bootstrap,
-both feeds, approved site changes and removal with a synthetic WAVE session
-and key publication. The guest fetched the web assets. Interactive WAVE login,
-browser operation, installed A/B failover and end-to-end routed service access
-remain separate checks. See the [acceptance catalog](docs/mesh5/acceptance.json)
-and [coordinator protocol](management/server/mesh/README.md).
+The [acceptance catalog](docs/mesh5/acceptance.json) separates installed
+guest results from synthetic workloads. See the [coordinator protocol](management/server/mesh/README.md)
+for the credential and site lifecycle rules. A successful package installation
+does not authorize an endpoint or approve a release.
 
 For fork history see [changes from upstream](ALTERATIONS.md). Report defects
 to [the fork issue tracker](https://github.com/bitwisexornot/netbranch/issues)
