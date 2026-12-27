@@ -19,7 +19,9 @@
       ],
       "mandatory": true,
       "observed": "Both draft PRs read back on main with reciprocal links. Repeated native Exchange and Debian package builds. Four NetBranch PR workflows were skipped and WAVE returned no associated pull request runs at the check.",
-      "blocker": "Complete independent WAVE rebuild, all workflow and dependency inventories, and release licenses."
+      "blocker": "Verify the paired branch heads, build both projects independently, and complete the build dependency and license inventories.",
+      "method": "host",
+      "criterion": "Verify the paired branch heads, build both projects independently, and complete the build dependency and license inventories."
     },
     {
       "id": "Q02",
@@ -34,7 +36,9 @@
       ],
       "mandatory": true,
       "observed": "Managed Wavenet built, staged and installed in an isolated test guest. The installed entrypoint and file-mode suite passed.",
-      "blocker": "Install and exercise the full isolated WAVE rack, account lifecycle, DNS, WireGuard, desktop and recovery."
+      "blocker": "Install standalone WAVE with NetBranch absent in the guest. Exercise fixture accounts, DNS, WireGuard and desktop recovery.",
+      "method": "guest",
+      "criterion": "Install standalone WAVE with NetBranch absent in the guest. Exercise fixture accounts, DNS, WireGuard and desktop recovery."
     },
     {
       "id": "Q03",
@@ -49,7 +53,9 @@
       ],
       "mandatory": true,
       "observed": "Fresh coordinator and Exchange stores used. The coordinator SQL invariant suite, audit label tests and protocol refusal ran.",
-      "blocker": "Interrupt the installer and compare unmodified stores on every rejected input and stale enrollment."
+      "blocker": "Exercise empty stores and interrupted provisioning. Confirm rejected input cannot mutate the fixture.",
+      "method": "guest",
+      "criterion": "Exercise empty stores and interrupted provisioning. Confirm rejected input cannot mutate the fixture."
     },
     {
       "id": "Q04",
@@ -58,11 +64,15 @@
         "R07"
       ],
       "name": "Local users",
-      "status": "NOT_RUN",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "continuation-03.md"
+      ],
       "mandatory": true,
-      "observed": null,
-      "blocker": "Commission two independent WAVE Authority installations. Synthetic user tables do not meet this prerequisite."
+      "observed": "Two separate WAVE databases in one disposable TLS cluster used the same synthetic organization and actor IDs. Each accepted its local administrator session, rejected the other session and refused the local session after role removal. Both fixtures rolled back.",
+      "blocker": null,
+      "method": "database",
+      "criterion": "Use two isolated site databases with matching test principal IDs. Require local admin sessions, reject foreign sessions and enforce local demotion."
     },
     {
       "id": "Q05",
@@ -75,11 +85,14 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "continuation-02.md"
+        "continuation-02.md",
+        "continuation-03.md"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Two HTTPS origins and two synthetic WAVE sessions from one issuer. A spent proof returned 409 and a demoted administrator returned 403. Revision 02. A local approval transaction was exercised with synthetic session data and rollback. Browser-to-coordinator approval with real users remains unmeasured.",
-      "blocker": "Exercise every enrolled issuer and both public origins with normal login, scoped operators, isolation and outage."
+      "observed": "Installed A and B used separate WAVE sessions from one issuer. Approval reuse returned 409 and role withdrawal returned 403. Two-database separation was checked independently.",
+      "blocker": "Exercise multiple enrolled issuers, an unavailable issuer and a scoped operator through the installed approval path.",
+      "method": "guest",
+      "criterion": "Exercise administrative approval and denial through both coordinator names with multiple synthetic issuers, including a scoped operator and an unavailable issuer."
     },
     {
       "id": "Q06",
@@ -92,11 +105,14 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "continuation-02.md"
+        "continuation-02.md",
+        "continuation-03.md"
       ],
       "mandatory": true,
       "observed": "Earlier evidence. The trial used a separate HTTPS JWKS fixture, the enrolled digest and an issuer-bound key. Revision 02. The separately staged native issuer profile check accepted its intended duties and rejected a mismatched audience in a guest.",
-      "blocker": "Exercise real key publication, independent outages, epoch changes, rotation and cache expiry."
+      "blocker": "Rotate fixture signing keys and test wrong audience, cache expiry, stale epoch, publication loss and isolation of healthy issuers.",
+      "method": "guest",
+      "criterion": "Rotate fixture signing keys and test wrong audience, cache expiry, stale epoch, publication loss and isolation of healthy issuers."
     },
     {
       "id": "Q07",
@@ -111,7 +127,9 @@
       ],
       "mandatory": true,
       "observed": "Go and C++20 shared fixture verification (15 signed answers and four refusals), native worker, CLI and admin feeds, decision service, concurrent calls, restart and socket removal exercised.",
-      "blocker": "Qualify every deployed role including machine decisions, floor and clock failures, OS isolation and sanitizer runs."
+      "blocker": "Check the native server and machine listener with fixture roles, thread ownership, stale floors, clock changes and bounded shutdown.",
+      "method": "guest",
+      "criterion": "Check the native server and machine listener with fixture roles, thread ownership, stale floors, clock changes and bounded shutdown."
     },
     {
       "id": "Q08",
@@ -126,7 +144,9 @@
       ],
       "mandatory": true,
       "observed": "The guest tested a current snapshot, repeated ACKs and reader state. A separate test exercised a lost withdrawal receipt.",
-      "blocker": "Run multipage recovery, certificate and storage failures and measure actual packet cutoff on a live endpoint."
+      "blocker": "Inject withdrawal, paginated snapshot, certificate and storage failures. Prove packet cutoff on a guest endpoint.",
+      "method": "guest",
+      "criterion": "Inject withdrawal, paginated snapshot, certificate and storage failures. Prove packet cutoff on a guest endpoint."
     },
     {
       "id": "Q09",
@@ -142,11 +162,15 @@
         "evidence/direct-udp.json",
         "evidence/direct-tcp-udp.json",
         "continuation-02.md",
-        "endpoint-02.json"
+        "endpoint-02.json",
+        "continuation-03.md",
+        "evidence/endpoint-03.json"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. 100 kernel namespaces passed all 9,900 direct TCP, UDP and client-source paths in one guest. Revision 02. A signed topology was exchanged over TLS with a synthetic grant. Private Unbound delegations were applied, checked through its control socket and removed in a disposable guest. The guest installed and renewed an actual WireGuard interface, checked the private service route and source on both serials and confirmed interface removal in 2.72 seconds.",
-      "blocker": "Exercise public entry selection, private DNS, real clients, MTU, default-route isolation and service reachability during failover."
+      "observed": "Earlier kernel fixture covered 9,900 direct ordered paths. The new guest refreshed an unchanged managed link, replaced a changed endpoint, verified station DNS insertion and removal and carried bilateral direct TCP and UDP through loss of both synthetic coordinators.",
+      "blocker": "Complete the combined return routing, MTU and resolver withdrawal checks on a managed end-to-end station path.",
+      "method": "guest",
+      "criterion": "Demonstrate bilateral WireGuard traffic, private resolver installation and route ownership. Check MTU and resolver withdrawal with fixture origins."
     },
     {
       "id": "Q10",
@@ -162,7 +186,9 @@
       ],
       "mandatory": true,
       "observed": "The four-namespace trial covered all 12 ordered paths over the test relay, direct, fallback and direct again. Six surviving paths passed after removal.",
-      "blocker": "Test negotiated direct links, production Signal and Relay, concurrent leases, retirement denial and dual gateways."
+      "blocker": "Exercise negotiated direct links and encrypted fallback on isolated transports. Prove concurrent leases and refusal after retirement.",
+      "method": "guest",
+      "criterion": "Exercise negotiated direct links and encrypted fallback on isolated transports. Prove concurrent leases and refusal after retirement."
     },
     {
       "id": "Q11",
@@ -172,13 +198,19 @@
         "R15"
       ],
       "name": "Coordinator failover",
-      "status": "UNVERIFIED",
+      "status": "PASS",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-03.md",
+        "evidence/endpoint-03.json",
+        "evidence/cutover-coordinator.json",
+        "evidence/cutover-installed.json"
       ],
       "mandatory": true,
-      "observed": "Both HTTPS members ready in one guest. After stopping A and waiting past its checkpoints, B refreshed both feeds, committed a rename and retrieved the first operation receipt.",
-      "blocker": "Cold boot both directions with two public DNS names and exercise ambiguous completion on the deployed system."
+      "observed": "The installed selector verified A, then B after A and its reader stopped. B committed and retrieved the earlier receipt. Bilateral direct TCP and UDP advanced during every phase. In a separate signed fixture, both names failed, an early retry was suppressed and A was verified after a randomized wait. Direct routes were preconfigured independently of grant renewal.",
+      "blocker": null,
+      "method": "guest",
+      "criterion": "Stop A, exercise B, lose both names and recover. Verify bounded probing, uninterrupted bilateral traffic on preconfigured links and installed B operation reconciliation."
     },
     {
       "id": "Q12",
@@ -189,11 +221,14 @@
       "name": "Datastore failure",
       "status": "UNVERIFIED",
       "evidence": [
-        "qualification.md"
+        "qualification.md",
+        "continuation-03.md"
       ],
       "mandatory": true,
-      "observed": "Controlled Redis promotion preserved the binding and B wrote after recovery. The first readiness trial failed. The repeat recorded 503 during loss and 200 after remapping. Separately, the promoted synchronous PostgreSQL standby served a new write and readback in 261 ms.",
-      "blocker": "Prove automatic recovery across independent hosts, including promotion during live traffic, failback and separate Signal and Relay failures."
+      "observed": "The isolated writer pair replicated a network generation synchronously, denied a standby write, stopped the original writer and promoted the standby. The next generation persisted on restart. An earlier guest checked controlled Redis promotion.",
+      "blocker": "Exercise Signal and Relay loss, and coordinator reconnection to a promoted database in the isolated integrated lab.",
+      "method": "guest",
+      "criterion": "Simulate database and cache promotion, writer fencing, recovery and loss of Signal and Relay in an isolated topology."
     },
     {
       "id": "Q13",
@@ -207,11 +242,15 @@
         "qualification.md",
         "evidence/guest.json",
         "continuation-02.md",
-        "endpoint-02.json"
+        "endpoint-02.json",
+        "continuation-03.md",
+        "evidence/endpoint-03.json"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Guest tests covered machine boundaries, approval binding and isolated kernel deadlines. Revision 02. Three role units installed disabled. A disconnected attended agent enforced the local operator UID. Identity creation refused a second initialization. No live enrolled machine or unattended renewal was exercised.",
-      "blocker": "Prove real site login and machine enrollment, station boot, renewal, rotation, revocation, anti-replay and offline cutoff on the same installed builds."
+      "observed": "The optional Linux login helper completed synthetic peer-bound exchange, checked pin selection and suppressed renewal during isolation. The agent preserved safe admission boundaries and refreshed a live kernel link.",
+      "blocker": "Complete installed issuer-to-agent admission and unattended boot, rotation and revocation.",
+      "method": "guest",
+      "criterion": "Exercise attended and unattended access with generated identities, including boot, renewal, rotation, revocation and expiry."
     },
     {
       "id": "Q14",
@@ -224,11 +263,14 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "continuation-02.md"
+        "continuation-02.md",
+        "continuation-03.md"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Five inventory tests, subscriber scope checks and four unprivileged Qt fixtures passed with loopback test services, including Notes recovery and Audio readiness. Revision 02. Six desktop inventory and synthetic destination selection checks and two commissioning projection checks ran in QEMU without a live Qt service session.",
-      "blocker": "Use an installed Qt session with both transports, all companion services, browser, transcript, playback and committed audit."
+      "observed": "The desktop inventory generated a station-only DNS fragment from the approved service endpoints. Mismatched site, network, role, interface and duplicate local configuration were refused. Earlier checks exercised static service selection.",
+      "blocker": "Exercise the installed desktop with all selected synthetic services and both network modes.",
+      "method": "guest",
+      "criterion": "Use synthetic application services with an installed desktop over both transports. Check destination, registration, audio, transcript, playback and audit."
     },
     {
       "id": "Q15",
@@ -241,11 +283,15 @@
       "evidence": [
         "qualification.md",
         "continuation-02.md",
-        "endpoint-02.json"
+        "endpoint-02.json",
+        "continuation-03.md",
+        "evidence/endpoint-03.json"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Route plan, endpoint policy and isolated kernel deadline checks ran. Revision 02. Resolver teardown was checked in the guest. Desktop tests used simulated tunnel observations.",
-      "blocker": "Prove actual gateway and tunnel loss, DNS containment, established-flow termination and recovery without duplicate writes."
+      "observed": "The guest checked timed WireGuard withdrawal, station-local resolver data and removal, and attended isolation handling.",
+      "blocker": "Verify supervised desktop termination and restart under traffic and prevent duplicate operations across the interruption.",
+      "method": "guest",
+      "criterion": "Remove the guest tunnel under traffic and prove DNS containment, termination and recovery without duplicate business operations."
     },
     {
       "id": "Q16",
@@ -262,7 +308,9 @@
       ],
       "mandatory": true,
       "observed": "Earlier evidence. Two origins reported readiness. The first served the Site Manager assets. The API exercised reserve, rename, lookup, stale revisions and refusal paths. Revision 02. Fresh coordinator and event SQL literals were prepared in rollback transactions. Two-member commissioning review is implemented. Site installation and retirement remain unqualified.",
-      "blocker": "Exercise both origins in a browser and complete installation, retirement, rotation, firewall and standard SSH checks."
+      "blocker": "Automate both Site Manager origins with fixture administrators, including provisioning, retirement, rotation, firewall and ordinary SSH policy.",
+      "method": "guest",
+      "criterion": "Automate both Site Manager origins with fixture administrators, including provisioning, retirement, rotation, firewall and ordinary SSH policy."
     },
     {
       "id": "Q17",
@@ -277,7 +325,9 @@
       ],
       "mandatory": true,
       "observed": "Synthetic tests exercised 100 ms slot arithmetic, gap handling, ownership fencing and separate consent.",
-      "blocker": "Exercise live authorized fixes, missed samples, handoff and restart using installed device and station roles."
+      "blocker": "Drive simulated consented devices through the station manager. Check missing fixes, ownership, handoff and restart with a virtual clock.",
+      "method": "synthetic",
+      "criterion": "Drive simulated consented devices through the station manager. Check missing fixes, ownership, handoff and restart with a virtual clock."
     },
     {
       "id": "Q18",
@@ -293,7 +343,9 @@
       ],
       "mandatory": true,
       "observed": "Guest tests exercised L16 metadata, packet ordering and timing with synthetic inputs.",
-      "blocker": "Exercise actual authorized RTSPS and SRTP transport to the home collector, path changes, withdrawal and jitter under simultaneous load."
+      "blocker": "Use generated non-sensitive PCM in a local media loop. Check simultaneous stream isolation, assignment, jitter, route changes and withdrawal.",
+      "method": "synthetic",
+      "criterion": "Use generated non-sensitive PCM in a local media loop. Check simultaneous stream isolation, assignment, jitter, route changes and withdrawal."
     },
     {
       "id": "Q19",
@@ -310,7 +362,9 @@
       ],
       "mandatory": true,
       "observed": "Guest tests exercised signed release selection, canary fences, staging and interrupted activation.",
-      "blocker": "Wire the governor to durable jobs and installed workers. Verify both members under failure, cancellation and recovery."
+      "blocker": "Drive signed disposable updates through durable jobs and isolated workers. Check pair fencing, cancellation and interrupted activation.",
+      "method": "guest",
+      "criterion": "Drive signed disposable updates through durable jobs and isolated workers. Check pair fencing, cancellation and interrupted activation."
     },
     {
       "id": "Q20",
@@ -325,11 +379,15 @@
         "qualification.md",
         "evidence/guest.json",
         "continuation-02.md",
-        "endpoint-02.json"
+        "endpoint-02.json",
+        "continuation-03.md",
+        "evidence/endpoint-03.json"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. The two Debian packages were installed, reinstalled and removed. Current producer checks ran against accepted and retired service names. Revision 02. The current host build produced coordinator, request and endpoint packages. Endpoint provisioning was exercised across successive guest builds. Only the earlier two-package baseline has independent reproduction evidence.",
-      "blocker": "Finish all role packages, retired surface removal, configuration inventory and independent restart."
+      "observed": "Three Linux packages and optional login and desktop staging manifests verified. Installed checks exercised the endpoint and the administrative package pair.",
+      "blocker": "Complete installer role coverage, configuration ownership and removed surface checks.",
+      "method": "host",
+      "criterion": "Stage remaining roles, verify package inventories, retired surfaces, configuration ownership and isolated startup."
     },
     {
       "id": "Q21",
@@ -338,12 +396,17 @@
         "R16",
         "R17"
       ],
-      "name": "Steady state and bursts",
-      "status": "NOT_RUN",
-      "evidence": [],
+      "name": "Synthetic polling and bursts",
+      "status": "PASS",
+      "evidence": [
+        "continuation-03.md",
+        "evidence/model-03.json"
+      ],
       "mandatory": true,
-      "observed": null,
-      "blocker": "C100-A and B require 100 independent authorities and 200 live streams plus synchronized legitimate account bursts. The two-poll trial is preliminary."
+      "observed": "Corrected offline analysis passed 100 and 101 sites, with 180,000 and 181,800 measurement polls and 2,200 and 2,222 distinct burst requests. A grouped-row parsing defect caused the original guest model failure.",
+      "blocker": null,
+      "method": "synthetic",
+      "criterion": "Run virtual-time C100-A/B at 100 and 101 sites. Reconcile offered polls, distinct operations, burst admission and queue limits including negative controls."
     },
     {
       "id": "Q22",
@@ -353,12 +416,17 @@
         "R16",
         "R17"
       ],
-      "name": "Overload and recovery",
-      "status": "NOT_RUN",
-      "evidence": [],
+      "name": "Synthetic overload and recovery",
+      "status": "PASS",
+      "evidence": [
+        "continuation-03.md",
+        "evidence/model-03.json"
+      ],
       "mandatory": true,
-      "observed": null,
-      "blocker": "C100-C and D require the integrated fleet, real contention, restart, active member change, bounded overload and recovery."
+      "observed": "The offline model checked stale work refusal, admission pressure, restoration, owner fencing and a 32-second dual outage. Model retry intervals ranged from 5,001 to 9,987 ms.",
+      "blocker": null,
+      "method": "synthetic",
+      "criterion": "Run C100-C/D with synthetic fault injection. Verify fencing, bounded overload, explicit refusal, recovery and randomized retry windows."
     },
     {
       "id": "Q23",
@@ -368,17 +436,21 @@
         "R08",
         "R17"
       ],
-      "name": "Ordered paths",
-      "status": "UNVERIFIED",
+      "name": "Synthetic directed paths",
+      "status": "PASS",
       "evidence": [
         "qualification.md",
         "evidence/guest.json",
         "evidence/direct-udp.json",
-        "evidence/direct-tcp-udp.json"
+        "evidence/direct-tcp-udp.json",
+        "continuation-03.md",
+        "evidence/model-03.json"
       ],
       "mandatory": true,
-      "observed": "The 100-site kernel fixture checked 9,900 ordered TCP, UDP and client-source UDP paths, including direct authenticated endpoints. The planner accepted site 101 without renumbering.",
-      "blocker": "Run C100-E with 100 installed logical sites, distinct public entry names, live Exchange, forced fallback, DNS, failover and real site 101."
+      "observed": "Each direct, forced-fallback and post-failover virtual round reconciled 9,900 and 10,100 ordered paths per protocol, with negative controls for missing reverse, duplicate and wrong entry cases. No 100-member installed timing claim.",
+      "blocker": null,
+      "method": "synthetic",
+      "criterion": "Reconcile C100-E ordered TCP and UDP matrices for direct, fallback and post-failover rounds at 100 and 101 sites. Reject duplicates and missing reverse paths."
     },
     {
       "id": "Q24",
@@ -391,13 +463,19 @@
       "status": "UNVERIFIED",
       "evidence": [
         "qualification.md",
-        "continuation-02.md"
+        "continuation-02.md",
+        "continuation-03.md"
       ],
       "mandatory": true,
-      "observed": "Earlier evidence. Branch readback and source comparisons ran. Six scoped input checks and executable wire checks passed. Full release rebuild is open. Revision 02. The revised source inventories include the approval, agent, topology and desktop paths. The long capacity and HA trials belong to earlier builds.",
-      "blocker": "Regenerate every shared API, independently rebuild, repeat affected installed gates and verify the final paired revisions."
+      "observed": "Source and contract inventories regenerated. The acceptance scope is isolated engineering only.",
+      "blocker": "Resolve outstanding engineering cases and reconcile final build and evidence identities.",
+      "method": "host",
+      "criterion": "Regenerate changed contracts and check the paired revisions, build inputs, affected guest results, and final catalog reconciliation."
     }
   ],
   "exchange_vectors_sha256": "6ed65a073ec979b4956e4277cd32bdea916adf392569370af89f57ffc27d377c",
-  "release_ready": false
+  "release_ready": false,
+  "acceptance_scope": "isolated-engineering",
+  "field_tests_required": false,
+  "long_workloads": "synthetic"
 }

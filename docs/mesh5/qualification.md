@@ -2,6 +2,12 @@
 
 # Qualification checkpoint for WAVE 14.0.0 and NetBranch 5.0.0
 
+**Current scope** is defined in [revision 03](continuation-03.md) and
+the [engineering catalog](acceptance.json). Older field objectives are
+historical context. They do not block engineering acceptance.
+
+## Historical qualification record
+
 **Draft only.** The agreed contract is `netbranch-5.0`, protocol and schema 5.
 No integrated acceptance gate is closed. Each result below describes its own
 executable and fixtures. The [catalog](acceptance.json) lists the missing

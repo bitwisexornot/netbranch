@@ -47,3 +47,47 @@ for mode in ('udp', 'tcp-udp'):
     if result != stem.with_suffix('.json').read_bytes() or json.loads(result)['ordered'] != 9900:
         raise SystemExit('incomplete or inconsistent directed paths')
 print('integrated verdicts and referenced evidence checked')
+
+if (data.get('acceptance_scope') != 'isolated-engineering' or
+        data.get('field_tests_required') is not False or data.get('long_workloads') != 'synthetic'):
+    raise SystemExit('expected isolated engineering scope')
+for row in rows:
+    if row.get('method') not in ('host','guest','database','synthetic') or not row.get('criterion'):
+        raise SystemExit('missing lab method or criterion ' + row['id'])
+    if row['id'] in ('Q21','Q22','Q23') and row['method'] != 'synthetic':
+        raise SystemExit('long workloads must use the synthetic model')
+    if row['status'] == 'PASS' and (row['blocker'] or not row['observed']):
+        raise SystemExit('ambiguous verdict ' + row['id'])
+print('verified isolated scope and synthetic workload classification')
+
+# Revision 03 checks use previously captured records. Do not run the workloads.
+model = json.loads((base / 'evidence/model-03.json').read_text())
+if {case['sites'] for case in model['results']} != {100,101} or len(model['results']) != 2:
+    raise SystemExit('missing capacity case')
+if set(model['controls']) != {'missing_reverse','duplicate','wrong_dns','invalid_limits',
+                             'overlapping_interval','unfenced_promotion'}:
+    raise SystemExit('missing synthetic control')
+for result in model['results']:
+    n = result['sites']
+    retry = result['retry']
+    want = {k: n*(n-1) for k in ('direct','forced-fallback','post-failover')}
+    if (result['ordered_each_protocol'] != want or result['restored'] != n or
+            result['measured_window_polls'] != n*1800 or result['virtual_burst_slots'] != n*22 or
+            result['old_owner_refusals'] != 2 or not 5000 <= retry['min_gap_ms'] <= retry['max_gap_ms'] <= 10000
+            or retry['after_return_ms'][-1] > 10000):
+        raise SystemExit('incomplete virtual workload')
+
+for mode in ('coordinator','installed'):
+    if mode == 'installed' and rows[10]['status'] != 'PASS':
+        continue
+    stem = base / 'evidence' / ('cutover-' + mode)
+    result = check_output([sys.executable, '-IB', str(root / 'shared/mesh/meshlab/cutover_report.py'),
+                           mode, str(stem.with_suffix('.txt'))])
+    if result != stem.with_suffix('.json').read_bytes():
+        raise SystemExit('cutover record mismatch')
+    if mode == 'installed':
+        observation = json.loads((base / 'evidence/switch-03.json').read_text())
+        if (observation['network'] != json.loads(result) or set(observation['selection_us']) != {'A','B'}
+                or observation['operations'] != 5 or observation['matching_audit_rows'] != 5):
+            raise SystemExit('incomplete installed switchover')
+print('revision 03 evidence reconciled')

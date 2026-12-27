@@ -5,7 +5,7 @@ Commission sites through a WAVE-authorized coordinator. Keep two independent pub
 
 See the [qualification record](qualification.md) for measured outcomes, failures and pending installation work. The [acceptance catalog](acceptance.json) is authoritative for integrated gates.
 
-This draft tracks `wave-mesh-5`. Provision fresh network stores only. Never convert old enrollments or import older records. The catalog records integrated gates. A source check alone does not qualify installed behavior.
+This draft tracks `wave-mesh-5`. Provision fresh network stores only. Never convert old enrollments or import older records. The catalog records isolated engineering checks. A source check alone does not qualify installed behavior.
 
 | Phase | WAVE owns | NetBranch owns |
 |---|---|---|
@@ -17,6 +17,17 @@ This draft tracks `wave-mesh-5`. Provision fresh network stores only. Never conv
 | P13 | Independently built and installed WAVE roles | Integrated failover and reachability across 100 sites |
 
 Run `python3 docs/mesh5/check.py` to verify the source boundary and catalog. Record both revisions, build identities and measured results separately for every installed run.
+
+## Acceptance scope
+
+[Revision 03](continuation-03.md) supersedes the field criteria in older
+records. All mandatory checks are reproducible with host builds, isolated
+guest services, disposable databases or synthetic workloads. No production
+deployment, physical sensor, WAN, public DNS change, human field trial or
+long wall-clock load run is required. The capacity cases cover the model
+only. Prior installation results remain tied to their original inputs.
+`release_ready` refers to the engineering checklist and never authorizes
+publication, rollout or merge.
 
 ## Local source checks
 

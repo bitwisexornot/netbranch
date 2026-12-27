@@ -21,20 +21,24 @@
     "management/server/mesh/station.go"
   ],
   "desktop": [
+    "client/cmd/mesh-agent/main_linux.go",
     "client/internal/leaseguard/guard_linux.go",
     "client/internal/leaseguard/routed_linux.go",
     "client/internal/meshagent/agent_linux.go",
     "client/internal/meshagent/attended_linux.go",
+    "client/internal/meshagent/continuity_linux.go",
     "client/internal/meshagent/control_linux.go",
     "client/internal/meshagent/profile_linux.go",
     "client/internal/routemanager/routed/agent_linux.go",
     "client/internal/routemanager/routed/install_linux.go",
     "client/internal/routemanager/routed/installer.go",
+    "client/internal/routemanager/routed/local_linux.go",
     "client/internal/routemanager/routed/unbound_linux.go",
     "management/server/mesh/topology.go",
     "shared/management/endpoint/routed.go",
     "shared/management/networkmap/routed/map.go",
     "shared/management/proto/management.proto",
+    "shared/mesh/coordinator.go",
     "shared/mesh/plan.go"
   ],
   "exchange": [

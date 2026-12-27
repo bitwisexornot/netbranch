@@ -1,0 +1,8 @@
+=== RUN   TestInstalledCutover
+CUTOVER_STAGE phase=installed-A select_us=0 tcp_forward=1 tcp_reverse=1 udp_roundtrips=2
+CUTOVER_STAGE phase=installed-A-down select_us=0 tcp_forward=135 tcp_reverse=133 udp_roundtrips=266
+CUTOVER_STAGE phase=installed-B select_us=0 tcp_forward=381 tcp_reverse=379 udp_roundtrips=760
+CUTOVER_STREAM direction=0 attempted=381 acknowledged=381 udp_roundtrips=381 max_rtt_us=501336 max_udp_us=315743
+CUTOVER_STREAM direction=1 attempted=379 acknowledged=379 udp_roundtrips=379 max_rtt_us=399162 max_udp_us=391085
+INSTALLED_CUTOVER_PASS
+--- PASS: TestInstalledCutover (42.21s)
