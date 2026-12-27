@@ -20,6 +20,10 @@ Run `python3 docs/mesh5/check.py` to verify the source boundary and catalog. Rec
 
 ## Acceptance scope
 
+[Revision 04](continuation-04.md) covers the installed and synthetic
+checks, known gaps and next work. Use the [reduced results](results-04.json)
+for exact counts and the [catalog](acceptance.json) for case verdicts.
+
 [Revision 03](continuation-03.md) supersedes the field criteria in older
 records. All mandatory checks are reproducible with host builds, isolated
 guest services, disposable databases or synthetic workloads. No production

@@ -1,13 +1,18 @@
 {
   "administration": [
     "management/server/mesh/http.go",
+    "management/server/mesh/maintenancepg/fixture.sql",
+    "management/server/mesh/maintenancepg/repository.go",
     "management/server/mesh/manager.go",
     "management/server/mesh/operations.go",
     "management/server/mesh/projection.go",
     "management/server/mesh/protocol.go",
     "management/server/mesh/schema.sql",
     "management/server/mesh/site/manager.js",
-    "management/tools/mesh/main.go"
+    "management/tools/mesh/main.go",
+    "shared/mesh/maintenance/manifest.go",
+    "shared/mesh/maintenance/rollout.go",
+    "shared/mesh/maintenance/worker_linux.go"
   ],
   "audit": [
     "infrastructure_files/native/mesh/roles.json",
@@ -18,7 +23,13 @@
     "client/internal/meshagent/attest_linux.go",
     "infrastructure_files/native/mesh/request.cpp",
     "management/server/mesh/machine.go",
-    "management/server/mesh/station.go"
+    "management/server/mesh/station.go",
+    "shared/mesh/mobile/capture.go",
+    "shared/mesh/mobile/handoff.go",
+    "shared/mesh/mobile/journal_linux.go",
+    "shared/mesh/mobile/live.go",
+    "shared/mesh/mobile/manager_linux.go",
+    "shared/mesh/mobile/position.go"
   ],
   "desktop": [
     "client/cmd/mesh-agent/main_linux.go",
@@ -52,6 +63,7 @@
     "management/server/mesh/config.go",
     "management/server/mesh/grant.go",
     "management/server/mesh/peer.go",
+    "management/server/mesh/reader.go",
     "shared/mesh/topology_box.go",
     "shared/mesh/topology_client.go",
     "shared/mesh/topology_wire.go"

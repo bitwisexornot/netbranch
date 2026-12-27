@@ -1,0 +1,222 @@
+{
+  "scope": "isolated-engineering",
+  "platform": "Debian 13.8 amd64, QEMU TCG, two vCPUs",
+  "field_tests": false,
+  "production_ready": false,
+  "signers": {
+    "binary_sha256": "50448cb3cec3fd57ffffd9e362d33d67488904aa8381cb5eee9a47db155ea613",
+    "issuers": 2,
+    "tls": "1.3",
+    "epochs": [
+      1,
+      2,
+      3
+    ],
+    "overlap": 2,
+    "retired_at": 3,
+    "accepted_at_age_300s": false,
+    "invalid_claims_rejected": [
+      "blank-previous",
+      "duplicate-group",
+      "empty-group",
+      "empty-name",
+      "expired",
+      "missing-auth-time",
+      "missing-groups",
+      "nul-email",
+      "nul-group",
+      "nul-username",
+      "null-group",
+      "null-groups",
+      "wrong-audience",
+      "zero-auth-time"
+    ],
+    "other_issuer_refetched_after_shutdown": true,
+    "durable_floor_tested": false
+  },
+  "mobile": {
+    "binary_sha256": "0d1fb0501c381c5cc6357e036dc89dbcb4a52e04e43a9430dc5e960f82f71381",
+    "virtual_seconds": 600,
+    "simultaneous_devices": 2,
+    "travel_commits": 3,
+    "handoff_reopens": 6,
+    "terminal_reopens": 1,
+    "position": {
+      "scheduled": 12000,
+      "received": 11999,
+      "unavailable": 2460,
+      "repeated": 2339,
+      "duplicates_rejected": 2,
+      "lost": 1
+    },
+    "audio": {
+      "generated_L16_samples_checked": 57599520,
+      "direct": 100000,
+      "fallback": 19999,
+      "lost": 1,
+      "reordered": 6,
+      "delay_min": "1ms",
+      "delay_max": "14ms",
+      "largest_adjacent_change": "13ms",
+      "independent_withdrawal": true,
+      "transport": "synthetic authenticated adapter",
+      "live_SRTP": false
+    }
+  },
+  "station": {
+    "agent_sha256": "8eb1d0a21ca7ea4b59be74b39e71bf5b3cea6fb955aa60cd28595abc31d2fd82",
+    "fixture_sha256": "99eeb322a408d41d38d5de01f79eba1fc27dae62ea3ca707495ca3c301ab92c8",
+    "seconds": 58.71,
+    "phases": [
+      {
+        "origin": "A",
+        "serial": 1,
+        "authorized": true
+      },
+      {
+        "origin": "B",
+        "serial": 2,
+        "authorized": true
+      },
+      {
+        "origin": "both-down",
+        "serial": 2,
+        "authorized": true
+      },
+      {
+        "origin": "expired",
+        "serial": 2,
+        "authorized": false
+      },
+      {
+        "origin": "recovered-A",
+        "serial": 3,
+        "authorized": true
+      },
+      {
+        "origin": "restart-rotated",
+        "serial": 4,
+        "authorized": true
+      },
+      {
+        "origin": "revoked",
+        "serial": 4,
+        "authorized": false
+      }
+    ],
+    "udp": [
+      "A",
+      "A-down",
+      "B",
+      "both-down",
+      "recovered-A",
+      "rotated"
+    ],
+    "kernel_blocked_while_paused": true,
+    "matched_receipts": 4,
+    "attempts": 5,
+    "synthetic_policy_seconds": 15,
+    "armed_exchange": false
+  },
+  "history": [
+    "The first mobile loop failed by expecting disclosure of an expired fix after audio withdrawal. The combined guest exited 1. The corrected test requires denial of stale data before and after withdrawal and delivery of the next fresh fix. The device manager did not change."
+  ],
+  "writer": {
+    "engine": "PostgreSQL 17.12",
+    "synchronous_standby": true,
+    "read_only_standby": true,
+    "readiness_while_fenced": 503,
+    "timeline": 2,
+    "same_service_invocations": true,
+    "tls13_application_roles": 7,
+    "surviving_pools": 3,
+    "approved_attempts": 6,
+    "origin_sessions": 2,
+    "operations": 5,
+    "delivered": 5,
+    "audit": 5,
+    "reuse": 409,
+    "demotion": 403,
+    "registration_cache_restart": true,
+    "automatic_election": false,
+    "signal_relay_loss": false
+  },
+  "issuance": {
+    "reader_delay_ms": 2100,
+    "observed_wait_ms": [
+      2289.144,
+      2292.418
+    ],
+    "limit_ms": 3000,
+    "fixture": "isolated stream tables"
+  },
+  "maintenance": {
+    "first_job_runner_sha256": "0f25db678971f6945df66447c8a1b8d5ec9638f56ef8bbf528a62f9dfb4eba09",
+    "first_audit_rows": 8,
+    "expanded_runner_sha256": "b125aa11ba6ecbec23e7d6fb5fc44664f6c4b0652529e7776138c03b7ccfc583",
+    "jobs": 3,
+    "signed_installs": 2,
+    "activation_checks": 6,
+    "recovered_receipts": 2,
+    "audit_after_restart": 19,
+    "receipts_after_restart": 4,
+    "remaining_site_reservations": 0,
+    "approval": "synthetic",
+    "service_adapter": "isolated",
+    "executed_payload": false
+  },
+  "inventory_sha256": "ad3277495001549b224f2b6324afbf3bbd483e7a4120b99fdd00d0fa1baf02c1",
+  "passed": [
+    "Q04",
+    "Q06",
+    "Q11",
+    "Q15",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q21",
+    "Q22",
+    "Q23"
+  ],
+  "desktop": {
+    "supervised": true,
+    "dns_containment": true,
+    "direct": true,
+    "fallback": false,
+    "audio_readiness_ports": [
+      30001,
+      30002
+    ],
+    "interrupted_write_count": 1,
+    "recovered_by_lookup": true,
+    "database_backed": false
+  },
+  "attended": {
+    "pam": true,
+    "logind": true,
+    "auth_source": "synthetic mTLS upstream",
+    "store": "in-memory fixture",
+    "acknowledged": [
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        4
+      ]
+    ],
+    "admissions": 2,
+    "withdrawn": true,
+    "issuer_logout": true,
+    "retired": true
+  }
+}

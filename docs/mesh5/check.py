@@ -1,4 +1,4 @@
-# check.py|docs/mesh5/check.py|rev 1.0.0
+# check.py|docs/mesh5/check.py|rev 1.1.0
 import json
 from pathlib import Path
 
@@ -91,3 +91,57 @@ for mode in ('coordinator','installed'):
                 or observation['operations'] != 5 or observation['matching_audit_rows'] != 5):
             raise SystemExit('incomplete installed switchover')
 print('revision 03 evidence reconciled')
+
+# Revision 04 checks reconcile the recorded criteria without running guests.
+observed = json.loads((base / 'results-04.json').read_text())
+if observed['field_tests'] or observed['production_ready']:
+    raise SystemExit('invalid trial scope')
+signers, mobile = observed['signers'], observed['mobile']
+if (signers['issuers'] != 2 or signers['epochs'] != [1, 2, 3] or
+        len(set(signers['invalid_claims_rejected'])) != 14 or
+        signers['accepted_at_age_300s'] or not signers['other_issuer_refetched_after_shutdown']):
+    raise SystemExit('inconsistent signer evidence')
+audio, positions = mobile['audio'], mobile['position']
+if (mobile['simultaneous_devices'] != 2 or mobile['travel_commits'] != 3 or
+        mobile['handoff_reopens'] != 6 or mobile['terminal_reopens'] != 1 or
+        positions['scheduled'] != 12000 or positions['received'] + positions['lost'] != 12000 or
+        positions['unavailable'] != 2460 or positions['duplicates_rejected'] != 2 or
+        audio['direct'] != 100000 or audio['fallback'] != 19999 or audio['lost'] != 1 or
+        audio['generated_L16_samples_checked'] != (audio['direct'] + audio['fallback']) * 480 or
+        audio['reordered'] != 6 or not audio['independent_withdrawal'] or audio['live_SRTP']):
+    raise SystemExit('inconsistent synthetic home evidence')
+if [r['id'] for r in rows if r['status'] == 'PASS'] != observed['passed']:
+    raise SystemExit('catalog and recorded passes differ')
+
+import hashlib
+if hashlib.sha256((base / 'inventory-04.json').read_bytes()).hexdigest() != observed['inventory_sha256']:
+    raise SystemExit('inventory changed')
+station, writer = observed['station'], observed['writer']
+if (station['matched_receipts'] != 4 or station['attempts'] != 5 or
+        not station['kernel_blocked_while_paused'] or
+        station['udp'] != ['A', 'A-down', 'B', 'both-down', 'recovered-A', 'rotated'] or
+        [p['serial'] for p in station['phases']] != [1,2,2,2,3,4,4] or
+        [p['authorized'] for p in station['phases']] != [True, True, True, False, True, True, False]):
+    raise SystemExit('station evidence differs')
+if (writer['timeline'] != 2 or writer['readiness_while_fenced'] != 503 or
+        not writer['same_service_invocations'] or writer['tls13_application_roles'] != 7 or
+        [writer[x] for x in ('operations','delivered','audit')] != [5,5,5]):
+    raise SystemExit('store evidence differs')
+jobs, desk, login = observed['maintenance'], observed['desktop'], observed['attended']
+if (jobs['audit_after_restart'] != 19 or jobs['receipts_after_restart'] != 4 or
+        jobs['remaining_site_reservations'] or jobs['signed_installs'] != 2 or
+        jobs['activation_checks'] != 6 or jobs['executed_payload']):
+    raise SystemExit('maintenance evidence differs')
+if (desk['interrupted_write_count'] != 1 or not desk['recovered_by_lookup'] or
+        not desk['dns_containment'] or desk['audio_readiness_ports'] != [30001, 30002] or
+        login['acknowledged'] != [[1,1],[1,2],[1,3],[2,4]] or not login['withdrawn']):
+    raise SystemExit('access evidence differs')
+
+inventory = json.loads((base / 'inventory-04.json').read_text())
+if (len(inventory['go_dependencies']) != 25 or
+        inventory['binaries']['netbranch-mesh-agent']['debian']['archive_sha256'] != station['agent_sha256'] or
+        sum(r['debian']['payload_entries'] for r in inventory['binaries'].values()) != 67 or
+        sum(r['debian']['control_entries'] for r in inventory['binaries'].values()) != 10):
+    raise SystemExit('package inventory differs')
+
+print('revision 04 evidence reconciled')

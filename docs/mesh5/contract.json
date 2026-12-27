@@ -3,11 +3,11 @@
   "contract": "netbranch-5.0",
   "schema_version": 5,
   "surfaces": {
-    "administration": "75978725ba558e68966d3bc24d44a80cc19dfdf026001f2e19a2c12bfb3a2ac3",
+    "administration": "53c86f62b884a574830388a4248a9f28249dd45ad67929741f7e86a2b2da9375",
     "audit": "8021eaf49a8f1d24ff733c4108a9bb7f3bc9d88ad23f1e70b6c9495c1d48dfd4",
-    "credentials": "b416c842aff7f1fdc9797c3984a9bef2d7ee9d345f50bfa7ea07938bde2c6135",
-    "desktop": "c8fe0593c2dd8158e17c821e0fc9ec88916ca46ac11028b8fa634424dc779faa",
+    "credentials": "ab5214667b8666565733a3b274a6412e4508af474c42ae4997c37d2f3ad0e5fb",
+    "desktop": "742b8f8ddf9e93d5ad6dde5438a95ade5e864a6c3097012cda08efca5ae03c7b",
     "exchange": "f9b450c69f8f38a592566ca1e2d076d52e2dec7751b5fb9b45800a8cc1c0ee5a",
-    "issuer": "7cb1947fe81051141042d2c002354355daabce6c8ad7dc0ccae434e4283bc02c"
+    "issuer": "0b8f1e897ec355a1ddb27a6f8c38728bfef313cf59911b2e70c7964577380a52"
   }
 }
