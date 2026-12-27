@@ -3,6 +3,8 @@
 
 Commission sites through a WAVE-authorized coordinator. Keep two independent public control origins, site reachability through redundant gateways, and direct paths under one current route plan.
 
+See the [qualification record](qualification.md) for measured outcomes, failures and pending installation work. The [acceptance catalog](acceptance.json) is authoritative for integrated gates.
+
 This draft tracks `wave-mesh-5`. Provision fresh network stores only. Never convert old enrollments or import older records. The catalog records integrated gates. A source check alone does not qualify installed behavior.
 
 | Phase | WAVE owns | NetBranch owns |

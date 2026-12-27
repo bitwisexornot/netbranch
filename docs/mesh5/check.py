@@ -20,3 +20,30 @@ for token in ('base64.StdEncoding.Strict()', 'len(raw) != 32', 'sha256.Sum256', 
     if token not in peer:
         raise SystemExit('inspect peer key validation before changing the network grant')
 print('source check passed, 24 gates mapped to 18 requirements')
+
+
+# A case with partial evidence still needs a specific reason to remain open.
+for row in rows:
+    if not row.get('mandatory') or (row['status'] != 'PASS' and not row.get('blocker')):
+        raise SystemExit('missing acceptance condition ' + row['id'])
+    for name in row['evidence']:
+        file = (base / name).resolve(strict=True)
+        if not file.is_file() or not file.is_relative_to(base):
+            raise SystemExit('nonlocal case evidence ' + row['id'])
+    if row['status'] == 'UNVERIFIED' and not (row['observed'] and row['evidence']):
+        raise SystemExit('missing partial observation ' + row['id'])
+if data['release_ready'] != all(row['status'] == 'PASS' for row in rows):
+    raise SystemExit('incorrect release readiness')
+
+from subprocess import check_output
+import sys
+vectors = root / 'management/server/mesh/exchange/vectors_test.go'
+if 'const vectorsDigest = "' + data['exchange_vectors_sha256'] + '"' not in vectors.read_text():
+    raise SystemExit('paired Exchange conformance digest changed')
+for mode in ('udp', 'tcp-udp'):
+    stem = base / 'evidence' / ('direct-' + mode)
+    result = check_output([sys.executable, str(root / 'shared/mesh/meshlab/report.py'),
+                           str(stem.with_suffix('.txt'))])
+    if result != stem.with_suffix('.json').read_bytes() or json.loads(result)['ordered'] != 9900:
+        raise SystemExit('incomplete or inconsistent directed paths')
+print('integrated verdicts and referenced evidence checked')
