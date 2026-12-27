@@ -36,3 +36,27 @@ check under its service UID, restart it with the same verified floor, and
 run the driver again. Confirm a durable cursor of one and two distinct
 acknowledgment receipts at the owner. Each run sends the same operation ID
 twice. Inspect lane IDs and overlap on successful server requests separately.
+
+## Byte-for-byte paired responses
+
+Use the companion implementation's approved `systems/connectors/exchange/tests/vectors.json`
+in the isolated integration guest. Never package the test seed or install
+it into any trust store. The test binds the exact fixture hash, checks
+the public key identity, then feeds each complete HTTP response through
+the production framing and signature verifier. It requires all 15 known
+answers, altered request refusal, trailing data refusal and all four
+negative status dispositions. Reconcile the digest against both catalogs
+before changing either side of this wire format.
+
+Build on the host from the repository root.
+
+```sh
+go test -mod=readonly -tags=integration -c -o /absolute/stage/vectors.test ./management/server/mesh/exchange
+```
+
+Run in the disposable test guest after transferring the fixture through
+the approved private test channel.
+
+```sh
+./vectors.test -test.v -mesh-vectors=/absolute/test-data/vectors.json
+```
