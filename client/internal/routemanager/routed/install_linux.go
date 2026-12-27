@@ -4,6 +4,7 @@
 package routed
 
 import (
+	"fmt"
 	"net"
 	"net/netip"
 	"os"
@@ -29,7 +30,7 @@ type kernel struct {
 func open(name, key string) (platform, error) {
 	parsed, err := wgtypes.ParseKey(key)
 	if err != nil || parsed == (wgtypes.Key{}) || parsed.String() != key {
-		return nil, endpoint.ErrPolicy
+		return nil, fmt.Errorf("identity: %w", endpoint.ErrPolicy)
 	}
 	link, err := netlink.LinkByName(name)
 	if err != nil || link.Type() != "wireguard" {
@@ -42,7 +43,7 @@ func open(name, key string) (platform, error) {
 	defer client.Close()
 	device, err := client.Device(name)
 	if err != nil || device.PublicKey != parsed || device.Type != wgtypes.LinuxKernel {
-		return nil, endpoint.ErrPolicy
+		return nil, fmt.Errorf("kernel link: %w", endpoint.ErrPolicy)
 	}
 	guard, err := leaseguard.New(name)
 	if err != nil {
@@ -69,16 +70,16 @@ func (k *kernel) apply(plan mesh.Plan) error {
 	}
 	link, e := netlink.LinkByName(k.name)
 	if e != nil || link.Attrs().Index != k.link.Attrs().Index || link.Type() != "wireguard" || plan.Subject.Key != k.key {
-		return endpoint.ErrPolicy
+		return fmt.Errorf("link changed: %w", endpoint.ErrPolicy)
 	}
 	addrs, e := netlink.AddrList(link, netlink.FAMILY_V4)
 	if e != nil || len(addrs) != 1 || addrs[0].IPNet.String() != netip.PrefixFrom(plan.Subject.Address, 32).String() {
-		return endpoint.ErrPolicy
+		return fmt.Errorf("interface address: %w", endpoint.ErrPolicy)
 	}
 	if plan.Forwarding() {
 		value, e := os.ReadFile("/proc/sys/net/ipv4/ip_forward")
 		if e != nil || strings.TrimSpace(string(value)) != "1" {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("forwarding disabled: %w", endpoint.ErrPolicy)
 		}
 	}
 	client, e := wgctrl.New()
@@ -88,7 +89,7 @@ func (k *kernel) apply(plan mesh.Plan) error {
 	defer client.Close()
 	dev, e := client.Device(k.name)
 	if e != nil || dev.PublicKey.String() != k.key || dev.Type != wgtypes.LinuxKernel {
-		return endpoint.ErrPolicy
+		return fmt.Errorf("kernel key: %w", endpoint.ErrPolicy)
 	}
 	var config wgtypes.Config
 	desired := map[string]bool{}
@@ -96,13 +97,13 @@ func (k *kernel) apply(plan mesh.Plan) error {
 	for _, peer := range table.Neighbors {
 		key, err := wgtypes.ParseKey(peer.Key)
 		if err != nil {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("peer key: %w", endpoint.ErrPolicy)
 		}
 		desired[peer.Key] = true
 		update := wgtypes.PeerConfig{PublicKey: key, ReplaceAllowedIPs: true}
 		for _, prefix := range peer.Allowed {
 			if want[prefix] {
-				return endpoint.ErrPolicy
+				return fmt.Errorf("prefix ownership: %w", endpoint.ErrPolicy)
 			}
 			want[prefix] = true
 			update.AllowedIPs = append(update.AllowedIPs, *ipnet(prefix))
@@ -154,13 +155,13 @@ func reconcile(index int, want map[netip.Prefix]bool) error {
 	for _, r := range routes {
 		if r.Dst == nil {
 			if r.LinkIndex == index {
-				return endpoint.ErrPolicy
+				return fmt.Errorf("default route: %w", endpoint.ErrPolicy)
 			}
 			continue
 		}
 		p, e := netip.ParsePrefix(r.Dst.String())
 		if e != nil {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("route prefix: %w", endpoint.ErrPolicy)
 		}
 		if owned(r, index) {
 			if want[p] {
@@ -171,7 +172,7 @@ func reconcile(index int, want map[netip.Prefix]bool) error {
 			continue
 		}
 		if r.LinkIndex == index {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("foreign route: %w", endpoint.ErrPolicy)
 		}
 		if p.Bits() > 0 {
 			for w := range want {
@@ -205,13 +206,13 @@ func verify(index int, want map[netip.Prefix]bool) error {
 	// validated explicitly for all routed sources and destinations.
 	rules, e := netlink.RuleList(netlink.FAMILY_V4)
 	if e != nil || len(rules) != 3 {
-		return endpoint.ErrPolicy
+		return fmt.Errorf("rule count: %w", endpoint.ErrPolicy)
 	}
 	expected := map[int]int{0: unix.RT_TABLE_LOCAL, 32766: unix.RT_TABLE_MAIN, 32767: unix.RT_TABLE_DEFAULT}
 	for _, r := range rules {
 		table, ok := expected[r.Priority]
 		if !ok || table != r.Table || r.Src != nil || r.Dst != nil || r.IifName != "" || r.OifName != "" || r.Mark != 0 || r.Invert {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("policy rule: %w", endpoint.ErrPolicy)
 		}
 		delete(expected, r.Priority)
 	}
@@ -225,21 +226,21 @@ func verify(index int, want map[netip.Prefix]bool) error {
 			continue
 		}
 		if !owned(r, index) {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("route ownership: %w", endpoint.ErrPolicy)
 		}
 		p, e := netip.ParsePrefix(r.Dst.String())
 		if e != nil || seen[p] || !want[p] {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("route prefix: %w", endpoint.ErrPolicy)
 		}
 		seen[p] = true
 	}
 	if len(seen) != len(want) {
-		return endpoint.ErrPolicy
+		return fmt.Errorf("route count: %w", endpoint.ErrPolicy)
 	}
 	for p := range want {
 		chosen, e := netlink.RouteGet(net.IP(p.Addr().AsSlice()))
 		if e != nil || len(chosen) != 1 || chosen[0].LinkIndex != index || len(chosen[0].Gw) != 0 {
-			return endpoint.ErrPolicy
+			return fmt.Errorf("route lookup: %w", endpoint.ErrPolicy)
 		}
 	}
 	return nil

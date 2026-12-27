@@ -122,8 +122,31 @@ func (g *Gate) AllowRouted(plan mesh.Plan, remaining time.Duration) (err error) 
 // reconciliation is interrupted. Local LANs at their owning station stay on
 // their existing interfaces. A suspended gate keeps these negative rules.
 func (g *Gate) StageRouted(plan mesh.Plan) error {
-	if g == nil || g.lock == nil || plan.Validate() != nil {
+	protected, err := RoutedPrefixes(plan)
+	if g == nil || g.lock == nil || err != nil {
 		return errGate
+	}
+	g.protected = protected
+	return g.Suspend()
+}
+
+// NewRouted restores the last durable negative routes before any stale
+// interface is touched. Reboot must never restore a positive grant.
+func NewRouted(name string, protected []netip.Prefix) (*Gate, error) {
+	if len(protected) > 65536 {
+		return nil, errGate
+	}
+	for _, p := range protected {
+		if mesh.ValidatePrefix(p) != nil {
+			return nil, errGate
+		}
+	}
+	return newGate(name, slices.Clone(protected))
+}
+
+func RoutedPrefixes(plan mesh.Plan) ([]netip.Prefix, error) {
+	if plan.Validate() != nil {
+		return nil, errGate
 	}
 	protected := []netip.Prefix{plan.Overlay}
 	for _, d := range plan.Destinations {
@@ -134,8 +157,7 @@ func (g *Gate) StageRouted(plan mesh.Plan) error {
 			protected = append(protected, b.Prefix)
 		}
 	}
-	g.protected = protected
-	return g.Suspend()
+	return protected, nil
 }
 
 func addrMatch(offset uint32, p netip.Prefix) []expr.Any {

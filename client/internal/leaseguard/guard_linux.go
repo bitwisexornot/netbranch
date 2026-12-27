@@ -45,6 +45,10 @@ func Clock() (time.Duration, error) {
 }
 
 func New(name string) (*Gate, error) {
+	return newGate(name, nil)
+}
+
+func newGate(name string, protected []netip.Prefix) (*Gate, error) {
 	if name == "" || name == "." || name == ".." || len(name) >= unix.IFNAMSIZ || strings.ContainsAny(name, "\x00/ \t\r\n:") {
 		return nil, errGate
 	}
@@ -55,7 +59,7 @@ func New(name string) (*Gate, error) {
 	if err != nil {
 		return nil, errGate
 	}
-	g := &Gate{name: name, table: table, lock: lock}
+	g := &Gate{name: name, table: table, lock: lock, protected: protected}
 	if err := g.replace(time.Time{}, 0); err != nil {
 		_ = lock.Close()
 		return nil, err
