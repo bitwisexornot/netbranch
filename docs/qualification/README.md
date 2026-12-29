@@ -30,7 +30,7 @@ Review the [path migration](../development/LAYOUT.md) before replaying
 a command from an earlier report.
 
 - `make check-layout` verified 6,266 local imports in 3,383 active Go files,
-  28 QEMU plans, the six source inventories, all archived source digests
+  29 QEMU plans, the six source inventories, all archived source digests
   and local document links. Discovery of the 451 Linux packages used the
   source-only desktop entry point overlay. The desktop bundle and full
   platform-specific dependency graph are separate build steps.
@@ -60,6 +60,49 @@ a command from an earlier report.
 
 See the pull request for the exact tested revision and guest results.
 Do not infer a runtime pass from a build or a configuration plan.
+
+## Ubuntu installer exercise on 2026-12-29
+
+Two disposable amd64 guests ran Ubuntu 26.04.1 LTS, kernel
+`7.0.0-48-generic` on QEMU 10.0.13 with TCG. Each used two virtual CPUs,
+1,856 MiB RAM and a separate 12 GiB overlay. The normal boot attempts
+timed out waiting for boot partitions. New overlays used the verified
+[direct-boot kernel](../../tests/labs/qemu/ubuntu26-amd64.kernel.sha256),
+the ext4 root on `/dev/vda1` and 600-second device and startup deadlines.
+The lab skipped fstab, boot mounts, network-online waiting and scheduled APT
+jobs. This run masked APT services and their timers reported failures.
+The [replay procedure](../../tests/labs/README.md#direct-boot-on-a-slow-emulated-host)
+masks the timers directly.
+
+The guests ran the [installer suite](../../tests/installers/guest.py)
+over SSH. Both verified the [six Ubuntu dependency packages](../../tests/installers/ENDPOINTS.sha256).
+Guest A used the [preload helper](../../tests/installers/preload.py) and
+`python3 -IB guest.py --packages --apt --resolver`. Guest B checked the
+same manifest, installed the six prerequisites with `dpkg` and ran
+`python3 -IB guest.py --packages --resolver`. The
+[pair topology](../../examples/labs/qemu/installer-preload-pair.json)
+is a replay recipe. The observations below came from parallel invocations
+on manually prepared guest overlays.
+
+| Observation | APT on A | Offline on B |
+| --- | --- | --- |
+| All 32 commissioning plans and 11 rejection cases per guest | PASS | PASS |
+| Private link, two ICMP replies out of two in each direction | PASS | PASS |
+| Coordinator package and version, coordinator and readers initially stopped | PASS | PASS |
+| Agent package, station, human and machine identities and checkpoints | PASS | PASS |
+| Unbound 1.24.2 restart and static guard for `lab.internal` | PASS | PASS |
+| Station request, duplicate refusal, wrong CA rejection, synthetic leaf install and replay | PASS | PASS |
+| Mobile client, device manager and fleet updater profile replay, replacement refusal, activation, status and stop | PASS | PASS |
+
+Network checks used `192.168.71.11/24` and `192.168.71.12/24` on the
+isolated private interfaces. Each package run used preloaded Ubuntu
+dependencies. APT did not fetch packages from a live mirror.
+
+The plan matrix includes single-node, HA A, HA B, control-only, mesh and
+local configurations. A plan pass verifies selection and validation. Live
+coordinator commissioning, external store and issuer integration, HA
+failover, authorized routed endpoint activation, device assignment, rollout,
+normal firmware boot and a Debian guest rerun remain **unverified**.
 
 ## Historical records
 

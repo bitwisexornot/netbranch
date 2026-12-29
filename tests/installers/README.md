@@ -107,6 +107,15 @@ python3 -IB tests/labs/qemu/run.py \
   --output /srv/lab/installer-preload-results
 ```
 
+To exercise both policies on two new guests choose
+[installer-preload-pair.json](../../examples/labs/qemu/installer-preload-pair.json)
+and a new results directory. Each guest checks the six Ubuntu inputs
+and runs the plan and package suite with the live resolver. The first
+uses the APT dependency path with preloaded packages. The second uses
+offline mode. Two ping actions verify the private link. This checks APT
+with locally available prerequisites. Mirror access and downloading new
+dependencies need their own networked test.
+
 The helper checks the guest, the complete manifest and every package
 before invoking `dpkg` on root-owned copies. It rejects extra files,
 wrong versions and redirected package inputs. Discard the overlay on
