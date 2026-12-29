@@ -1,4 +1,4 @@
-# edge.py|retired/installers/_v4/native/edge.py|rev 2.0.0
+# edge.py|infrastructure_files/native/edge.py|rev 2.0.0
 """Render literal, file-provider Traefik configuration for the native edge."""
 
 import ipaddress

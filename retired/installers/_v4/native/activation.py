@@ -1,4 +1,4 @@
-# activation.py|retired/installers/_v4/native/activation.py|rev 3.0.0
+# activation.py|infrastructure_files/native/activation.py|rev 3.0.0
 
 """Publish verified native releases and manage their systemd activation."""
 

@@ -1,4 +1,4 @@
-# export_boundary.py|retired/installers/_v4/native/export_boundary.py|rev 4.3.0
+# export_boundary.py|infrastructure_files/native/export_boundary.py|rev 4.3.0
 """Measure a frozen installation. The output is unsigned until separately reviewed."""
 
 import argparse

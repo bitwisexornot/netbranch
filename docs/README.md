@@ -7,7 +7,7 @@ independently administered storage.
 
 | Area | What to read |
 | --- | --- |
-| [Identity](identity/) | [Initial trust](identity/IDENTITY_TRUST.md), [approval and login](identity/WAVE_LOGIN.md) and [trust configuration](../management/server/mesh/README.md#WAVE-trust-and-readers). |
+| [Identity](identity/) | [Initial trust](identity/IDENTITY_TRUST.md), [approval and login](identity/WAVE_LOGIN.md) and [trust configuration](../management/server/mesh/README.md#wave-trust-and-readers). |
 | [Operations](operations/RUNBOOK.md) | Role selection, start order, verification, failover, recovery, decommissioning and retained state. |
 | [Implementation](development/LAYOUT.md) | Location changes, package boundaries and test placement. See also the [upstream integration guide](development/REBASE_GUIDE.md). |
 | [Governance](governance/) | [Fork provenance](governance/README_FORK.md), [component licensing and assets](governance/licenses-v0.85.1.md), [contributor guidance](../CONTRIBUTING.md). |

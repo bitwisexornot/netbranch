@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IB
-# install.py|retired/installers/_v4/native/time-sync/install.py|rev 4.1.0
+# install.py|infrastructure_files/native/time-sync/install.py|rev 4.1.0
 """Commission one distribution clock service on a fresh NetBranch host."""
 from pathlib import Path
 import argparse

@@ -1,4 +1,4 @@
-# install.py|retired/installers/_v4/native/install.py|rev 4.0.0
+# install.py|infrastructure_files/native/install.py|rev 4.0.0
 
 """Verify pinned sources and prepare native NetBranch releases."""
 

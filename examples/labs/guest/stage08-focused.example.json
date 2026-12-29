@@ -4,7 +4,7 @@
   {"name":"stage08-protected-configuration","binary":"bin/stage08-ha-config.test","run":"^Test(LoadManagementHA|ReadManagementHASecret|LoadTURNConfigFile)$","timeout":45},
   {"name":"stage08-peer-delete-errors","binary":"bin/stage08-peers.test","run":"^TestManager_DeletePeers","timeout":55},
   {"name":"stage08-native-cache","binary":"bin/stage08-cache.test","timeout":45},
-  {"name":"stage08-postgres-network-map","binary":"integration_tests/management/network_map_db/stage08-map-db.test","timeout":125},
+  {"name":"stage08-postgres-network-map","binary":"tests/integration/management/network_map_db/stage08-map-db.test","timeout":125},
   {"name":"stage08-native-s3","binary":"bin/stage08-s3.test","run":"^Test_S3HandlerGetUploadURL$","timeout":65},
   {"name":"stage08-privileged-firewall","binary":"bin/stage08-firewall.test","run":"^Test(InterfaceAllowerInputOnly|NftablesManagerDropsIPv6WithoutOverlayAddress)$","timeout":75},
   {"name":"stage08-privileged-dns","binary":"bin/stage08-dns.test","run":"^Test(UpdateDNSServer|DNSFakeResolverHandleUpdates)$","timeout":95},

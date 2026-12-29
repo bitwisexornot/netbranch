@@ -1,11 +1,11 @@
-<!-- SITE_OBSERVATION_V1.md|retired/releases/docs/SITE_OBSERVATION_V1.md|rev 3.0.0 -->
+<!-- SITE_OBSERVATION_V1.md|docs/SITE_OBSERVATION_V1.md|rev 3.0.0 -->
 # Signed site observations, version 1
 
-A NetBranch site can publish a short-lived statement about one commissioned placement. A third party vendor may use the statement to remove unavailable destinations from a private service discovery response. The statement grants no login, network route, DNS ownership, device role or application permission. The signer itself opens no listener. A separately commissioned [private pull endpoint](../../installers/_v4/native/placement.md#private-pull-endpoint) can deliver the original bytes without changing the site resolver or starting another overlay.
+A NetBranch site can publish a short-lived statement about one commissioned placement. A third party vendor may use the statement to remove unavailable destinations from a private service discovery response. The statement grants no login, network route, DNS ownership, device role or application permission. The signer itself opens no listener. A separately commissioned [private pull endpoint](../infrastructure_files/native/placement.md#private-pull-endpoint) can deliver the original bytes without changing the site resolver or starting another overlay.
 
 ## Roles and installation
 
-The existing [placement witness](../../installers/_v4/native/placement.md) measures local state. Keep its existing allocation approval and persistent generation ledger. Commission the witness first. Assign each arm a separate Ed25519 key. Deliver the public verification key and the accepted deployment, allocation, arm and validity interval to the receiving operator through an authenticated review. Keep the signing keys separate from the site approval keys.
+The existing [placement witness](../infrastructure_files/native/placement.md) measures local state. Keep its existing allocation approval and persistent generation ledger. Commission the witness first. Assign each arm a separate Ed25519 key. Deliver the public verification key and the accepted deployment, allocation, arm and validity interval to the receiving operator through an authenticated review. Keep the signing keys separate from the site approval keys.
 
 | Path | Contents and permissions |
 | --- | --- |
@@ -46,7 +46,7 @@ The publisher emits an eight-member JSON object. There are no extensions in this
 | `healthy` | Boolean. Only true may contribute a destination. The publisher emits positive observations only. |
 | `signature` | Ed25519 signature, 64 bytes rendered as 128 lowercase hexadecimal characters |
 
-To reconstruct the signed bytes, remove only `signature`. Encode the remaining seven fields in ascending ASCII key order as compact UTF-8 JSON with no whitespace or terminal line feed. Use decimal integers and lowercase JSON booleans. Prepend the ASCII bytes of `netbranch/site-observation/v1` and one zero byte. Sign the complete bytes directly with Ed25519. The file ends with a line feed outside the signed message. The [deterministic test](../../installers/_v4/native/test_observation.py) demonstrates signature verification and rejects a signed input containing an extra line feed.
+To reconstruct the signed bytes, remove only `signature`. Encode the remaining seven fields in ascending ASCII key order as compact UTF-8 JSON with no whitespace or terminal line feed. Use decimal integers and lowercase JSON booleans. Prepend the ASCII bytes of `netbranch/site-observation/v1` and one zero byte. Sign the complete bytes directly with Ed25519. The file ends with a line feed outside the signed message. The [deterministic test](../infrastructure_files/native/test_observation.py) demonstrates signature verification and rejects a signed input containing an extra line feed.
 
 ## Delivery and failure handling
 

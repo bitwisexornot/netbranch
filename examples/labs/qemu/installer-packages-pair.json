@@ -62,5 +62,5 @@
       ]
     }
   ],
-  "boot_timeout_seconds": 900
+  "boot_timeout_seconds": 1800
 }

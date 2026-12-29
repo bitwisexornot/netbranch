@@ -1,4 +1,4 @@
-<!-- stage03-postgresql.md|retired/qualification/ha-parity/stage03-postgresql.md|rev 4.0.0 -->
+<!-- stage03-postgresql.md|docs/ha-parity/stage03-postgresql.md|rev 4.0.0 -->
 
 # PostgreSQL prerequisites for NetBranch
 
@@ -60,11 +60,11 @@ Each role owns its database in this example. An existing role may instead have t
 | Activity and audit events | `netbranch_events` and `netbranch_events` | the protected HA `eventPostgresDSNFile` |
 | Optional dedicated access logs | A separate database and role | the protected HA `accessLogPostgresDSNFile` |
 
-Enroll the external issuer through [identity trust](../../../docs/identity/IDENTITY_TRUST.md). Keep the issuer, datastore encryption key and identity settings stable on each replica. The optional network-map read replica has its own role and topology. The installer requires the writable authority for its primary checks. [Management HA configuration](stage05-management-ha.md)
+Enroll the external issuer through [identity trust](../IDENTITY_TRUST.md). Keep the issuer, datastore encryption key and identity settings stable on each replica. The optional network-map read replica has its own role and topology. The installer requires the writable authority for its primary checks. [Management HA configuration](stage05-management-ha.md)
 
 ## Verify the prerequisite
 
-Create a private copy of [postgresql.example.json](../../installers/_v4/native/postgresql.example.json). Set each declared database and user to the real service values. Select `sslmode: "verify-full"` and `sslrootcert` for a remote connection. A numeric loopback address can use `sslmode: "disable"` if both services share the host. Use the root-owned preflight password file `/etc/netbranch/postgresql.pgpass` in PostgreSQL's `hostname:port:database:username:password` format with mode `0600`. Use one exact record per store and escape colons or backslashes according to libpq. The private installer and service profiles refer to this PostgreSQL profile by absolute path. [PostgreSQL password file](https://www.postgresql.org/docs/17/libpq-pgpass.html) · [NetBranch installer](../../installers/_v4/native/INSTALLER.md)
+Create a private copy of [postgresql.example.json](../../infrastructure_files/native/postgresql.example.json). Set each declared database and user to the real service values. Select `sslmode: "verify-full"` and `sslrootcert` for a remote connection. A numeric loopback address can use `sslmode: "disable"` if both services share the host. Use the root-owned preflight password file `/etc/netbranch/postgresql.pgpass` in PostgreSQL's `hostname:port:database:username:password` format with mode `0600`. Use one exact record per store and escape colons or backslashes according to libpq. The private installer and service profiles refer to this PostgreSQL profile by absolute path. [PostgreSQL password file](https://www.postgresql.org/docs/17/libpq-pgpass.html) · [NetBranch installer](../../infrastructure_files/native/INSTALLER.md)
 
 For a same-host installation, a Management DSN can contain the following settings.
 

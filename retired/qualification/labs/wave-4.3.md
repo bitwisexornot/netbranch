@@ -1,4 +1,4 @@
-<!-- wave-4.3.md|retired/qualification/labs/wave-4.3.md|rev 4.3.0 -->
+<!-- wave-4.3.md|docs/qemu/wave-4.3.md|rev 4.3.0 -->
 # WAVE and NetBranch integration checks
 
 Use a clean Debian 13 amd64 guest for each privileged stage. Build from a reviewed commit on the host. Keep the tested source tree, executable hashes, guest image digest and redacted console transcript together. A skipped case or an empty selection needs investigation. Never copy a live issuer, deployed peer profile or production DSN into the test environment.
@@ -15,7 +15,7 @@ mkdir -m 700 "$out"
 mkdir "$out/nb-bin"
 make -C nb-cert -j2 B="$out/nb-cert/build"
 for pkg in shared/machine shared/auth/jwt shared/leasewindow client/internal/portal \
-  retired/installers/_v4/native/dashboard/portalguard management/server/authority \
+  infrastructure_files/native/dashboard/portalguard management/server/authority \
   management/server/workload management/internals/shared/grpc shared/management/client \
   client/internal client/cmd; do
   go test -c -mod=readonly -buildvcs=false -p 3 -ldflags='-s -w' \
@@ -23,7 +23,7 @@ for pkg in shared/machine shared/auth/jwt shared/leasewindow client/internal/por
 done
 go test -c -tags=integration -mod=readonly -buildvcs=false -p 3 -ldflags='-s -w' \
   -o "$out/nb-bin/guard.test" ./client/internal/leaseguard
-(cd "$out" && sha256sum nb-bin/*.test tools/pki/nb-cert/build/nb-cert* > SHA256SUMS)
+(cd "$out" && sha256sum nb-bin/*.test nb-cert/build/nb-cert* > SHA256SUMS)
 ```
 
 Use a verified read-only channel to transfer that directory's contents into a fresh guest under `/opt`. Verify the manifest against the independently recorded host digest before running the tests. The guest needs iproute2, util-linux, systemd-detect-virt, OpenSSL, an accurate clock and kernel WireGuard and nftables support.
@@ -47,7 +47,7 @@ done
 ./nb-bin/cmd.test -test.v -test.run '^Test(MachinePublic|NativeLoginRejectsLegacySetup|ValidateExtendFlags|TerminalLoginError)'
 ```
 
-`TestMachineTLSReconnect` runs the encrypted Management client against an in-process TLS gRPC fixture. `TestMachineRoutingPeer` exercises the native issuer and actual authority SQL. `TestRenewalRequiresLivePredecessor` checks the writer's human session transitions. The [paired WAVE test](../../../docs/identity/WAVE_LOGIN.md) separately exercises the production token exchange. The eight-hour clock test advances simulated time.
+`TestMachineTLSReconnect` runs the encrypted Management client against an in-process TLS gRPC fixture. `TestMachineRoutingPeer` exercises the native issuer and actual authority SQL. `TestRenewalRequiresLivePredecessor` checks the writer's human session transitions. The [paired WAVE test](../WAVE_LOGIN.md) separately exercises the production token exchange. The eight-hour clock test advances simulated time.
 
 ## Kernel packet enforcement
 
@@ -67,4 +67,4 @@ unshare --net /opt/nb-bin/guard.test -test.v -test.run '^TestIndependentPeerPack
 
 ## Commissioned pair
 
-On an isolated deployment, use the [machine runbook](../../../tools/pki/nb-cert/README.md) and [placement contract](../../installers/_v4/native/placement.md). Confirm real Management maps, routes and DNS on the installed daemon. Check the signed user and both enrolled machines. Verify traffic in each direction, account limits, key rollover, Management reconnection, clock discontinuity, live grant withdrawal, both rack transitions and denial when both arms are withdrawn. Confirm behavior through an entire attended session and its cutoff. Record offline isolation procedures. Destroy disposable profiles, keys and test databases when finished.
+On an isolated deployment, use the [machine runbook](../../nb-cert/README.md) and [placement contract](../../infrastructure_files/native/placement.md). Confirm real Management maps, routes and DNS on the installed daemon. Check the signed user and both enrolled machines. Verify traffic in each direction, account limits, key rollover, Management reconnection, clock discontinuity, live grant withdrawal, both rack transitions and denial when both arms are withdrawn. Confirm behavior through an entire attended session and its cutoff. Record offline isolation procedures. Destroy disposable profiles, keys and test databases when finished.

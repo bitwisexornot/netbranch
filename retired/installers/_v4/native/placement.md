@@ -1,4 +1,4 @@
-<!-- placement.md|retired/installers/_v4/native/placement.md|rev 4.3.0 -->
+<!-- placement.md|infrastructure_files/native/placement.md|rev 4.3.0 -->
 # Independent placement and local witness
 
 Use this procedure when a protected deployment shares a site with another network product. Keep each product in its own guest on each arm, with its own NICs, administrators, routing policy, DNS authority, service identities, firewall manager and storage. A container, an extra network namespace or a service-only process on a shared host cannot establish this boundary. Record shared hypervisor dependencies separately. Neither peer reads the other's mutable configuration. The NetBranch observer only reads the local kernel. It never modifies another service's routing or firewall rules.
@@ -154,7 +154,7 @@ The local witness measures names, ownership, endpoints and kernel routing state.
 
 ## Optional paired observation
 
-See the [signed site observation protocol](../../../releases/docs/SITE_OBSERVATION_V1.md) for the optional per-arm publisher, enrollment profile, signature, delivery and receiver rules. The local admission witness works without a publication profile.
+See the [signed site observation protocol](../../docs/SITE_OBSERVATION_V1.md) for the optional per-arm publisher, enrollment profile, signature, delivery and receiver rules. The local admission witness works without a publication profile.
 
 ## Private pull endpoint
 

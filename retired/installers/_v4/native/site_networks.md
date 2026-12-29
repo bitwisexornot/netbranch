@@ -1,4 +1,4 @@
-<!-- site_networks.md|retired/installers/_v4/native/site_networks.md|rev 4.1.0 -->
+<!-- site_networks.md|infrastructure_files/native/site_networks.md|rev 4.1.0 -->
 # Signed site network inventory
 
 Use `site_networks.py` to commission service networks without colliding with existing NetBranch overlays. Each named location points to a reviewed Management account. A campus with 64 locations on one tenant can declare all 64 names on a single source. They share the same observed overlay pair. A second independent account must have disjoint IPv4 and IPv6 networks. The downstream allocator chooses and durably reserves **one separate service prefix per location** outside every observed overlay and every other reserved range.

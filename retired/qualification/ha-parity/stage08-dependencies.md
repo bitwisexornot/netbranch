@@ -1,8 +1,8 @@
-<!-- stage08-dependencies.md|retired/qualification/ha-parity/stage08-dependencies.md|rev 1.0.0 -->
+<!-- stage08-dependencies.md|docs/ha-parity/stage08-dependencies.md|rev 1.0.0 -->
 
 # Stage 08 dependency and notice inventory
 
-This inventory identifies the native Linux amd64 NetBranch build inputs and the external packages used in qualification. The original NetBranch v0.85.1 source license files, component notices, AUTHORS, contributor agreement, REUSE mapping, Inter OFL, notice collectors, and frontend lock files remain byte-for-byte and mode-for-mode equal to the donor tree. The tracked fork delta and original archive digest are in [ALTERATIONS.md](../../releases/ALTERATIONS.md). See the [donor notice audit](../../../docs/governance/licenses-v0.85.1.md) for the exact preserved paths and [Stage 03 dependencies](stage03-dependencies.md) for the changes to the module build list.
+This inventory identifies the native Linux amd64 NetBranch build inputs and the external packages used in qualification. The original NetBranch v0.85.1 source license files, component notices, AUTHORS, contributor agreement, REUSE mapping, Inter OFL, notice collectors, and frontend lock files remain byte-for-byte and mode-for-mode equal to the donor tree. The tracked fork delta and original archive digest are in [ALTERATIONS.md](../../ALTERATIONS.md). See the [donor notice audit](licenses-v0.85.1.md) for the exact preserved paths and [Stage 03 dependencies](stage03-dependencies.md) for the changes to the module build list.
 
 ## Linked Linux amd64 Go modules
 
@@ -18,18 +18,18 @@ The checked [linked-module inventory](stage08-runtime-dependencies.tsv) comes fr
 
 The linked-module inventory tracks the five listed binaries. Their dynamic ELF entries name `libc.so.6` and `libresolv.so.2`, which come from the guest's C library package. Optional Proxy, upload service, UI and non-Linux builds require a notice collection for their own build inputs. The module-root list records available files and provenance. Package-specific and embedded asset terms may also apply to a distribution. The selected Go toolchain also carries `LICENSE` SHA-256 `911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad` and `PATENTS` SHA-256 `96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc`.
 
-Use the preserved [native notice collector](../../../installers/packaging/collect-licenses.sh) with the same command package, CGO setting, tags, architecture and module versions as the binary. Supply the component license for a server. Run the following command from the repository root with the selected Go toolchain and verified inputs.
+Use the preserved [native notice collector](../../release_files/collect-licenses.sh) with the same command package, CGO setting, tags, architecture and module versions as the binary. Supply the component license for a server. Run the following command from the repository root with the selected Go toolchain and verified inputs.
 
 ```sh
-CGO_ENABLED=1 GOOS=linux installers/packaging/collect-licenses.sh \
-  -l services/composition/combined/LICENSE /srv/netbranch/combined-licenses ./services/composition/combined amd64
+CGO_ENABLED=1 GOOS=linux release_files/collect-licenses.sh \
+  -l combined/LICENSE /srv/netbranch/combined-licenses ./combined amd64
 ```
 
-The collector assembles exact root notice texts for the current command. Keep the original donor notices and relevant included asset terms with the selected output. If Proxy's web assets are part of a distribution, the collector's `-w` option also uses the pinned npm dependency metadata and installed Proxy notices. [Proxy web notice collector](../../../services/edge/proxy/web/scripts/third-party-licenses.mjs)
+The collector assembles exact root notice texts for the current command. Keep the original donor notices and relevant included asset terms with the selected output. If Proxy's web assets are part of a distribution, the collector's `-w` option also uses the pinned npm dependency metadata and installed Proxy notices. [Proxy web notice collector](../../proxy/web/scripts/third-party-licenses.mjs)
 
 ## External native and browser components
 
-Get the pinned deployment sources directly from GitHub with the [native source lock](../../../installers/native/sources.lock.json). Follow the [current build and deployment guide](../../releases/docs/BUILD_DEPLOY.md) for release inputs and toolchain requirements.
+Get the pinned deployment sources directly from GitHub with the [native source lock](../../infrastructure_files/native/sources.lock.json). Follow the [current build and deployment guide](../BUILD_DEPLOY.md) for release inputs and toolchain requirements.
 
 | Input | Role and notice boundary |
 | --- | --- |
@@ -43,6 +43,6 @@ Get the pinned deployment sources directly from GitHub with the [native source l
 | NGINX QEMU fixture | Debian `nginx_1.26.3-3+deb13u10_amd64.deb`, SHA-256 `222f1f296cb91a67323fdca0e37c4f34a7be78d14de043f15b2f76acdd8750a9`. Donor E2E stages its native executable with SHA-256 `3f804ae7dda33a8368993d5d6087bfbc5fbf8c8ed1760af12fc9e8a74966d8a7`. The package's `/usr/share/doc/nginx/copyright` records the BSD-2-Clause, Expat, GPL-2+ and public-domain file groups. Its SHA-256 is `a6515aa814d33c9ee82713c3ba7b02aa84dafa92460d74102546e0d204bf8bd1`. |
 | Silo QEMU fixture | Native S3-compatible test service `RELEASE.2026-09-16T00-00-00Z` from `silo_20260916000000.0.0_linux_amd64.tar.gz`, SHA-256 `381e745510a8fb64323d7bb3207f95984b7f4ed826f4fcad318f97683c420c73`. The guest loader verifies executable SHA-256 `a601d12c92f67e1f283e4b5da9a341c6dae965b6c013fb6abe2274f13950a113`. The release archive carries an AGPLv3 `LICENSE` and a `NOTICE` attributing MinIO and Silo changes. |
 
-The NGINX and Silo fixtures stage digest-checked executables for guest tests. Their package and release notices identify the inputs and remain separate from the five NetBranch binaries' inventory. [Donor E2E reproduction](../../../tests/labs/guest/STAGE08.md#native-donor-end-to-end-checks) · [Native store staging](../../../tests/labs/guest/STAGE02.md)
+The NGINX and Silo fixtures stage digest-checked executables for guest tests. Their package and release notices identify the inputs and remain separate from the five NetBranch binaries' inventory. [Donor E2E reproduction](../../tests/integration/guest/STAGE08.md#native-donor-end-to-end-checks) · [Native store staging](../../tests/integration/guest/STAGE02.md)
 
-For the Dashboard runtime and browser fixture procedures, see [native Dashboard](../../installers/_v4/native/dashboard/README.md). The source-tree notice verification and Linux Go module inventory apply to the listed binaries and versions. Collect each native component’s notices with the source and build inputs used for your distribution.
+For the Dashboard runtime and browser fixture procedures, see [native Dashboard](../../infrastructure_files/native/dashboard/README.md). The source-tree notice verification and Linux Go module inventory apply to the listed binaries and versions. Collect each native component’s notices with the source and build inputs used for your distribution.

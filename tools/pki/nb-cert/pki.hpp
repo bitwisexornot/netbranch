@@ -1,6 +1,6 @@
 // pki.hpp|tools/pki/nb-cert/pki.hpp|rev 1.0.0
 #pragma once
-// Machine-only profile adapted from wave-cert x509.c and its CSR API.
+// Machine-only profile adapted from wave_cert x509.c and its CSR API.
 #include <openssl/pem.h>
 #include <openssl/rand.h>
 #include <openssl/x509v3.h>

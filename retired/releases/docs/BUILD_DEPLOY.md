@@ -1,12 +1,12 @@
-<!-- BUILD_DEPLOY.md|retired/releases/docs/BUILD_DEPLOY.md|rev 4.3.0 -->
+<!-- BUILD_DEPLOY.md|docs/BUILD_DEPLOY.md|rev 4.3.0 -->
 
 # Native build and deployment
 
-Build on a Debian or Ubuntu amd64 host with a glibc ABI compatible with the deployment host. Install the operating system's compiler, standard build tools, and CA certificates. Use Go 1.26.10 as declared in [go.mod](../../../go.mod) or the supported 1.26.12 patch. Record the selected version in the artifact inventory. Check that the selected toolchain is available before building. Use separate Debian 13 and Ubuntu 26.04 amd64 guests for the two installation checks. See [QEMU tests](TESTING.md) and [current scope](../../qualification/releases/QUALIFICATION.md).
+Build on a Debian or Ubuntu amd64 host with a glibc ABI compatible with the deployment host. Install the operating system's compiler, standard build tools, and CA certificates. Use Go 1.26.10 as declared in [go.mod](../go.mod) or the supported 1.26.12 patch. Record the selected version in the artifact inventory. Check that the selected toolchain is available before building. Use separate Debian 13 and Ubuntu 26.04 amd64 guests for the two installation checks. See [QEMU tests](TESTING.md) and [current scope](QUALIFICATION.md).
 
 ## Optional routing machines
 
-Build the [native certificate tools](../../../tools/pki/nb-cert/README.md) separately. Their [offline dependency lock](../../../tools/pki/nb-cert/OFFLINE.md) includes Debian build, issuer, peer and operator packages. Keep the signing service on a dedicated host. Never distribute the issuer vault in the service payload.
+Build the [native certificate tools](../nb-cert/README.md) separately. Their [offline dependency lock](../nb-cert/OFFLINE.md) includes Debian build, issuer, peer and operator packages. Keep the signing service on a dedicated host. Never distribute the issuer vault in the service payload.
 
 ```sh
 make -C nb-cert -j2
@@ -22,19 +22,19 @@ sudo apt-get install build-essential ca-certificates curl git pkg-config python3
 go version
 ```
 
-Use the [GitHub source lock](../../../installers/native/sources.lock.json) and the installer's `fetch` command for the selected native dependencies. Build from those verified downloads in a private build directory. The Go build resolves its modules from `go.mod` and `go.sum`. An optional Dashboard build uses its separate pinned Node and npm workflow. [Source downloads](../../installers/_v4/native/INSTALLER.md#download-pinned-sources) · [Dashboard build](../../installers/_v4/native/dashboard/README.md)
+Use the [GitHub source lock](../infrastructure_files/native/sources.lock.json) and the installer's `fetch` command for the selected native dependencies. Build from those verified downloads in a private build directory. The Go build resolves its modules from `go.mod` and `go.sum`. An optional Dashboard build uses its separate pinned Node and npm workflow. [Source downloads](../infrastructure_files/native/INSTALLER.md#download-pinned-sources) · [Dashboard build](../infrastructure_files/native/dashboard/README.md)
 
 Compile C and C++ code, including CGO, at `-O2` for production. Go uses its standard optimizer. Build the service binaries and the offline tools from the same source tree. Keep a shared limit of eight concurrent build jobs. The following commands produce two typical release payloads.
 
 ```sh
 # Supply an absolute new directory owned by the build operator.
-installers/native/build.sh /srv/netbranch-build
+infrastructure_files/native/build.sh /srv/netbranch-build
 sha256sum /srv/netbranch-build/bin/*
 ```
 
-Review [the optional payload inventory and installation order](../../installers/_v4/native/INSTALLER.md#optional-tools-and-protected-services). Keep the offline tools and the credential agent on their approved hosts. Build the [Dashboard export](../../installers/_v4/native/dashboard/README.md) separately. The operator must commission readers, the three credential families and private HTTP resources independently.
+Review [the optional payload inventory and installation order](../infrastructure_files/native/INSTALLER.md#optional-tools-and-protected-services). Keep the offline tools and the credential agent on their approved hosts. Build the [Dashboard export](../infrastructure_files/native/dashboard/README.md) separately. The operator must commission readers, the three credential families and private HTTP resources independently.
 
-The other native build targets are `./management`, `./services/transport/signal`, `./services/transport/relay`, and `./client/link/cmd/nblink`. Record the checked-out revision, dependency pins, compiler settings, version marker and exact executable hashes. Keep the upstream license and linked dependency notices with any published binary. [Notice collector](../../../installers/packaging/collect-licenses.sh) · [Upstream license provenance](../../../docs/governance/licenses-v0.85.1.md)
+The other native build targets are `./management`, `./signal`, `./relay`, and `./client/link/cmd/nblink`. Record the checked-out revision, dependency pins, compiler settings, version marker and exact executable hashes. Keep the upstream license and linked dependency notices with any published binary. [Notice collector](../release_files/collect-licenses.sh) · [Upstream license provenance](ha-parity/licenses-v0.85.1.md)
 
 ## Build optional native services
 
@@ -46,7 +46,7 @@ Extract verified archives into a private source tree. Build each selected servic
 | `coturn-4.19.2.zip` | `CFLAGS=-O2 ./configure` followed by `make -j8` | `bin/turnserver` → `bin/turnserver` |
 | `traefik-3.8.2.zip` | `CGO_ENABLED=0 go build -p 8 -mod=readonly -buildvcs=false -trimpath -ldflags='-X github.com/traefik/traefik/v3/pkg/version.Version=v3.8.2' -o /srv/netbranch-build/bin/traefik ./cmd/traefik` | `bin/traefik` |
 
-Use the Traefik toolchain declared in that tag's `go.mod` for its build. This direct Go build supplies the native file-provider edge using the source tree's embedded assets. The NetBranch Dashboard has its own static export. The Go-Redis and Next.js archives record the corresponding upstream source pins. The application builds resolve their verified modules or packages via the Go and npm lock information. [GitHub source lock](../../../installers/native/sources.lock.json) · [Native Dashboard](../../installers/_v4/native/dashboard/README.md)
+Use the Traefik toolchain declared in that tag's `go.mod` for its build. This direct Go build supplies the native file-provider edge using the source tree's embedded assets. The NetBranch Dashboard has its own static export. The Go-Redis and Next.js archives record the corresponding upstream source pins. The application builds resolve their verified modules or packages via the Go and npm lock information. [GitHub source lock](../infrastructure_files/native/sources.lock.json) · [Native Dashboard](../infrastructure_files/native/dashboard/README.md)
 
 ## Commission the deployment
 

@@ -1,7 +1,7 @@
-<!-- QUALIFICATION-261215-v5.md|retired/qualification/releases/QUALIFICATION-261215-v5.md|rev 4.0.0 -->
+<!-- QUALIFICATION-261215-v5.md|docs/QUALIFICATION-261215-v5.md|rev 4.0.0 -->
 # NetBranch 4.0.0 qualification and rollout
 
-This is a breaking engineering release for self-hosted sites with a third party vendor identity service. Existing peer grants, previous CLI login requests and unbound bearer generations cannot be imported as current authorization. The [alterations inventory](../../releases/ALTERATIONS.md) compares the source against NetBranch v0.85.1.
+This is a breaking engineering release for self-hosted sites with a third party vendor identity service. Existing peer grants, previous CLI login requests and unbound bearer generations cannot be imported as current authorization. The [alterations inventory](../ALTERATIONS.md) compares the source against NetBranch v0.85.1.
 
 ## Decisions that affect operators
 
@@ -30,7 +30,7 @@ The repository contains the test inputs and operating procedures. Private host n
 
 ## Installation and recovery
 
-1. Follow [native installation](../../installers/_v4/native/INSTALLER.md) and the [coordinated cutover](../../releases/docs/ISSUER_STATE.md). Close ingress and stop previous writers. Back up both stores and preserve signed floors, terminal commands, unknown operation IDs and audit receipts separately. Record the actual endpoint digest on each replica.
+1. Follow [native installation](../infrastructure_files/native/INSTALLER.md) and the [coordinated cutover](ISSUER_STATE.md). Close ingress and stop previous writers. Back up both stores and preserve signed floors, terminal commands, unknown operation IDs and audit receipts separately. Record the actual endpoint digest on each replica.
 2. Rehearse restoration and schema conversion with the original reviewed bytes. Check current group mappings, service roles, DNS ownership, exact listeners, TLS identities and signing keys. Retire unprovable grants. A restored database cannot establish its own current authority.
 3. Start the private readers and confirm both acknowledged heads against independent evidence. Reconstruct a faulted reader only from verified signed history. Never clear a fault, advance a cursor or rewrite a withdrawal by hand. If continuity cannot be proven, keep that scope closed.
 4. Reopen one arm under observation. Check health, a fresh login, a token-free reconnect, a denied alternate peer, an explicit withdrawal and final packet refusal before opening the second arm. Confirm an unrelated user retains access. Repeat on both ingress routes.

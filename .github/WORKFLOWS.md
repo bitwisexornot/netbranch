@@ -12,4 +12,6 @@
 
 Pull request branches run the retained static checks after a pull request leaves draft. The jobs use read-only permissions and pinned GitHub Actions. Checkout steps discard the GitHub credential. Retained actions run as native JavaScript or tooling on the selected runner, including the pinned native Codespell command.
 
+The source-only license job uses a Go file overlay for the desktop frontend entry point before generated assets exist. The desktop lint job rebuilds those assets separately. Production builds require a real frontend bundle.
+
 Review the effective push and pull request workflows at the current base and proposed head before publishing. GitHub can evaluate different refs per event. The audited fork definitions have no `pull_request_target` or wildcard non-main push path that publishes a release or image for an untagged branch. Recheck if the base changes. [GitHub Actions event documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)

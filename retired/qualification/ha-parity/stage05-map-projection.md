@@ -1,4 +1,4 @@
-<!-- stage05-map-projection.md |retired/qualification/ha-parity/stage05-map-projection.md| rev 0.85.1 -->
+<!-- stage05-map-projection.md | docs/ha-parity | rev 0.85.1 -->
 
 # Management map projection
 

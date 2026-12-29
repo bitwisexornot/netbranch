@@ -1,4 +1,4 @@
-# serve.py|retired/installers/_v4/native/dashboard/serve.py|rev 4.2.0
+# serve.py|infrastructure_files/native/dashboard/serve.py|rev 4.2.0
 
 """Serve the pinned NetBranch Dashboard export behind the native TLS edge."""
 

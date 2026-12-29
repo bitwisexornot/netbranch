@@ -1,4 +1,4 @@
-# test_wave_placement.py|retired/installers/_v4/native/test_wave_placement.py|rev 4.3.0
+# test_wave_placement.py|infrastructure_files/native/test_wave_placement.py|rev 4.3.0
 """Run inside Debian QEMU. Pass an optional WAVE source directory for contract replay."""
 from copy import deepcopy
 from pathlib import Path

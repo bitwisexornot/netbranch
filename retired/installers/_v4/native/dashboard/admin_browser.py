@@ -1,4 +1,4 @@
-# admin_browser.py|retired/installers/_v4/native/dashboard/admin_browser.py|rev 3.0.0
+# admin_browser.py|infrastructure_files/native/dashboard/admin_browser.py|rev 3.0.0
 """Run the isolated owner settings component inside a disposable QEMU browser."""
 import argparse
 import base64

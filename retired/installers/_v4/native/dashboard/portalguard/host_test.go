@@ -1,4 +1,4 @@
-// host_test.go|retired/installers/_v4/native/dashboard/portalguard/host_test.go|rev 4.1.0
+// host_test.go|infrastructure_files/native/dashboard/portalguard/host_test.go|rev 4.1.0
 package main
 
 import (

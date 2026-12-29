@@ -1,4 +1,4 @@
-<!-- RECOVERY_QUALIFICATION.md|retired/qualification/releases/RECOVERY_QUALIFICATION.md|rev 4.2.0 -->
+<!-- RECOVERY_QUALIFICATION.md|docs/RECOVERY_QUALIFICATION.md|rev 4.2.0 -->
 # Signed recovery and isolated change qualification
 
 Use these tests only in disposable full-system Debian Trixie guests on an isolated network. The sender fixture is a generated, signed journal. It exercises the network transport and receiving PostgreSQL transaction path together. An independent production issuer, custody witnesses and a physical site remain separate acceptance conditions.

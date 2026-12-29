@@ -1,4 +1,4 @@
-<!-- SERVICE_FRONTS.md|retired/installers/_v4/native/SERVICE_FRONTS.md|rev 4.1.0 -->
+<!-- SERVICE_FRONTS.md|infrastructure_files/native/SERVICE_FRONTS.md|rev 4.1.0 -->
 # Publish one TLS service on a direct peer
 
 Use a service front when an enrolled Linux peer should expose one approved TCP application to a limited group of other peers. The listener accepts connections on the peer's exact overlay address. Its outgoing socket uses an independently verified LAN address and device to reach a single backend. The original TLS bytes, SNI, certificate verification and application authorization pass between the client and the backend. The backend sees the front host's LAN source address.
@@ -24,7 +24,7 @@ There is no route advertisement or IP forwarding. The client cannot select anoth
 From a verified source checkout, run the installer once as root.
 
 ```sh
-sudo sh retired/installers/_v4/native/install-front.sh
+sudo sh infrastructure_files/native/install-front.sh
 ```
 
 The installer creates the unprivileged `nb-front` account and group, installs `service_front.py`, `underlay.py` and `placement.py` under `/usr/libexec/netbranch/`, and installs `/etc/systemd/system/netbranch-front@.service`. It reloads the unit definitions. No service starts during installation. Conflicting installed files require operator review.
@@ -114,4 +114,4 @@ Compare the printed digest with the independently approved file hash. Generation
 - The service requires a verification less than three seconds old before connecting to the backend and before forwarding each chunk in either direction, and maintains an independent 200 ms deadline watchdog. Denied transfers abort instead of flushing pending writes. The absolute approval cutoff is enforced using both wall and boot time. The service periodically checks both interface indices, addresses, approval, receipt, path and wall time against elapsed boot time. Loss of the path, a replaced interface, approval expiry or a clock divergence of one second or more stops the process and its sessions. The listener permits a clean restart after prior TCP connections enter TIME_WAIT, but does not share its port with a concurrent listener. The unit retries a failed service after ten seconds, subject to systemd rate limits. Recheck synchronization, approvals and current policy after tunnel recreation or a power cut. Inspect `journalctl -b -u netbranch-front@portal.service`.
 - To withdraw the service, remove the Management permission, stop and disable the unit with `sudo systemctl disable --now netbranch-front@portal.service`, withdraw the scoped DNS record and remove the matching LAN firewall allowance. Confirm that open connections have closed and new connections fail. Preserve the receipt and audit records.
 
-The front and underlay utilities are covered by the repository's [BSD 3-Clause license](../../../../LICENSES/BSD-3-Clause.txt).
+The front and underlay utilities are covered by the repository's [BSD 3-Clause license](../../LICENSES/BSD-3-Clause.txt).

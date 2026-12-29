@@ -1,4 +1,4 @@
-# test_deployment_tools.py|retired/installers/_v4/native/test_deployment_tools.py|rev 4.2.0
+# test_deployment_tools.py|infrastructure_files/native/test_deployment_tools.py|rev 4.2.0
 """Run as root in a disposable Debian or Ubuntu QEMU guest. No services are started."""
 
 import hashlib

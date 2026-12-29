@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-front.sh|retired/installers/_v4/native/install-front.sh|rev 4.1.0
+# install-front.sh|infrastructure_files/native/install-front.sh|rev 4.1.0
 set -eu
 umask 022
 cd "$(dirname "$0")"

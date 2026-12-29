@@ -1,10 +1,10 @@
-> Historical result only. Reproduction tools for retired conversions are excluded. Use the [current fresh-site procedure](../../releases/docs/COMMISSIONING.md).
+> Historical result only. Reproduction tools for retired conversions are excluded. Use the [current fresh-site procedure](../../../docs/COMMISSIONING.md).
 
-<!-- revision-evidence.md|retired/qualification/guest/revision-evidence.md|rev 1.0.0 -->
+<!-- revision-evidence.md|tests/integration/guest/revision-evidence.md|rev 1.0.0 -->
 
 # Debian 13 application and migration evidence
 
-Rerun the [guest procedure](../../../tests/labs/guest/revision.md) from the same source revision. This record covers the isolated installer, site inventory and application boundaries. See the [qualification report](../releases/QUALIFICATION-261215.md) for other clients, availability and deployment limits.
+Rerun the [guest procedure](revision.md) from the same source revision. This record covers the isolated installer, site inventory and application boundaries. See the [qualification report](../../../docs/QUALIFICATION-261215.md) for other clients, availability and deployment limits.
 
 ## Execution boundary
 
@@ -14,10 +14,10 @@ All application and test execution took place in QEMU. Host work covered source 
 
 | Input | SHA-256 |
 | --- | --- |
-| [Debian image 20261209-2687](../../../tests/labs/qemu/debian13-amd64.image.sha256) | `003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0` |
+| [Debian image 20261209-2687](../qemu/debian13-amd64.image.sha256) | `003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0` |
 | Trixie InRelease | `bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870` |
 | main/binary-amd64/Packages.xz | `be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412` |
-| [22-package lock](../ha-parity/evidence/ubuntu-postgresql-tls/debian-packages.lock.tsv) | `48f5d242fafa6374aebf6c07ecd46b402d84bf84435511007a7fa79b7f5b574d` |
+| [22-package lock](../../../docs/ha-parity/evidence/ubuntu-postgresql-tls/debian-packages.lock.tsv) | `48f5d242fafa6374aebf6c07ecd46b402d84bf84435511007a7fa79b7f5b574d` |
 | postgresql-17_17.12-0+deb13u1_amd64.deb | `72443dcedfa0bdfa79dafdf414c18498b89929eeee1555e987c87154f3082fea` |
 | go-redis-9.24.1.zip | `e5ff9c4c5461eae0306a1299c9df8f47aa87d330762d2d29fcbc4c03fe9e830b` |
 | redis-full-8.12.2.tar.gz | `29541480b7c953f555e18f0405fa3444a4df60e0140fcbfb7064d151b528d29a` |

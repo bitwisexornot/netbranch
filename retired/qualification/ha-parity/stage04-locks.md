@@ -1,4 +1,4 @@
-<!-- stage04-locks.md|retired/qualification/ha-parity/stage04-locks.md|rev 0.85.1 -->
+<!-- stage04-locks.md|docs/ha-parity/stage04-locks.md|rev 0.85.1 -->
 
 # Distributed resource leases
 

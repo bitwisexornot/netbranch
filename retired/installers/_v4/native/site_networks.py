@@ -1,4 +1,4 @@
-# site_networks.py|retired/installers/_v4/native/site_networks.py|rev 4.2.0
+# site_networks.py|infrastructure_files/native/site_networks.py|rev 4.2.0
 # SPDX-License-Identifier: BSD-3-Clause
 """Read an enrolled set of Management overlays. Publish one signed inventory."""
 import argparse

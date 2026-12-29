@@ -1,4 +1,4 @@
-# placement_test.py|retired/installers/_v4/native/placement_test.py|rev 2.0.0
+# placement_test.py|infrastructure_files/native/placement_test.py|rev 2.0.0
 """Synthetic independent-owner placement tests. No site credentials."""
 from copy import deepcopy
 import os

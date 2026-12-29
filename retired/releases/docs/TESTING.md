@@ -1,9 +1,9 @@
-<!-- TESTING.md|retired/releases/docs/TESTING.md|rev 4.1.0 -->
+<!-- TESTING.md|docs/TESTING.md|rev 4.1.0 -->
 # Testing in QEMU
 
-Start with [commissioning](COMMISSIONING.md) and record the [current qualification scope](../../qualification/releases/QUALIFICATION.md). Historical authentication and conversion fixtures cannot qualify the current release.
+Start with [commissioning](COMMISSIONING.md) and record the [current qualification scope](QUALIFICATION.md). Historical authentication and conversion fixtures cannot qualify the current release.
 
-Use the [native integration harness](../../../tests/integration/README.md) for runtime checks. Keep guest image and artifact checksums, scope, versions, build inputs, and nonsecret evidence with each test result.
+Use the [native integration harness](../tests/integration/README.md) for runtime checks. Keep guest image and artifact checksums, scope, versions, build inputs, and nonsecret evidence with each test result.
 
 Measure the client-visible result of each failover. Retain a separate authenticated probe for state that remains available, such as an unrelated peer or another tenant.
 
@@ -12,14 +12,14 @@ A disconnected guest, missing required binary, expired readiness wait, or failed
 ## Reproduce a qualification lane
 
 1. Define the roles, protected inputs, positive work, refused requests and externally observed result for each case. Record a digest of every executable actually installed.
-2. Check out the recorded Git tree and build its product and Go test executables on the host. Use `go test -c` for test executables. Keep the manifest's package-relative data beside executables that read it. Use the recorded tags and options for race instrumentation and privileged network tests. [Build setup](BUILD_DEPLOY.md) · [Privileged tests](../../../tests/labs/testing-privileged.md) · [Native end-to-end suites](../../../tests/e2e/README.md)
-3. Prepare an artifact directory with reviewed host-built executables and the selected guest files. Use the [GitHub source lock](../../../installers/native/sources.lock.json) for current dependencies and the fixture's manifest for any independent test data. Prepare a disposable PostgreSQL 17.11 or later service for installer qualification. Use synthetic credentials and restrict their permissions.
+2. Check out the recorded Git tree and build its product and Go test executables on the host. Use `go test -c` for test executables. Keep the manifest's package-relative data beside executables that read it. Use the recorded tags and options for race instrumentation and privileged network tests. [Build setup](BUILD_DEPLOY.md) · [Privileged tests](testing-privileged.md) · [Native end-to-end suites](../e2e/README.md)
+3. Prepare an artifact directory with reviewed host-built executables and the selected guest files. Use the [GitHub source lock](../infrastructure_files/native/sources.lock.json) for current dependencies and the fixture's manifest for any independent test data. Prepare a disposable PostgreSQL 17.11 or later service for installer qualification. Use synthetic credentials and restrict their permissions.
 4. Run with the locked guest image and a fresh output directory. Reproduce the indicated acceleration mode and provision the specified guest memory and virtual CPUs.
 
    ```sh
-   python3 tests/labs/qemu/run.py \
+   python3 tests/integration/qemu/run.py \
      --image /verified/debian-13-genericcloud-amd64.qcow2 \
-     --image-sha256 "$(awk '!/^#/ {print $1}' tests/labs/qemu/debian13-amd64.image.sha256)" \
+     --image-sha256 "$(awk '!/^#/ {print $1}' tests/integration/qemu/debian13-amd64.image.sha256)" \
      --topology /fixtures/selected-topology.json \
      --artifacts /fixtures/selected-inputs \
      --output /evidence/new-run \
@@ -34,7 +34,7 @@ Run one clean installation on each target. Use distribution-matched libraries an
 
 1. Start from the distribution image, provision a separate operator and service identities, and check the wall clock against a separate witness. Preinstall the required PostgreSQL client tools, Python, cryptography, PyYAML, CA bundle and native runtime dependencies. Enable the systemd units for the dependencies that must survive reboot.
 2. Test the remote database connection with a valid host name, separate per-role SCRAM passfiles and `verify-full`. Repeat with the wrong CA and host name and verify that neither creates a release. Check a read-only server and an unprotected file separately. Use disposable databases and a separate private subnet for the PostgreSQL-backed test executables.
-3. Follow [the installer procedure](../../installers/_v4/native/INSTALLER.md). After preparation, compare each installed executable byte for byte with its host-built artifact. Confirm that no unapproved unit or secret was installed. Activate only when the enrolled issuer publications and both reader checkpoints are healthy. Confirm the original generation and active processes after a same-release recovery. Keep the prior writer fenced.
+3. Follow [the installer procedure](../infrastructure_files/native/INSTALLER.md). After preparation, compare each installed executable byte for byte with its host-built artifact. Confirm that no unapproved unit or secret was installed. Activate only when the enrolled issuer publications and both reader checkpoints are healthy. Confirm the original generation and active processes after a same-release recovery. Keep the prior writer fenced.
 4. Probe the running gRPC endpoint over verified TLS. Require a signed peer exchange for a data-plane claim. Check Dashboard asset hashes, host-only routes, callback refusal and the placement observer's exact request. On Ubuntu record the limited smoke scope separately.
 
 ## Replica power loss on a disposable site
@@ -86,7 +86,7 @@ The test requires an immediate foreign key from rules to their parent policies. 
 
 ## Private operator checks
 
-Read the [MCP profile](../../../management/internals/modules/mcpapi/README.md#client-contract) and the [observer procedure](../../../management/tools/mcp-observer/README.md). Use separate identities for a caller, a publisher and Management. A readable signing seed from the Management context fails the test. Verify an authorized signed reading, reject a foreign account and repeat after duplicate input, removed inventory, restoration and publisher shutdown. A successful HTTP connection alone cannot establish inspection freshness.
+Read the [MCP profile](../management/internals/modules/mcpapi/README.md#client-contract) and the [observer procedure](../management/tools/mcp-observer/README.md). Use separate identities for a caller, a publisher and Management. A readable signing seed from the Management context fails the test. Verify an authorized signed reading, reject a foreign account and repeat after duplicate input, removed inventory, restoration and publisher shutdown. A successful HTTP connection alone cannot establish inspection freshness.
 
 Build the following executables on the host.
 
@@ -95,11 +95,11 @@ go build -trimpath -o mcp-observer ./management/tools/mcp-observer
 go test -c -trimpath -o api.test ./management/internals/modules/mcpapi
 ```
 
-Copy them into a disposable systemd QEMU guest with the installed `nb-management` identity, OpenSSL and Python cryptography. Put the [guest procedure](../../../tests/labs/guest/mcp_certificate_service.sh), the two publisher unit pairs and a `catalog.sha256` file containing only the reviewed catalog digest in that directory. Run as root in the guest. Use a public leaf, never a server private key.
+Copy them into a disposable systemd QEMU guest with the installed `nb-management` identity, OpenSSL and Python cryptography. Put the [guest procedure](../tests/integration/guest/mcp_certificate_service.sh), the two publisher unit pairs and a `catalog.sha256` file containing only the reviewed catalog digest in that directory. Run as root in the guest. Use a public leaf, never a server private key.
 
 ```sh
 bash mcp_certificate_service.sh mcp-observer api.test /etc/netbranch/tls.pem
 bash mcp_certificate_service.sh mcp-observer api.test /etc/netbranch/tls.pem pair.json pair-ca.pem
 ```
 
-The second run requires two separately pinned healthy Signal replicas and a [pair description](../../../management/tools/mcp-observer/README.md#direct-signal-pair). The guest procedure installs an isolated socket and non-login service, points the trial at the supplied public CA and checks both replicas. It changes a local pin in the trial copy, requires unavailable, restores the reviewed pin and checks shutdown. It makes no edits to the installed service credentials or the running Signal instances. Recheck separately during an authenticated 503 and a real service outage. Keep service readiness, transport failures and source expiry distinct.
+The second run requires two separately pinned healthy Signal replicas and a [pair description](../management/tools/mcp-observer/README.md#direct-signal-pair). The guest procedure installs an isolated socket and non-login service, points the trial at the supplied public CA and checks both replicas. It changes a local pin in the trial copy, requires unavailable, restores the reviewed pin and checks shutdown. It makes no edits to the installed service credentials or the running Signal instances. Recheck separately during an authenticated 503 and a real service outage. Keep service readiness, transport failures and source expiry distinct.

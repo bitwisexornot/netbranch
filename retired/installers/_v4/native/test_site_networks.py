@@ -1,4 +1,4 @@
-# test_site_networks.py|retired/installers/_v4/native/test_site_networks.py|rev 4.1.0
+# test_site_networks.py|infrastructure_files/native/test_site_networks.py|rev 4.1.0
 # SPDX-License-Identifier: BSD-3-Clause
 """Offline format tests and an optional disposable-guest PG integration exercise."""
 import argparse

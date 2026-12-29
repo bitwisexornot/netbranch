@@ -1,13 +1,13 @@
-<!-- stage08-evidence.md|retired/qualification/ha-parity/stage08-evidence.md|rev 1.0.0 -->
+<!-- stage08-evidence.md|docs/ha-parity/stage08-evidence.md|rev 1.0.0 -->
 # NetBranch qualification evidence
 
-This document records the earlier qualification, including the installer available at the tested revision. Follow the [current native installer guide](../../installers/_v4/native/INSTALLER.md) for production use.
+This document records the earlier qualification, including the installer available at the tested revision. Follow the [current native installer guide](../../infrastructure_files/native/INSTALLER.md) for production use.
 
 The [Ubuntu installer and remote PostgreSQL TLS record](ubuntu-remote-postgresql-tls.md) covers the separate installer qualification on a mixed Ubuntu and Debian topology.
 
 ## Tested source and inputs
 
-The final stage starts from the [Stage 07 merge](https://github.com/bitwisexornot/netbranch/commit/1a5e9c80c40bedce894418bdd7de8dad7ea769e4), tree `17a583438161fb82c76e4b8d946b9f0f06f01bd0`. The [archived upstream baseline](https://github.com/bitwisexornot/netbranch/tree/v0.85.1) is commit `27ae3fa4dd0a6de7e9ace81dffa3b87d6de74c31`, tree `881592761860d8b9dbfbd3fbdb453a104b720ec4`, archive SHA-256 `f640190616210f9eb9553c0f5dcb387e73e7d1b642441a72f4201714fec5508f`. The legacy fork comparison starts at `f1cf7f6b9d91ffd17aeb83f81ee61c351cd88442`. See [the canonical path inventory](../../releases/ALTERATIONS.md) and [the legacy overlay crosswalk](fork-path-disposition.md).
+The final stage starts from the [Stage 07 merge](https://github.com/bitwisexornot/netbranch/commit/1a5e9c80c40bedce894418bdd7de8dad7ea769e4), tree `17a583438161fb82c76e4b8d946b9f0f06f01bd0`. The [archived upstream baseline](https://github.com/bitwisexornot/netbranch/tree/v0.85.1) is commit `27ae3fa4dd0a6de7e9ace81dffa3b87d6de74c31`, tree `881592761860d8b9dbfbd3fbdb453a104b720ec4`, archive SHA-256 `f640190616210f9eb9553c0f5dcb387e73e7d1b642441a72f4201714fec5508f`. The legacy fork comparison starts at `f1cf7f6b9d91ffd17aeb83f81ee61c351cd88442`. See [the canonical path inventory](../../ALTERATIONS.md) and [the legacy overlay crosswalk](fork-path-disposition.md).
 
 | Input | Effective pin |
 | --- | --- |
@@ -16,7 +16,7 @@ The final stage starts from the [Stage 07 merge](https://github.com/bitwisexorno
 | Host compilation | Go `1.26.10`, ordinary optimizer and native `-O1` for this recorded qualification |
 | Runtime inputs | Redis `8.12.2`, coturn `4.19.2`, Traefik `3.8.2`, supplied PostgreSQL `17.11` and Debian ICU packages staged separately |
 | Dependency and license details | [Runtime, build and linked dependency inventory](stage08-dependencies.md) |
-| Operator entry point | [Native systemd installer](../../installers/_v4/native/INSTALLER.md), [deployment guide](../../releases/docs/BUILD_DEPLOY.md), [upgrade and rollback](stage07-upgrade.md) |
+| Operator entry point | [Native systemd installer](../../infrastructure_files/native/INSTALLER.md), [deployment guide](../BUILD_DEPLOY.md), [upgrade and rollback](stage07-upgrade.md) |
 
 ## GitHub review chain
 
@@ -46,7 +46,7 @@ The Stage 02 mailbox covers the donor import in PR #2 and the native client DNS 
 
 ## Historical qualification binaries
 
-Fresh candidate executables were linked from the Stage 07 product sources using the pinned toolchain. These are v0.85.1-derived qualification builds with the source-default version marker. Build the operator release with an explicit version as documented in the [deployment guide](../../releases/docs/BUILD_DEPLOY.md). [Effective linked modules and build identities](stage08-dependencies.md)
+Fresh candidate executables were linked from the Stage 07 product sources using the pinned toolchain. These are v0.85.1-derived qualification builds with the source-default version marker. Build the operator release with an explicit version as documented in the [deployment guide](../BUILD_DEPLOY.md). [Effective linked modules and build identities](stage08-dependencies.md)
 
 | Binary | SHA-256 |
 | --- | --- |
@@ -60,24 +60,24 @@ The frozen original fork server and Linux peer are comparison inputs. The legacy
 
 ## Qualification topology and reproduction
 
-The final Management and Signal soak uses two independent guest kernels. The left guest hosts the only PostgreSQL, Redis and Traefik instances in the soak and one Combined Management and standalone Signal replica. The right guest hosts the other Management and standalone Signal replica. A native Relay serves both peers through TLS WebSocket on the edge. Each guest has its own peer daemon and isolated peer network. Companion guests use native packages and services without Docker. The managed failure sequence separates process loss from shared datastore and ingress loss. [Stage 08 fixtures](../../../tests/labs/guest/STAGE08.md) · [Coverage against legacy and donor contracts](stage08-coverage.md)
+The final Management and Signal soak uses two independent guest kernels. The left guest hosts the only PostgreSQL, Redis and Traefik instances in the soak and one Combined Management and standalone Signal replica. The right guest hosts the other Management and standalone Signal replica. A native Relay serves both peers through TLS WebSocket on the edge. Each guest has its own peer daemon and isolated peer network. Companion guests use native packages and services without Docker. The managed failure sequence separates process loss from shared datastore and ingress loss. [Stage 08 fixtures](../../tests/integration/guest/STAGE08.md) · [Coverage against legacy and donor contracts](stage08-coverage.md)
 
-A QEMU `run.json` manifest records the locked image digest, QEMU version and acceleration, node inventory, staged archive and executable digests, and each guest action with its elapsed time and outcome. The qualification summary records each retained manifest and action digest. The exported evidence excludes fixture secret material. [QEMU runner and evidence format](../../../tests/integration/README.md)
+A QEMU `run.json` manifest records the locked image digest, QEMU version and acceleration, node inventory, staged archive and executable digests, and each guest action with its elapsed time and outcome. The qualification summary records each retained manifest and action digest. The exported evidence excludes fixture secret material. [QEMU runner and evidence format](../../tests/integration/README.md)
 
 ## Focused, compatibility and browser results
 
 - The native store and focused guest passed all 17 suites in 156.995 s. It recorded 230 regular and 41 race-instrumented test and subtest passes. Native PostgreSQL, Redis and Silo backed the store tests. The privileged Linux suites exercised nftables, DNS and routes. Three PostgreSQL-specific assertions skipped their SQLite variants and passed against PostgreSQL.
 - The compatibility guest finished a fresh SQLite application run in 37.312 s and an archived-to-current SQLite cutover in 23.597 s. Both peer generations synchronized. The ownership and peer identity, WireGuard key and overlay address survived the cutover. The current embedded issuer completed both OAuth authorization code with PKCE and device authorization.
 - An isolated Chromium `159.0.8154.59` run passed in 117.145 s. Native Traefik and Combined served HTTPS with HTTP/2, Dex code login, and authenticated account and peer pages. The browser verified CSP, the static contract and WASM initialization. This run exercised one Combined backend. Remote SSH through a browser-backed peer remains unverified.
-- The deterministic donor end-to-end guest passed ten actions in 356.229 s. It exercised 20 named Go tests, 22 subtests and two daemon HTTP/JSON assertions. The selected cases covered MCP, Agent Network controls and local providers, reverse proxy, remote jobs, offline and online nblink, and the Linux daemon. The nblink action selected ordinary forwarding, policy and persistence flows. [Donor reproduction](../../../tests/labs/guest/STAGE08.md)
-- Native coturn 4.19.2 passed 12 protected-configuration tests and subtests, plus a native service run in 57.543 s. The guest checked its service identity and permissions, independent STUN, encrypted Management-issued UDP TURN allocation, bidirectional UDP transfer, credential refresh and expiry refusal, two-secret overlap, and redacted logs. Both Combined and standalone Management issued usable credentials. TURN over TCP, TLS and DTLS and external NAT behavior remain unverified. [Native TURN guide](../../installers/_v4/native/TURN.md)
-- The mixed-version native traffic action passed in 33.593 s. The older and current peers carried bidirectional direct WireGuard traffic, and the current peers carried forced NetBranch Relay traffic. A separate standalone action in the guest passed in 71.451 s. It verified private and legacy listener bindings, embedded OIDC, both Management and Signal protocol entry points, Relay readiness and WebSocket negotiation, and credential redaction. [Compatibility fixture](../../../tests/labs/guest/STAGE02.md) · [Standalone fixture](../../../tests/labs/guest/STAGE06.md)
+- The deterministic donor end-to-end guest passed ten actions in 356.229 s. It exercised 20 named Go tests, 22 subtests and two daemon HTTP/JSON assertions. The selected cases covered MCP, Agent Network controls and local providers, reverse proxy, remote jobs, offline and online nblink, and the Linux daemon. The nblink action selected ordinary forwarding, policy and persistence flows. [Donor reproduction](../../tests/integration/guest/STAGE08.md)
+- Native coturn 4.19.2 passed 12 protected-configuration tests and subtests, plus a native service run in 57.543 s. The guest checked its service identity and permissions, independent STUN, encrypted Management-issued UDP TURN allocation, bidirectional UDP transfer, credential refresh and expiry refusal, two-secret overlap, and redacted logs. Both Combined and standalone Management issued usable credentials. TURN over TCP, TLS and DTLS and external NAT behavior remain unverified. [Native TURN guide](../../infrastructure_files/native/TURN.md)
+- The mixed-version native traffic action passed in 33.593 s. The older and current peers carried bidirectional direct WireGuard traffic, and the current peers carried forced NetBranch Relay traffic. A separate standalone action in the guest passed in 71.451 s. It verified private and legacy listener bindings, embedded OIDC, both Management and Signal protocol entry points, Relay readiness and WebSocket negotiation, and credential redaction. [Compatibility fixture](../../tests/integration/guest/STAGE02.md) · [Standalone fixture](../../tests/integration/guest/STAGE06.md)
 
 ## Legacy cutover, compatible rolling replacement and restore
 
 The clean installer guest passed three independent actions. The native lifecycle action passed 12 named checks in 267.687 s. It covered first activation, repeat activation, listener and configuration refusal, readiness rollback, interruption recovery, failed-stop journaling and keeping the committed generation and its running service invocations. The isolated offline preflight passed 11 checks in 279.499 s, including source validation, release verification and rejection of inconsistent inputs.
 
-PostgreSQL commissioning passed three named checks in 115.203 s. The fixture activated PostgreSQL through its native readiness gate, provisioned separate least-privilege roles, and activated the current Management stack. The owner login, Management and activity records and database role identities persisted across restart. Guest logs passed the credential redaction check. [Native installer](../../installers/_v4/native/INSTALLER.md) · [Store initialization](stage03-postgresql.md)
+PostgreSQL commissioning passed three named checks in 115.203 s. The fixture activated PostgreSQL through its native readiness gate, provisioned separate least-privilege roles, and activated the current Management stack. The owner login, Management and activity records and database role identities persisted across restart. Guest logs passed the credential redaction check. [Native installer](../../infrastructure_files/native/INSTALLER.md) · [Store initialization](stage03-postgresql.md)
 
 The upgrade guest ran the original fork server and peer as historical controls, the Stage 06 rolling control and the fresh Stage 08 candidate. The original-to-current maintenance cutover took 29.811 s. Both peer profiles retained their identities and the owner, scoped PAT, policy, route, activity records and legacy proxy credential remained usable. The compatible Stage 06 to Stage 08 rolling replacement took 34.418 s with two separately stoppable Management processes sharing state in one guest.
 
@@ -97,7 +97,7 @@ The complete run passed 20 named guest checks in 494.506 s. It enrolled two real
 
 An earlier paired attempt lost SSH after its front-door checks. The next attempt passed the peer, Management, Signal and Redis checks, then observed HTTP 503 after the private readiness path answered and before authenticated public API recovery. The final fixture polls authenticated PostgreSQL-backed readiness on each backend and the public edge before checking for partial writes and replaying the same mutation. The complete replay used disk-backed temporary overlays.
 
-The complementary native Signal matrix passed 13 named checks in 62.183 s with the fresh standalone Signal and Combined builds. It verified real authenticated cross-guest delivery, independent legacy listeners, per-peer lease expiry and renewal, stale-disconnect protection, namespace isolation, bounded local delivery during Redis loss, reconnect after recovery, and clean shutdown. [Native Signal matrix](../../../tests/labs/guest/STAGE04.md)
+The complementary native Signal matrix passed 13 named checks in 62.183 s with the fresh standalone Signal and Combined builds. It verified real authenticated cross-guest delivery, independent legacy listeners, per-peer lease expiry and renewal, stale-disconnect protection, namespace isolation, bounded local delivery during Redis loss, reconnect after recovery, and clean shutdown. [Native Signal matrix](../../tests/integration/guest/STAGE04.md)
 
 ## Qualification decision
 

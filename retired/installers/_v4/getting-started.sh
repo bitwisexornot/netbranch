@@ -1,5 +1,5 @@
 #!/bin/sh
-# retired/installers/_v4/getting-started.sh | rev 1.0.0
+# infrastructure_files/getting-started.sh | rev 1.0.0
 set -eu
 
 usage() {

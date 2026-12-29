@@ -1,4 +1,4 @@
-<!-- QUALIFICATION.md|retired/qualification/releases/QUALIFICATION.md|rev 4.2.0 -->
+<!-- QUALIFICATION.md|docs/QUALIFICATION.md|rev 4.2.0 -->
 # NetBranch 4.2.0 qualification
 
 **Qualification candidate — not production approved.** The current release order requires host-built artifacts and full-system Debian Trixie QEMU testing. The earlier Ubuntu witness is not new release evidence. Production Go optimization and native -O2 were retained. The installed PostgreSQL package was Debian's standard 17.12-0+deb13u1. No container or Darwin runtime was involved. The laboratory has one physical host and uses CPU emulation; it cannot establish independent-site availability, hardware timing, or production key custody.
@@ -37,21 +37,21 @@ The Debian 13 regression guest G used the isolated clock guest Z. The controller
 | Embedded proxy | 5 | Request retirement, client count and missing or unknown identity handling |
 | SSH server | 16 | Two-destination retirement, revocation, forwarding ownership, shutdown and access restrictions |
 
-Six additional [marker tests](../../../tests/labs/qemu/test_cut_marker.py) passed. They checked same-process reconciliation, changed guest or media, invalid identities, a changed current marker, missing or modified prior evidence and indirection. The tests used temporary files and issued no power command.
+Six additional [marker tests](../tests/integration/qemu/test_cut_marker.py) passed. They checked same-process reconciliation, changed guest or media, invalid identities, a changed current marker, missing or modified prior evidence and indirection. The tests used temporary files and issued no power command.
 
-The [static Dashboard check](../../../tests/labs/guest/dashboard_ready.py) verified the signed installation. The service start job took 11,524 ms. An immediate GET returned HTTP 200 in 54 ms. The same service invocation stayed active with zero restarts. Runtime script integrity and the SSH and VNC pages passed. Retired routes returned 404. Both identity and gzip responses decoded to 60,064,991 bytes and matched the independent module above. Live browser admission and withdrawal still need an enrolled site.
+The [static Dashboard check](../tests/integration/guest/dashboard_ready.py) verified the signed installation. The service start job took 11,524 ms. An immediate GET returned HTTP 200 in 54 ms. The same service invocation stayed active with zero restarts. Runtime script integrity and the SSH and VNC pages passed. Retired routes returned 404. Both identity and gzip responses decoded to 60,064,991 bytes and matched the independent module above. Live browser admission and withdrawal still need an enrolled site.
 
 The initial credential smoke check could not execute from a restricted temporary mount. After correcting the test staging, G verified the exact executable, found `TestLiveCredential` and passed four smoke checks covering challenge expiry, the recipient envelope, distinct approvals and cancellation binding. The combined five-program test manifest has SHA-256 `d64c9b5560b0c717217336483b73b1193fd679b4fc450f9e4442e23178c3dc9d`. No new live lifecycle ran. The ten retained measurements below remain the only accepted native timing series. The earlier 38-test recovery set overlaps the new selection and must be reported separately.
 
 The first offline profile check stopped because the checker compared the role description against the wrong field. After correction the guest prepared 31 distinct overlays covering four network cases, 16 normal roles and 11 recovery roles. It refused 44 invalid cases and the input media remained unchanged. This check concerns offline disk and seed preparation only.
 
-See the [candidate changelog](../../releases/docs/CHANGELOG-4.2.0.md) for release limits.
+See the [candidate changelog](CHANGELOG-4.2.0.md) for release limits.
 
 ## Recovered installation and interruption
 
 The first recovery build used manifest `3195b79d88482684e4bdbb1225cbc368f665e19560a68914dee8188bf0a54887`. The signed static site was `a35293412512dee9cfc6cc986fdcfd9e514d1dae11d20274bb5218ef383585f5`. Both fresh replica installations passed their executable checks. The dedicated observer met 24 of 24 expectations on isolated CPUs and 23 of 24 when sharing CPUs. The missed observation was withheld. The first network preflight recorded three connected peers and twelve directed IPv4 and IPv6 paths. During the temporary group operation, a target lost connectivity to Management or Signal at the status check. All three peers subsequently reported two active links. The group was removed and the Dashboard generation retired at cursor 24.
 
-The next attempt stopped when the controller compared its original saved boot marker with the newly prepared marker. No power loss was initiated. A fresh start needs new authority and a new measurement series. Use the [preflight procedure](../../releases/docs/qemu-native.md) to preserve the original marker and establish continuity across a reconciled retry. Never transfer an earlier result to the new outage test.
+The next attempt stopped when the controller compared its original saved boot marker with the newly prepared marker. No power loss was initiated. A fresh start needs new authority and a new measurement series. Use the [preflight procedure](qemu-native.md) to preserve the original marker and establish continuity across a reconciled retry. Never transfer an earlier result to the new outage test.
 
 ## Changes under qualification
 
@@ -78,7 +78,7 @@ Each arm also served peer, group, route and policy reads, pending count, issuer 
 
 ## Ten independent native client starts
 
-The [guest runbook](../../releases/docs/qemu-lab.md) describes the installation and memory, CPU and disk settings. The series used ten different Debian 13 boots of the same retained disk. Each start used fresh isolated PostgreSQL instances, approvals and duty keys. The [procedure](../../../management/server/workload/README.md) requires a journal commitment outside the test guest and reconciliation against every recorded decision. The caller SHA-256 was `d36034ff43f935affc806afd589a34d86c94e79a3d88102ddf962439ea281742`. The complete issuer, gateway and client ran on one emulated host, with a separate guest for time. This measures the scoped private client API. WAN delay, packet routing, desktop and general tunnel setup require their own measurements.
+The [guest runbook](qemu-lab.md) describes the installation and memory, CPU and disk settings. The series used ten different Debian 13 boots of the same retained disk. Each start used fresh isolated PostgreSQL instances, approvals and duty keys. The [procedure](../management/server/workload/README.md) requires a journal commitment outside the test guest and reconciliation against every recorded decision. The caller SHA-256 was `d36034ff43f935affc806afd589a34d86c94e79a3d88102ddf962439ea281742`. The complete issuer, gateway and client ran on one emulated host, with a separate guest for time. This measures the scoped private client API. WAN delay, packet routing, desktop and general tunnel setup require their own measurements.
 
 All ten starts passed. Each had nine native actions, two fault controls and one reply deliberately lost after the issuer commit. Every authorized action included real mTLS challenge and submission, checks before effect and disclosure, spent-challenge refusal and a separate historical status lookup. No reader, gateway or authority deadline changed. There were 101 durable decisions across 120 unique identifiers. Nine terminated checkouts and ten revoked executors returned explicit unavailability with no decision. One terminated checkout completed through an independently reestablished connection. Every lost reply resolved by signed history without dispatching again. The 503 controls do not contribute to positive header percentiles.
 
@@ -156,7 +156,7 @@ The observer now reads the protected role, validates its signing capability and 
 | Revised, shared scheduling | 24 | 23 | One release build missed the cutoff |
 | Revised, dedicated scheduling | 24 | 24 | Diagnostic and release both current |
 
-Each revised window covered a new process, repeated and parallel calls, pin mismatch, signed degradation of one arm, restoration and shutdown. With dedicated [CPU assignments](../../releases/docs/qemu-lab.md#reproduce-the-observer-scheduling-comparison), the diagnostic pair took 245.263 ms within 400 ms. Publisher and reader took 301.757 and 395.060 ms within 500 and 750 ms respectively. The first release reader took 394.924 ms. These intervals overlap. The shared-scheduling miss remains a failed availability observation. No data was released for that request. This small sample cannot justify increasing a deadline.
+Each revised window covered a new process, repeated and parallel calls, pin mismatch, signed degradation of one arm, restoration and shutdown. With dedicated [CPU assignments](qemu-lab.md#reproduce-the-observer-scheduling-comparison), the diagnostic pair took 245.263 ms within 400 ms. Publisher and reader took 301.757 and 395.060 ms within 500 and 750 ms respectively. The first release reader took 394.924 ms. These intervals overlap. The shared-scheduling miss remains a failed availability observation. No data was released for that request. This small sample cannot justify increasing a deadline.
 
 The separate certificate inventory passed all 12 cases plus 12 unrelated-account refusals. Cold retrieval took 140.598 ms. The frozen service returned no values and the caller observed refusal at 754.804 ms including scheduling after the cutoff. The two live observations used local enrolled duties. They do not replace the independent operation sources required for Management readiness, gateway drain, resource policy and audit continuity.
 
@@ -166,7 +166,7 @@ The first network trial measured ten consecutive replies per direction on 12 IPv
 
 The revised build separates a transient account lookup from an authoritative denial. Only an exact, unacknowledged, expired reservation qualifies for transient handling after a failed map replacement. Late managed frames must still have the correct identity, digest, sequence, grant membership and original user lifetime. The kernel gate stays closed after loss of the 250 ms installation margin. Only successful suspension under an otherwise valid grant can initiate bounded proof recovery. The replacement requires a current map. An enforcement error stays terminal.
 
-The revised 17-program manifest is `3195b79d88482684e4bdbb1225cbc368f665e19560a68914dee8188bf0a54887`. The rebuilt signed Dashboard is `a35293412512dee9cfc6cc986fdcfd9e514d1dae11d20274bb5218ef383585f5`. The embedded module matches the independent Wasm build `a512219bce6c0434c0cb1d5d2de2dada0ba55a301ca7bc5a820bf7dd708757c0`. The native credential caller rebuilt byte-identically. The ten timing runs remain tied to that executable. See the [reduced memory runbook](../../releases/docs/qemu-lab.md#reduced-memory-profile-for-the-recovery-trial) for the second layout.
+The revised 17-program manifest is `3195b79d88482684e4bdbb1225cbc368f665e19560a68914dee8188bf0a54887`. The rebuilt signed Dashboard is `a35293412512dee9cfc6cc986fdcfd9e514d1dae11d20274bb5218ef383585f5`. The embedded module matches the independent Wasm build `a512219bce6c0434c0cb1d5d2de2dada0ba55a301ca7bc5a820bf7dd708757c0`. The native credential caller rebuilt byte-identically. The ten timing runs remain tied to that executable. See the [reduced memory runbook](qemu-lab.md#reduced-memory-profile-for-the-recovery-trial) for the second layout.
 
 ## Earlier recovery build checks
 

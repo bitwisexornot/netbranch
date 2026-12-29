@@ -1,4 +1,4 @@
-# service_front.py|retired/installers/_v4/native/service_front.py|rev 4.2.0
+# service_front.py|infrastructure_files/native/service_front.py|rev 4.2.0
 """One approved TLS application per direct endpoint socket. No subnet forwarding."""
 import asyncio
 import contextlib

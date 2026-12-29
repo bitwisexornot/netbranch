@@ -1,4 +1,4 @@
-# test_placement_pull.py|retired/installers/_v4/native/test_placement_pull.py|rev 4.1.0
+# test_placement_pull.py|infrastructure_files/native/test_placement_pull.py|rev 4.1.0
 """Synthetic export controls. Run only in an isolated root-owned guest."""
 from pathlib import Path
 import tempfile

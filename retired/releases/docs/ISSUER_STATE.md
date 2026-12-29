@@ -1,4 +1,4 @@
-<!-- ISSUER_STATE.md|retired/releases/docs/ISSUER_STATE.md|rev 4.1.0 -->
+<!-- ISSUER_STATE.md|docs/ISSUER_STATE.md|rev 4.1.0 -->
 # Operate enrolled issuer streams
 
 Configure the [new site](COMMISSIONING.md) first. Prepare separate protected JSON profiles for the CLI, Dashboard and each resource reader. Each profile binds the issuer, deployment, organization, audience, epoch, stream, PostgreSQL role, mTLS leaf, private signing key and response verifier. Reject reuse across families. The profile's numeric discriminator is a mandatory field. Do not translate or negotiate protocol versions.
@@ -12,7 +12,7 @@ issuer-sync -config /etc/netbranch/readers/cli.json -action probe
 issuer-sync -config /etc/netbranch/readers/cli.json -action run
 ```
 
-Run the second command under supervision. Use `-action ready` to check local readiness. Repeat for the Dashboard and each independently approved resource. Read the [reader implementation](../../../management/tools/issuer-sync/main.go) for the role requirements on `init`, `enable-sponsors`, `once` and `snapshot`. A sponsor profile is required for every workload grant.
+Run the second command under supervision. Use `-action ready` to check local readiness. Repeat for the Dashboard and each independently approved resource. Read the [reader implementation](../management/tools/issuer-sync/main.go) for the role requirements on `init`, `enable-sponsors`, `once` and `snapshot`. A sponsor profile is required for every workload grant.
 
 ## Withdrawal scope
 

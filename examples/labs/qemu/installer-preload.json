@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    {
+      "name": "baseline",
+      "role": "baseline",
+      "ssh_port": 22401
+    }
+  ],
+  "actions": [
+    {
+      "node": "baseline",
+      "command": [
+        "sudo",
+        "-n",
+        "python3",
+        "-IB",
+        "preload.py"
+      ],
+      "timeout_seconds": 1800
+    },
+    {
+      "node": "baseline",
+      "command": [
+        "sudo",
+        "-n",
+        "python3",
+        "-IB",
+        "guest.py",
+        "--packages",
+        "--resolver"
+      ],
+      "timeout_seconds": 3600
+    }
+  ],
+  "boot_timeout_seconds": 1800
+}

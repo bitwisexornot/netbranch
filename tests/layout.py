@@ -1,5 +1,6 @@
 # layout.py|tests/layout.py|rev 1.0.0
 """Read-only checks for local imports, source boundaries, links and lab topology."""
+import csv
 import hashlib
 import json
 import os
@@ -74,6 +75,27 @@ def contracts(errors):
     print(f"Inspected package roster, retained generator inputs and {len(plans)} QEMU topologies")
 
 
+def archives(errors):
+    """Check archived bytes without executing historical code or following links."""
+    seen = set()
+    originals = set()
+    with (ROOT / "retired/INVENTORY.tsv").open(newline="") as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            name = row["archived_path"]
+            original = row["source_path"]
+            path = ROOT / name
+            if (name in seen or original in originals or not name.startswith("retired/")
+                    or not path.resolve().is_relative_to(ROOT / "retired")
+                    or path.resolve() != path or not path.is_file()
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]):
+                errors.append(f"archived file mismatch or duplicate: {name}")
+            seen.add(name)
+            originals.add(original)
+    if not seen:
+        errors.append("empty archive inventory")
+    print(f"Inspected {len(seen)} archived files")
+
+
 def main():
     files = []
     for directory, dirs, names in os.walk(ROOT):
@@ -84,6 +106,7 @@ def main():
     imports([p for p in files if p.suffix == ".go"], errors)
     links([p for p in files if p.suffix.lower() == ".md"], errors)
     contracts(errors)
+    archives(errors)
     for message in sorted(errors):
         print(message, file=sys.stderr)
     return int(bool(errors))

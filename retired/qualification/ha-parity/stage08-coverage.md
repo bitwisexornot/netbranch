@@ -1,7 +1,7 @@
-<!-- stage08-coverage.md|retired/qualification/ha-parity/stage08-coverage.md|rev 1.0.0 -->
+<!-- stage08-coverage.md|docs/ha-parity/stage08-coverage.md|rev 1.0.0 -->
 # Stage 08 qualification coverage
 
-The release uses the NetBranch `v0.85.1` [donor reference](https://github.com/bitwisexornot/netbranch/tree/v0.85.1). The [feature contracts](feature-contracts.md) define the supported boundaries, and the root [alteration inventory](../../releases/ALTERATIONS.md) records fork changes against the upstream Git tree. The Stage 08 runs use Debian 13 Trixie amd64 with kernel `6.12.121+deb13-cloud-amd64`, full-system QEMU `10.0.13` in TCG mode, and the pinned image SHA-256 `003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0`. The historical qualification record identifies exact historical runtime files. Use the current [native build guide](../../releases/docs/BUILD_DEPLOY.md) for release inputs.
+The release uses the NetBranch `v0.85.1` [donor reference](https://github.com/bitwisexornot/netbranch/tree/v0.85.1). The [feature contracts](feature-contracts.md) define the supported boundaries, and the root [alteration inventory](../../ALTERATIONS.md) records fork changes against the upstream Git tree. The Stage 08 runs use Debian 13 Trixie amd64 with kernel `6.12.121+deb13-cloud-amd64`, full-system QEMU `10.0.13` in TCG mode, and the pinned image SHA-256 `003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0`. The historical qualification record identifies exact historical runtime files. Use the current [native build guide](../BUILD_DEPLOY.md) for release inputs.
 
 ## Fourteen legacy scenarios
 
@@ -32,14 +32,14 @@ The earlier integrated Management run observed a third unaffected peer, replacem
 
 | Lane | Guest entry point and qualification scope | Status |
 | --- | --- | --- |
-| Native store and focused regression | [Focused suite](../../../examples/labs/guest/stage08-focused.example.json) in the [focused topology](../../../examples/labs/qemu/stage08-focused.example.json). Thirteen suites recorded 230 passing tests and subtests for native PostgreSQL, Redis and Silo, embedded Dex, Management gRPC, proxy credential lifecycle, MCP grants, network-map queries, Relay, and privileged Linux nftables, DNS and routes. | PASS |
+| Native store and focused regression | [Focused suite](../../tests/integration/guest/stage08-focused.example.json) in the [focused topology](../../tests/integration/qemu/stage08-focused.example.json). Thirteen suites recorded 230 passing tests and subtests for native PostgreSQL, Redis and Silo, embedded Dex, Management gRPC, proxy credential lifecycle, MCP grants, network-map queries, Relay, and privileged Linux nftables, DNS and routes. | PASS |
 | Focused race | Four race-instrumented suites recorded 41 passing tests and subtests for the ephemeral worker, network-map projection, distributed configuration and Signal. | PASS |
 | PostgreSQL-specific tests on SQLite | The private-domain provisioning advisory lock, reconnect serialization and embedded-proxy revision/liveness variants are PostgreSQL-specific. All three native PostgreSQL variants passed. | SKIP · SQLite variants only |
-| Legacy single node and SQLite cutover | [Compatibility topology](../../../examples/labs/qemu/stage08-compatibility.example.json). Both client generations connected to current Management and Signal. Embedded OIDC code/PKCE and device authorization passed. The cutover from the original fork SQLite data preserved the owner, peer identity, overlay address and WireGuard key. | PASS |
+| Legacy single node and SQLite cutover | [Compatibility topology](../../tests/integration/qemu/stage08-compatibility.example.json). Both client generations connected to current Management and Signal. Embedded OIDC code/PKCE and device authorization passed. The cutover from the original fork SQLite data preserved the owner, peer identity, overlay address and WireGuard key. | PASS |
 | Mixed-version direct traffic | Fresh Stage 08 replay of the compatibility topology's traffic action passed bidirectional direct traffic from mixed-version daemons and forced Relay with current daemons. The Stage 08 paired soak separately covers current-version direct and forced Relay. | PASS |
-| Paired service soak | [Two-guest topology](../../../examples/labs/qemu/stage08-ha.example.json) runs independent Management and standalone Signal processes with native Traefik. Both peers exercised direct and forced WebSocket Relay paths, then the fixture injected Management, Signal, Redis, PostgreSQL and edge outages. | PASS |
-| Native Signal lease and namespace matrix | A fresh replay of the [two-guest Signal fixture](../../../tests/labs/guest/STAGE04.md) verified real cross-instance delivery, per-peer expiry and renewal, isolation, stale cleanup, Redis grace and recovery, and Combined with standalone compatibility. | PASS |
-| Deterministic donor and daemon checks | The [ten-action topology](../../../examples/labs/qemu/stage08-donor-e2e.example.json) exercised MCP, Agent Network, reverse proxy, remote jobs, nblink and daemon HTTP/JSON. | PASS |
+| Paired service soak | [Two-guest topology](../../tests/integration/qemu/stage08-ha.example.json) runs independent Management and standalone Signal processes with native Traefik. Both peers exercised direct and forced WebSocket Relay paths, then the fixture injected Management, Signal, Redis, PostgreSQL and edge outages. | PASS |
+| Native Signal lease and namespace matrix | A fresh replay of the [two-guest Signal fixture](../../tests/integration/guest/STAGE04.md) verified real cross-instance delivery, per-peer expiry and renewal, isolation, stale cleanup, Redis grace and recovery, and Combined with standalone compatibility. | PASS |
+| Deterministic donor and daemon checks | The [ten-action topology](../../tests/integration/qemu/stage08-donor-e2e.example.json) exercised MCP, Agent Network, reverse proxy, remote jobs, nblink and daemon HTTP/JSON. | PASS |
 
 | Candidate evidence | Guest time | Manifest SHA-256 | Action log SHA-256 |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ The SQLite run stages frozen fork `f1cf7f6b9d91ffd17aeb83f81ee61c351cd88442`. Th
 
 ## Repeat the focused and compatibility lanes
 
-Use the [native QEMU runner](../../../tests/integration/README.md) and the pinned host toolchain. Build with the Go toolchain in `go.mod` and `go test -c -mod=readonly -trimpath -buildvcs=false` under the shared eight-job limit and configure the native compiler for `-O1`. Put each output under the exact guest artifact path in the [focused manifest](../../../examples/labs/guest/stage08-focused.example.json). Only the QEMU guest executes those binaries.
+Use the [native QEMU runner](../../tests/integration/README.md) and the pinned host toolchain. Build with the Go toolchain in `go.mod` and `go test -c -mod=readonly -trimpath -buildvcs=false` under the shared eight-job limit and configure the native compiler for `-O1`. Put each output under the exact guest artifact path in the [focused manifest](../../tests/integration/guest/stage08-focused.example.json). Only the QEMU guest executes those binaries.
 
 | Output basename | Go package | Extra flags |
 | --- | --- | --- |
@@ -64,18 +64,18 @@ Use the [native QEMU runner](../../../tests/integration/README.md) and the pinne
 | `stage08-mcp.test` | `./management/internals/modules/mcpapi` | Default |
 | `stage08-peers.test` | `./management/internals/modules/peers` | Default |
 | `stage08-cache.test` | `./management/server/cache` | Default |
-| `stage08-map-db.test` | `./tests/integration/management/network_map_db` | `-tags=integration` |
-| `stage08-s3.test` | `./services/edge/upload-server/server` | Default |
+| `stage08-map-db.test` | `./integration_tests/management/network_map_db` | `-tags=integration` |
+| `stage08-s3.test` | `./upload-server/server` | Default |
 | `stage08-firewall.test` | `./client/firewall/nftables` | `-tags=privileged` |
 | `stage08-dns.test` | `./client/internal/dns` | `-tags=privileged` |
 | `stage08-routes.test` | `./client/internal/routemanager` | `-tags=privileged` |
-| `stage08-relay.test` | `./services/transport/relay/server` | Default |
+| `stage08-relay.test` | `./relay/server` | Default |
 | `stage08-ephemeral-race.test` | `./management/internals/modules/peers/ephemeral/manager` | `-race` |
 | `stage08-projection-race.test` | `./management/internals/controllers/network_map/controller` | `-race` |
 | `stage08-distributed-race.test` | `./shared/distributed` | `-race` |
-| `stage08-signal-race.test` | `./services/transport/signal/server` | `-race` |
+| `stage08-signal-race.test` | `./signal/server` | `-race` |
 
-For the focused lane, follow [native datastore fixture instructions](../../../tests/labs/guest/STAGE02.md) and copy `stage08-focused.example.json` to `suite.json` and `native-stores.example.json` to `stores.json`. Include the pinned PostgreSQL and ICU packages, native Redis and Silo, the four Python helpers listed in the Stage 02 recipe, and `management/server/testdata/*.sql` from the candidate checkout at their original relative locations. Use `stage08-focused.example.json` from the QEMU directory as the topology.
+For the focused lane, follow [native datastore fixture instructions](../../tests/integration/guest/STAGE02.md) and copy `stage08-focused.example.json` to `suite.json` and `native-stores.example.json` to `stores.json`. Include the pinned PostgreSQL and ICU packages, native Redis and Silo, the four Python helpers listed in the Stage 02 recipe, and `management/server/testdata/*.sql` from the candidate checkout at their original relative locations. Use `stage08-focused.example.json` from the QEMU directory as the topology.
 
 For the compatibility lane, place the freshly built Combined and Linux client under `bin/` alongside the archived original `netbranch-server-legacy` and `netbranch-legacy`. Include the two pinned geographic assets, the guest programs `stage01.py`, `stage02.py` and `mesh.py`, and copies of `stage02.example.json` and `stage02-upgrade.example.json` named `stage02.json` and `stage02-upgrade.json`. Use `stage08-compatibility.example.json` as the QEMU topology. Each action uses independent application state within the disposable guest.
 

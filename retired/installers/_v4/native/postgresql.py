@@ -1,4 +1,4 @@
-# postgresql.py|retired/installers/_v4/native/postgresql.py|rev 4.1.0
+# postgresql.py|infrastructure_files/native/postgresql.py|rev 4.1.0
 
 """Validate an operator-managed PostgreSQL server before NetBranch activation."""
 

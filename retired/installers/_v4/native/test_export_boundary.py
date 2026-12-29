@@ -1,4 +1,4 @@
-# test_export_boundary.py|retired/installers/_v4/native/test_export_boundary.py|rev 2.0.0
+# test_export_boundary.py|infrastructure_files/native/test_export_boundary.py|rev 2.0.0
 """Run as root only in a disposable guest."""
 import json
 import os

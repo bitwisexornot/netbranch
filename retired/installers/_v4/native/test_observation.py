@@ -1,4 +1,4 @@
-# test_observation.py|retired/installers/_v4/native/test_observation.py|rev 2.1.0
+# test_observation.py|infrastructure_files/native/test_observation.py|rev 2.1.0
 import json
 import time
 import unittest

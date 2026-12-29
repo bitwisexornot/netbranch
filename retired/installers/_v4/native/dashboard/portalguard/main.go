@@ -1,4 +1,4 @@
-// main.go|retired/installers/_v4/native/dashboard/portalguard/main.go|rev 4.3.0
+// main.go|infrastructure_files/native/dashboard/portalguard/main.go|rev 4.3.0
 
 // Command portalguard protects the four public portal operations before a
 // general-purpose proxy can normalize the request target or rewrite headers.

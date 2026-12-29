@@ -29,9 +29,24 @@ The starting revision was `72f8eb242d71ea06408e057a13b5388f6b4fb630`.
 Review the [path migration](../development/LAYOUT.md) before replaying
 a command from an earlier report.
 
+- `make check-layout` verified 6,266 local imports in 3,383 active Go files,
+  28 QEMU plans, the six source inventories, all archived source digests
+  and local document links. Discovery of the 451 Linux packages used the
+  source-only desktop entry point overlay. The desktop bundle and full
+  platform-specific dependency graph are separate build steps.
 - Host build on Debian 13 amd64 with Go 1.26.12, GCC 14 and C++20 at
   `-O2` produced six Debian-format packages. Native package inspection and
-  the separate Signal and Relay build inspection passed.
+  the separate Signal and Relay build inspection passed. See the
+  [native artifact digests](native-20261229.sha256) for the final host
+  build. The offline inventory checked the six Debian archives, module
+  pins and direct ELF dependencies. This does not establish license
+  sufficiency or service behavior.
+- The two guests used the installer and archives identified in this
+  digest list. The staged build manifest had SHA-256
+  `fcc764b5474a1a522dab9efb0e2cb22c006d4c17c533856948ac9a8a30898865`.
+  The final build source manifest differs only at the attribution comment
+  in `tools/pki/nb-cert/pki.hpp`. File comparisons confirmed byte-identical
+  installer and package payloads. These builds shared one source checkout.
 - Offline regeneration matched the six retained HTTP and client binding
   outputs. The generated verification report matched
   [contracts-07.json](../../retired/qualification/native/contracts-07.json)

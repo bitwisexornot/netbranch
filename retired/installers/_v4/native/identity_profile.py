@@ -1,4 +1,4 @@
-# identity_profile.py|retired/installers/_v4/native/identity_profile.py|rev 4.3.0
+# identity_profile.py|infrastructure_files/native/identity_profile.py|rev 4.3.0
 
 """Validate the commissioned identity and protected CA before starting any listener."""
 

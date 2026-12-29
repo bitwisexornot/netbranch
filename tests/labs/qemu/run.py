@@ -1,4 +1,4 @@
-# run.py|tests/labs/qemu/run.py|rev 0.1.0
+# run.py|tests/labs/qemu/run.py|rev 0.2.0
 
 """Boot verified local QEMU guests and run a staged, file-configured lab."""
 
@@ -26,6 +26,15 @@ GUEST_HOME = f"/home/{GUEST_USER}"
 GUEST_WORK = f"{GUEST_HOME}/stage01"
 MARKER = "/run/netbranch-qemu-stage01"
 MAX_LOG_BYTES = 1024 * 1024
+# Optional direct boot for the pinned Ubuntu kernel with built-in ext4 and virtio.
+# Record the altered boot path. Keep firmware boot as the default.
+DIRECT_BOOT_ARGS = (
+    "root=/dev/vda1 rootfstype=ext4 rootwait rw console=ttyS0 fstab=no "
+    "systemd.default_device_timeout_sec=600s systemd.default_timeout_start_sec=600s "
+    "systemd.mask=boot.mount systemd.mask=boot-efi.mount "
+    "systemd.mask=systemd-networkd-wait-online.service "
+    "systemd.mask=apt-daily.timer systemd.mask=apt-daily-upgrade.timer"
+)
 
 
 @dataclass(frozen=True)
@@ -150,6 +159,18 @@ def verify_image(path, digest, qemu_img, label):
     return GuestImage(path, digest, max(info["virtual-size"], 12 * 1024**3))
 
 
+def verify_ubuntu_kernel(path, image):
+    lock = Path(__file__).with_name("ubuntu26-amd64.kernel.sha256")
+    kernel_pin, image_pin = [line.split()[0] for line in lock.read_text().splitlines()
+                             if line and not line.startswith("#")]
+    if image.digest != image_pin:
+        raise ValueError("direct boot requires the exact Ubuntu image paired with the kernel")
+    path = path.resolve(strict=True)
+    if not path.is_file() or sha256(path) != kernel_pin:
+        raise ValueError("Ubuntu kernel SHA-256 mismatch")
+    return path
+
+
 def port_in_use(port):
     with socket.socket() as probe:
         try:
@@ -182,7 +203,8 @@ def snapshot_artifacts(root, path):
     binaries = {}
     with tarfile.open(path, "r|gz") as archive:
         for member in archive:
-            if member.isfile() and member.name.startswith("bin/"):
+            if member.isfile() and (member.name.startswith(("bin/", "packages/", "ubuntu/"))
+                                    or member.name in {"install", "guest.py", "preload.py"}):
                 data = archive.extractfile(member)
                 with data:
                     digest = hashlib.sha256()
@@ -297,7 +319,7 @@ def drive(path, options):
     return f"file={str(path).replace(',', ',,')},{options}"
 
 
-def start_guest(path, node, index, topology, tools, accel, user_key, base_image):
+def start_guest(path, node, index, topology, tools, accel, user_key, base_image, kernel=None):
     path.mkdir()
     seed, known_hosts, uplink_mac, cluster_mac = make_seed(path, node, index, user_key, tools)
     overlay = path / "disk.qcow2"
@@ -313,6 +335,8 @@ def start_guest(path, node, index, topology, tools, accel, user_key, base_image)
         "-netdev", f"user,id=sshnet,restrict=on,hostfwd=tcp:127.0.0.1:{node['ssh_port']}-:22",
         "-device", f"virtio-net-pci,netdev=sshnet,mac={uplink_mac}",
     ]
+    if kernel:
+        command += ["-kernel", str(kernel), "-append", DIRECT_BOOT_ARGS]
     if "peer_link_port" in topology:
         direction = "listen" if index == 0 else "connect"
         command += [
@@ -321,15 +345,18 @@ def start_guest(path, node, index, topology, tools, accel, user_key, base_image)
         ]
     with (path / "qemu.log").open("wb") as log:
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+    # Full software emulation can take tens of seconds for one SSH handshake.
+    connect_timeout = 180 if accel == "tcg" else 4
     client_options = [
         "-F", "/dev/null", "-i", str(path.parent / "login-key"),
         "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
         "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known_hosts}",
-        "-o", "GlobalKnownHostsFile=/dev/null", "-o", "ConnectTimeout=4",
+        "-o", "GlobalKnownHostsFile=/dev/null", "-o", f"ConnectTimeout={connect_timeout}",
         "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4",
     ]
     return {
         "process": process,
+        "login_timeout": 420 if accel == "tcg" else 10,
         "path": path,
         "ssh": [tools["ssh"], "-n", "-T", *client_options, "-p", str(node["ssh_port"]), f"{GUEST_USER}@127.0.0.1"],
         "scp": [tools["scp"], "-B", *client_options, "-P", str(node["ssh_port"])],
@@ -351,7 +378,7 @@ def wait_for_ssh(guest, deadline):
                 break
             try:
                 attempt = subprocess.run(
-                    guest["ssh"] + ["true"], timeout=min(10, remaining),
+                    guest["ssh"] + ["true"], timeout=min(guest["login_timeout"], remaining),
                     stdout=log, stderr=subprocess.STDOUT, check=False,
                 )
             except subprocess.TimeoutExpired:
@@ -384,7 +411,7 @@ def provision(guest, archive, archive_digest, provision_timeout):
             "set -e; uname -a; cat /etc/os-release; systemd-detect-virt --vm; "
             "ip -brief address; dpkg-query -W -f='${binary:Package}\t${Version}\n'"
         )
-        run(guest["ssh"] + [remote], timeout=30, stdout=log, **options)
+        run(guest["ssh"] + [remote], timeout=provision_timeout, stdout=log, **options)
 
 
 def execute_action(guest, action, log_file):
@@ -507,6 +534,11 @@ def execute(args):
     if args.accel == "auto":
         args.accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
     image = verify_image(args.image, args.image_sha256, tools["qemu-img"], "guest image")
+    kernel = None
+    if args.ubuntu_kernel:
+        if args.peer_image:
+            raise ValueError("--ubuntu-kernel cannot be combined with a different peer image")
+        kernel = verify_ubuntu_kernel(args.ubuntu_kernel, image)
     peer_image = None
     if args.peer_image:
         peer_image = verify_image(args.peer_image, args.peer_image_sha256, tools["qemu-img"], "peer image")
@@ -546,6 +578,8 @@ def execute(args):
         ],
         "result": "FAIL",
     }
+    if kernel:
+        metadata["direct_boot"] = {"kernel_sha256": sha256(kernel), "append": DIRECT_BOOT_ARGS}
     if "peer_link_port" in topology:
         metadata["peer_link_port"] = topology["peer_link_port"]
     if peer_image:
@@ -568,7 +602,7 @@ def execute(args):
             for index, node in enumerate(topology["nodes"]):
                 name = node["name"]
                 base_image = peer_image if index == 1 and peer_image else image
-                guests[name] = start_guest(path / name, node, index, topology, tools, args.accel, user_key, base_image)
+                guests[name] = start_guest(path / name, node, index, topology, tools, args.accel, user_key, base_image, kernel)
                 if index == 0 and "peer_link_port" in topology:
                     deadline = time.monotonic() + 10
                     while not port_in_use(topology["peer_link_port"]):
@@ -626,6 +660,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True, type=Path, help="verified local cloud image (qcow2)")
     parser.add_argument("--image-sha256", required=True, help="locked SHA-256 from the trusted image manifest")
+    parser.add_argument("--ubuntu-kernel", type=Path,
+                        help="optional pinned Ubuntu kernel for direct boot without boot mounts")
     parser.add_argument("--peer-image", type=Path, help="different verified qcow2 image for the second node")
     parser.add_argument("--peer-image-sha256", help="locked SHA-256 of the second node's image")
     parser.add_argument("--topology", required=True, type=Path, help="lab topology JSON")

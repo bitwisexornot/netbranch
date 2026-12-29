@@ -1,4 +1,4 @@
-// operation_test.go|retired/installers/_v4/native/dashboard/portalguard/operation_test.go|rev 4.2.0
+// operation_test.go|infrastructure_files/native/dashboard/portalguard/operation_test.go|rev 4.2.0
 package main
 
 import (

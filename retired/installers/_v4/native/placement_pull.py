@@ -1,4 +1,4 @@
-# placement_pull.py|retired/installers/_v4/native/placement_pull.py|rev 3.0.0
+# placement_pull.py|infrastructure_files/native/placement_pull.py|rev 3.0.0
 """Serve an enrolled arm's original placement statement over restricted mutual TLS."""
 import asyncio
 import grp

@@ -1,8 +1,8 @@
-<!-- QUALIFICATION-261215-v2.md|retired/qualification/releases/QUALIFICATION-261215-v2.md|rev 2.0.0 -->
+<!-- QUALIFICATION-261215-v2.md|docs/QUALIFICATION-261215-v2.md|rev 2.0.0 -->
 
 # NetBranch 2.0.0 engineering acceptance
 
-The source and unsigned binaries are engineering artifacts. Public and unattended deployment remain unapproved. Use the [guest record](../guest/v2-evidence.md), [redacted job ledger](../guest/v2-matrix.jsonl), [upgrade procedure](../../releases/docs/ISSUER_STATE.md) and the per-service guides together. No result from the previous release has been carried forward as a passing test.
+The source and unsigned binaries are engineering artifacts. Public and unattended deployment remain unapproved. Use the [guest record](../tests/integration/guest/v2-evidence.md), [redacted job ledger](../tests/integration/guest/v2-matrix.jsonl), [upgrade procedure](ISSUER_STATE.md) and the per-service guides together. No result from the previous release has been carried forward as a passing test.
 
 ## What the tests establish
 
@@ -25,7 +25,7 @@ The public ledger records 101 selected jobs including retries, 74 passing, 23 fa
 
 ## Release decisions
 
-Keep fresh interactive approval for CLI renewal. Keep old setup, personal-token and service-user paths closed. An activated private family has no implicit rights on any other endpoint. The [resource listener](../../../services/edge/proxy/README.md) requires a supervised resident Linux peer with its own lease and backend protection. Keep SSH, RDP, VNC and generic browser proxy access closed. Keep machine traffic disabled until the packet plane can enforce an independently issued short grant and withdrawal at both ends.
+Keep fresh interactive approval for CLI renewal. Keep old setup, personal-token and service-user paths closed. An activated private family has no implicit rights on any other endpoint. The [resource listener](../proxy/README.md) requires a supervised resident Linux peer with its own lease and backend protection. Keep SSH, RDP, VNC and generic browser proxy access closed. Keep machine traffic disabled until the packet plane can enforce an independently issued short grant and withdrawal at both ends.
 
 Before field commissioning, prove the actual two-host failover and restore policy, independently governed key and stream floors, nonempty directory changes, loss of each actor, native device enforcement, application outcomes after ambiguous commit, route and listener ownership, full offline deployment and capacity under sustained load. Verify the exact release hashes with independent operators. A service's help output, a successful compilation or a test of one component cannot establish those outcomes.
 

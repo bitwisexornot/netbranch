@@ -1,4 +1,4 @@
-// lifecycle_test.go|retired/installers/_v4/native/dashboard/portalguard/lifecycle_test.go|rev 4.3.0
+// lifecycle_test.go|infrastructure_files/native/dashboard/portalguard/lifecycle_test.go|rev 4.3.0
 package main
 
 import (

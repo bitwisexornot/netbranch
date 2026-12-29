@@ -1,8 +1,8 @@
-<!-- TURN.md|retired/installers/_v4/native/TURN.md|rev 0.85.1 -->
+<!-- TURN.md|infrastructure_files/native/TURN.md|rev 0.85.1 -->
 
 # Native TURN
 
-Build coturn from the source pinned in the [GitHub lock](../../../../installers/native/sources.lock.json). Install the required runtime libraries from the deployment distribution and publish `bin/turnserver` with the native installer. Set `services.coturn` in the [native installer service profile](INSTALLER.md) to the absolute path of a root-owned private coturn configuration. The preparer installs `netbranch-coturn.service` under the dedicated `nb-coturn` account and restricts the installed configuration to root and that service group. Declare the actual TCP and UDP client listeners in the installer runtime profile. A TCP readiness probe confirms the listener is accepting connections. Verify STUN Binding and authenticated TURN allocation separately.
+Build coturn from the source pinned in the [GitHub lock](sources.lock.json). Install the required runtime libraries from the deployment distribution and publish `bin/turnserver` with the native installer. Set `services.coturn` in the [native installer service profile](INSTALLER.md) to the absolute path of a root-owned private coturn configuration. The preparer installs `netbranch-coturn.service` under the dedicated `nb-coturn` account and restricts the installed configuration to root and that service group. Declare the actual TCP and UDP client listeners in the installer runtime profile. A TCP readiness probe confirms the listener is accepting connections. Verify STUN Binding and authenticated TURN allocation separately.
 
 ## coturn configuration
 
@@ -51,18 +51,18 @@ Management sends short-lived TURN credentials through the authenticated Sync str
 
 ## QEMU qualification
 
-The [TURN topology](../../../../examples/labs/qemu/stage06-turn.example.json) runs the checked-in fixture inside the pinned Debian 13 guest. It installs the verified coturn executable through the native service preparer, verifies its service identity and protected file, and runs coturn under systemd. The guest gives the server, client and data recipient distinct private test addresses. In both Combined and standalone Management modes, it performs unauthenticated STUN Binding, obtains a real setup key through REST, reads TURN credentials from encrypted gRPC, and proves UDP payload movement both ways through the allocation. It checks wrong and expired credentials with explicit authorization refusals, confirms a replacement credential arrives on the established stream before expiry, and verifies both deployed secrets during planned overlap. The fixture checks the journal for the generated TURN and Relay secret values.
+The [TURN topology](../../tests/integration/qemu/stage06-turn.example.json) runs the checked-in fixture inside the pinned Debian 13 guest. It installs the verified coturn executable through the native service preparer, verifies its service identity and protected file, and runs coturn under systemd. The guest gives the server, client and data recipient distinct private test addresses. In both Combined and standalone Management modes, it performs unauthenticated STUN Binding, obtains a real setup key through REST, reads TURN credentials from encrypted gRPC, and proves UDP payload movement both ways through the allocation. It checks wrong and expired credentials with explicit authorization refusals, confirms a replacement credential arrives on the established stream before expiry, and verifies both deployed secrets during planned overlap. The fixture checks the journal for the generated TURN and Relay secret values.
 
 Place the guest files `stage01.py`, `stage03_transport.py`, `version_probe.py` and `stage06_turn.py` below `guest/`. Copy the native installer files below `native/`. Build and place Combined and standalone Management as `bin/netbranch-server` and `bin/netbranch-management`, and the coturn executable as `bin/turnserver`. Copy the existing locked `geo/` fixtures and the pinned libevent, libmicrohttpd and SQLite Debian packages listed in the fixture to `packages/`. Build the fixture and configuration test on the host and place both executables in the guest inputs.
 
 ```sh
 CGO_ENABLED=1 CGO_CFLAGS=-O1 go test -c -mod=readonly -p 8 -tags stage06_turn \
-  -o "$ARTIFACTS/bin/stage06-turn.test" ./tests/labs/guest/turnprobe
+  -o "$ARTIFACTS/bin/stage06-turn.test" ./tests/integration/guest/turnprobe
 CGO_ENABLED=1 CGO_CFLAGS=-O1 go test -c -mod=readonly -p 8 \
   -o "$ARTIFACTS/bin/stage06-turn-config.test" ./management/internals/server/config
-python3 tests/labs/qemu/run.py \
+python3 tests/integration/qemu/run.py \
   --image "$QEMU_IMAGE" --image-sha256 003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0 \
-  --topology examples/labs/qemu/stage06-turn.example.json \
+  --topology tests/integration/qemu/stage06-turn.example.json \
   --artifacts "$ARTIFACTS" --output "$EVIDENCE"
 ```
 

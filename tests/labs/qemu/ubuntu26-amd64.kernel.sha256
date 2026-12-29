@@ -1,0 +1,5 @@
+# ubuntu26-amd64.kernel.sha256|tests/labs/qemu/ubuntu26-amd64.kernel.sha256|rev 1.0.0
+# /boot/vmlinuz-7.0.0-48-generic in the verified release-20261212 image.
+# Use only with the paired Ubuntu 26.04.1 cloud image.
+f913bd9c704ac8a5fc7f06603d8edc5f93714e9ebadade2a846c4cb0beb410a3  vmlinuz-7.0.0-48-generic
+3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0  ubuntu-26.04-server-cloudimg-amd64.img

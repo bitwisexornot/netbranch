@@ -1,4 +1,4 @@
-<!-- stage04-envelope.md|retired/qualification/ha-parity/stage04-envelope.md|rev 4.0.0 -->
+<!-- stage04-envelope.md|docs/ha-parity/stage04-envelope.md|rev 4.0.0 -->
 
 # Signal HA message transport
 

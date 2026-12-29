@@ -27,6 +27,16 @@ together. There is no forwarding package or duplicate source tree.
 | HA, guest and native evidence, previous qualifications | `retired/qualification/{ha-parity,guest,native,releases}` |
 | Earlier distribution and commissioning procedures | `retired/releases/docs`, `retired/installers/_v4` |
 
+## Source audit
+
+All 4,433 file entries in the starting archive have separate destinations.
+The migration moved 1,008 files, including the 177 byte-preserved records
+in the [archive inventory](../../retired/INVENTORY.tsv). The existing
+[component notices](../governance/licenses-v0.85.1.md), package-local
+fixtures and active versioned interfaces stay with their consumers. A
+historical result is evidence about a previous tree. Current test drivers,
+profiles and version-pinned generator inputs remain active.
+
 ## Source boundaries
 
 - Keep `management`, `client` and `shared` at their stable domain roots.

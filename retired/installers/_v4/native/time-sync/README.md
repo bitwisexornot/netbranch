@@ -1,4 +1,4 @@
-<!-- README.md|retired/installers/_v4/native/time-sync/README.md|rev 4.1.0 -->
+<!-- README.md|infrastructure_files/native/time-sync/README.md|rev 4.1.0 -->
 # Host clock commissioning
 
 Run this optional installer once per fresh host before activating any NetBranch component or enrolling a key. Use a site-maintained time authority reachable without the overlay. On a shared host, designate one operator to manage the operating system clock for every service. If an existing operator already provides verified time, use their commissioning and monitoring procedure. Do not run a second clock installer.
@@ -22,8 +22,8 @@ Set `daemon` to `chrony` for Ubuntu. Set `unmask` true only when commissioning a
 From the source root, run the following commands.
 
 ```sh
-sudo python3 -IB retired/installers/_v4/native/time-sync/install.py install
-sudo python3 -IB retired/installers/_v4/native/time-sync/install.py check
+sudo python3 -IB infrastructure_files/native/time-sync/install.py install
+sudo python3 -IB infrastructure_files/native/time-sync/install.py check
 ```
 
 The installer checks the existing service, rejects another active time service and uses an exclusive commissioning lock. A conflicting site policy stops installation. It enables and restarts the requested distribution service, then waits for selection of an enrolled source. Use `check` for repeat verification without a restart. Failure leaves authorization uncommissioned. Review `journalctl -b -u systemd-timesyncd` or `journalctl -b -u chrony`, the firewall, selected sources and clock offsets. The script never injects a local timestamp or changes a signed deadline.
@@ -31,7 +31,7 @@ The installer checks the existing service, rejects another active time service a
 If a site operator already controls the same daemon, create the matching protected profile and use the following command in place of `install` and `check`. It verifies live service and source selection without claiming, reconfiguring or restarting the daemon. Verify the site operator's own persistent configuration separately.
 
 ```sh
-sudo python3 -IB retired/installers/_v4/native/time-sync/install.py shared
+sudo python3 -IB infrastructure_files/native/time-sync/install.py shared
 ```
 
 Check the clock before commissioning [a direct TLS service](../SERVICE_FRONTS.md). A large correction on a live host can invalidate an approval and terminate connections. Review its service journal after restoring time.

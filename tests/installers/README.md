@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.0.0 -->
+<!-- README.md|tests/installers/README.md|rev 5.0.1 -->
 # Native installer checks
 
 [guest.py](guest.py) runs as root in a **disposable full-system QEMU
@@ -70,6 +70,50 @@ checkout and append the selected switches to each guest's command array.
 Record the image digest, package manifest digest, mode, source revision,
 guest logs and failures together. Discard each overlay after collecting
 the results.
+
+## Offline Ubuntu prerequisites
+
+The [preload topology](../../examples/labs/qemu/installer-preload.json)
+runs [preload.py](preload.py) before the six package checks and the
+dedicated resolver exercise. Use this with the pinned Ubuntu 26.04 amd64
+cloud image. Its base system supplies `iproute2`, `nftables`, `kmod` and
+the core shared libraries. The [endpoint lock](ENDPOINTS.sha256) records
+Unbound, WireGuard tools, root DNS data and three additional libraries.
+These are distribution inputs. Keep the packages in the private lab stage.
+
+After staging the NetBranch packages above, on an Ubuntu 26.04 amd64
+build host with authenticated main and universe indices, run the following
+from the repository root. A matching signed archive snapshot can supply
+a version that has left the current mirror.
+
+```sh
+set -eu
+mkdir -m 0700 "$stage/ubuntu"
+cp tests/installers/preload.py "$stage/"
+cp tests/installers/ENDPOINTS.sha256 "$stage/ubuntu/"
+(
+  cd "$stage/ubuntu"
+  while read -r digest file; do
+    package=${file%%_*}
+    rest=${file#*_}
+    apt-get download "$package=${rest%_*}"
+  done < ENDPOINTS.sha256
+  sha256sum --check --strict ENDPOINTS.sha256
+)
+python3 -IB tests/labs/qemu/run.py \
+  --image /srv/lab/ubuntu-26.04-server-cloudimg-amd64.img \
+  --image-sha256 "$pin" --artifacts "$stage" \
+  --topology examples/labs/qemu/installer-preload.json \
+  --output /srv/lab/installer-preload-results
+```
+
+The helper checks the guest, the complete manifest and every package
+before invoking `dpkg` on root-owned copies. It rejects extra files,
+wrong versions and redirected package inputs. Discard the overlay on
+failure. Never edit a checksum to work around a mismatch. Refresh both
+the helper pin and lock after reviewing replacement distribution inputs.
+Use the regular package topology with matching Debian dependencies for
+Trixie.
 
 ## Additional operational checks
 

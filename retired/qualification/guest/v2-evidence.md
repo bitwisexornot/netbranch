@@ -1,6 +1,6 @@
-> Historical result only. Reproduction tools for retired conversions are excluded. Use the [current fresh-site procedure](../../releases/docs/COMMISSIONING.md).
+> Historical result only. Reproduction tools for retired conversions are excluded. Use the [current fresh-site procedure](../../../docs/COMMISSIONING.md).
 
-<!-- v2-evidence.md|retired/qualification/guest/v2-evidence.md|rev 2.0.0 -->
+<!-- v2-evidence.md|tests/integration/guest/v2-evidence.md|rev 2.0.0 -->
 
 # Generation two guest evidence
 
@@ -8,11 +8,11 @@ On December 15, 2026, one full-system Debian Trixie guest exercised the code und
 
 ## Environment and scope
 
-- The image was [Debian 13 genericcloud amd64](../../../tests/labs/qemu/debian13-amd64.image.sha256), SHA-256 `003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0`. The guest reported Debian 13.8 and kernel `6.12.121+deb13-cloud-amd64`. QEMU 10.0.13 ran q35, TCG and two virtual CPUs, with a fresh qcow2 overlay. Go 1.26.10 compiled the probes on the host. Test executables ran inside QEMU. Redis 8.12.2 was rebuilt with TLS, libc allocation, one build job and explicit `-O2`.
+- The image was [Debian 13 genericcloud amd64](../qemu/debian13-amd64.image.sha256), SHA-256 `003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0`. The guest reported Debian 13.8 and kernel `6.12.121+deb13-cloud-amd64`. QEMU 10.0.13 ran q35, TCG and two virtual CPUs, with a fresh qcow2 overlay. Go 1.26.10 compiled the probes on the host. Test executables ran inside QEMU. Redis 8.12.2 was rebuilt with TLS, libc allocation, one build job and explicit `-O2`.
 - The guest network used a restricted virtual uplink at `10.0.2.15` with SSH forwarded only on host loopback. Application traffic used guest loopback or isolated network namespaces. The PostgreSQL service used its fixture TLS name at `127.0.0.1:5432`. The two application roles used separate Management and activity databases. Publisher and Dashboard fixtures used test-only names and disposable keys. The guest clock followed the virtual RTC. No independent time witness, skew bound or independent packet observer was available.
 - QEMU exited on signal 9 twice during concurrent work, once during Firefox navigation and once during database checks. Both times the offline image check found no errors. The same overlay booted again, and PostgreSQL returned its expected version. Guest RAM was 1664 MiB initially, then 1280 and 896 MiB. The interruptions are recorded separately from successful retries. A clean image check and successful SQL query do not establish crash consistency.
-- The guest verified the Debian signature on the Trixie release and the hashes in the [22-package PostgreSQL lock](../ha-parity/evidence/ubuntu-postgresql-tls/debian-packages.lock.tsv). PostgreSQL server, client and libpq all reported `17.12-0+deb13u1`. The Debian InRelease and amd64 Packages.xz hashes were `bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870` and `be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412`.
-- [Browser dependencies](../../../tests/labs/guest/browser-v2.lock.tsv) record 150 file hashes. The initial D-Bus user-session package required a different daemon. The retry used the matching security update. Signed security InRelease and amd64 Packages.xz hashes were `695345760b05cc3d35e0345b15847a485f3fb9196a295419ca246d91b44212e2` and `9f7ebbcdfbc988e3ec0f096aa4760af609a3fedd8867e9781ebd130d172fdb6e`. The shell inventory probe also required nftables 1.1.3-1. Its package hashes are in the ledger.
+- The guest verified the Debian signature on the Trixie release and the hashes in the [22-package PostgreSQL lock](../../../docs/ha-parity/evidence/ubuntu-postgresql-tls/debian-packages.lock.tsv). PostgreSQL server, client and libpq all reported `17.12-0+deb13u1`. The Debian InRelease and amd64 Packages.xz hashes were `bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870` and `be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412`.
+- [Browser dependencies](browser-v2.lock.tsv) record 150 file hashes. The initial D-Bus user-session package required a different daemon. The retry used the matching security update. Signed security InRelease and amd64 Packages.xz hashes were `695345760b05cc3d35e0345b15847a485f3fb9196a295419ca246d91b44212e2` and `9f7ebbcdfbc988e3ec0f096aa4760af609a3fedd8867e9781ebd130d172fdb6e`. The shell inventory probe also required nftables 1.1.3-1. Its package hashes are in the ledger.
 
 ## What ran
 
@@ -31,7 +31,7 @@ On December 15, 2026, one full-system Debian Trixie guest exercised the code und
 
 ## Repeating the probes
 
-Use a disposable, marked Trixie guest prepared by the [QEMU runner](../../../tests/labs/qemu/run.py) with a writable overlay. Install only verified packages. Run [revision_postgresql.py](../../../tests/labs/guest/revision_postgresql.py) with its offline package directory. Place the guest scripts together under `guest/`. The example names below refer to guest executables built from the corresponding source packages in this checkout. Keep PostgreSQL offline from all other application writers during migration. The tests temporarily add a dedicated SCRAM rule on loopback to the fixture cluster, restore its old host authentication file and drop the test database at exit.
+Use a disposable, marked Trixie guest prepared by the [QEMU runner](../qemu/run.py) with a writable overlay. Install only verified packages. Run [revision_postgresql.py](revision_postgresql.py) with its offline package directory. Place the guest scripts together under `guest/`. The example names below refer to guest executables built from the corresponding source packages in this checkout. Keep PostgreSQL offline from all other application writers during migration. The tests temporarily add a dedicated SCRAM rule on loopback to the fixture cluster, restore its old host authentication file and drop the test database at exit.
 
 ```sh
 sudo python3 guest/v2_upgrade.py --fresh \

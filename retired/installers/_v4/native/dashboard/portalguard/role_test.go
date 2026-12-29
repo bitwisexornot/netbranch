@@ -1,4 +1,4 @@
-// role_test.go|retired/installers/_v4/native/dashboard/portalguard/role_test.go|rev 4.3.0
+// role_test.go|infrastructure_files/native/dashboard/portalguard/role_test.go|rev 4.3.0
 package main
 
 import (

@@ -1,4 +1,4 @@
-# install_site.py|retired/installers/_v4/native/dashboard/install_site.py|rev 4.1.0
+# install_site.py|infrastructure_files/native/dashboard/install_site.py|rev 4.1.0
 """Install one signed Dashboard export on a fresh edge host."""
 
 import argparse

@@ -1,4 +1,4 @@
-# portal_smoke.py|retired/installers/_v4/native/dashboard/portal_smoke.py|rev 4.1.0
+# portal_smoke.py|infrastructure_files/native/dashboard/portal_smoke.py|rev 4.1.0
 
 """Exercise the real gateway and static SPA against isolated TLS test doubles in Debian QEMU."""
 

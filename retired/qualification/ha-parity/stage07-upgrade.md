@@ -1,8 +1,8 @@
-<!-- stage07-upgrade.md|retired/qualification/ha-parity/stage07-upgrade.md|rev 0.85.1 -->
+<!-- stage07-upgrade.md|docs/ha-parity/stage07-upgrade.md|rev 0.85.1 -->
 
 # Historical cutover and recovery
 
-This document records a retired migration rehearsal. Its identity, credential and mixed-client procedures do not apply to 3.0.0. For a current deployment follow the [native installer](../../installers/_v4/native/INSTALLER.md) and the [Signal HA guide](stage04-signal-configuration.md). Start a fresh namespace with mandatory signed peer credentials. Never route an uncredentialed client to the new cluster.
+This document records a retired migration rehearsal. Its identity, credential and mixed-client procedures do not apply to 3.0.0. For a current deployment follow the [native installer](../../infrastructure_files/native/INSTALLER.md) and the [Signal HA guide](stage04-signal-configuration.md). Start a fresh namespace with mandatory signed peer credentials. Never route an uncredentialed client to the new cluster.
 
 The frozen legacy fork is `f1cf7f6b9d91ffd17aeb83f81ee61c351cd88442`. The current fork uses NetBranch `v0.85.1` with native deployment, PostgreSQL-backed Management authority and a separately configured Signal namespace. Plan a maintenance cutover between those generations. Existing accounts, peer keys, policy, routes, Dex identity and audit rows are persistent data. Legacy Redis lease, peer registry, login-filter and notification keys belong to the old protocol generation. Allocate a fresh target namespace and keep the old Redis deployment available for rollback.
 
@@ -24,7 +24,7 @@ Use the immutable legacy configuration and live file and database inventory as t
 | Legacy origins, listener ports, and Relay or TURN values | Keep the issuer and client-visible URLs stable over the cutover. Configure the native edge routes, explicit private listeners and trust rules, protected Relay authentication, and separate coturn credential settings. Review the compatibility listeners before opening traffic. |
 | Legacy Dashboard image and application overrides | Use the pinned static export and file-backed public settings. Keep browser OAuth clients public and keep secret-bearing inputs with Management or the identity provider. |
 
-Prepare and start PostgreSQL 17.11 or later independently of NetBranch. Use the installer and service profile checks with the actual target inputs. Store DSNs, credentials and signing keys in protected paths with the required ownership and modes. Do not place per-process configuration, secrets or database state under the versioned binary tree. [Installer](../../installers/_v4/native/INSTALLER.md) · [PostgreSQL prerequisites](stage03-postgresql.md) · [TURN](../../installers/_v4/native/TURN.md) · [Dashboard](../../installers/_v4/native/dashboard/README.md)
+Prepare and start PostgreSQL 17.11 or later independently of NetBranch. Use the installer and service profile checks with the actual target inputs. Store DSNs, credentials and signing keys in protected paths with the required ownership and modes. Do not place per-process configuration, secrets or database state under the versioned binary tree. [Installer](../../infrastructure_files/native/INSTALLER.md) · [PostgreSQL prerequisites](stage03-postgresql.md) · [TURN](../../infrastructure_files/native/TURN.md) · [Dashboard](../../infrastructure_files/native/dashboard/README.md)
 
 ## Back up and verify one consistent checkpoint
 

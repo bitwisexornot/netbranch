@@ -1,4 +1,4 @@
-<!-- CHANGELOG-4.2.0.md|retired/releases/docs/CHANGELOG-4.2.0.md|rev 4.2.0 -->
+<!-- CHANGELOG-4.2.0.md|docs/CHANGELOG-4.2.0.md|rev 4.2.0 -->
 # NetBranch 4.2.0 changelog
 
 December 17, 2026 · Linux amd64 · Source release
@@ -47,7 +47,7 @@ The source includes the native credential caller under management/server/workloa
 
 The first offline profile check stopped because the checker compared the role description against the wrong field. After correction the guest prepared 31 distinct overlays covering four network cases, 16 normal roles and 11 recovery roles. It refused 44 invalid cases and the input media remained unchanged. This check concerns offline disk and seed preparation only.
 
-The initial RC.3 host manifest SHA-256 is `55f65620a71c92ba459a39e709170937fd0b5a325673da925077a04d227de78e`. See retired/qualification/releases/QUALIFICATION.md in the source tree for the artifact identities and earlier results. Some regressions overlap between builds. Do not sum the historical and current counts.
+The initial RC.3 host manifest SHA-256 is `55f65620a71c92ba459a39e709170937fd0b5a325673da925077a04d227de78e`. See docs/QUALIFICATION.md in the source tree for the artifact identities and earlier results. Some regressions overlap between builds. Do not sum the historical and current counts.
 
 ## Final isolated qualification
 

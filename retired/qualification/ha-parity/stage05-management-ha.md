@@ -1,8 +1,8 @@
-<!-- stage05-management-ha.md|retired/qualification/ha-parity/stage05-management-ha.md|rev 4.0.0 -->
+<!-- stage05-management-ha.md|docs/ha-parity/stage05-management-ha.md|rev 4.0.0 -->
 
 # Management HA
 
-Enable Management HA with `server.managementHAConfigFile` in Combined YAML or `ManagementHAConfigFile` in standalone JSON. Set the Management store engine to `postgres`. Both entry points load the same protected file before accepting API or peer connections. Configure the same deployment name, explicit datastore encryption key and identity policy on all replicas. Use the same peer-auth signing key on every replica. Install a reviewed deployment file and [external identity profile](../../../docs/identity/IDENTITY_TRUST.md). Keep the configured issuer URL stable regardless of the replica that accepts a client request.
+Enable Management HA with `server.managementHAConfigFile` in Combined YAML or `ManagementHAConfigFile` in standalone JSON. Set the Management store engine to `postgres`. Both entry points load the same protected file before accepting API or peer connections. Configure the same deployment name, explicit datastore encryption key and identity policy on all replicas. Use the same peer-auth signing key on every replica. Install a reviewed deployment file and [external identity profile](../IDENTITY_TRUST.md). Keep the configured issuer URL stable regardless of the replica that accepts a client request.
 
 ```yaml
 clusterID: production

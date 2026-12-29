@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'tests/layout.py'
+      - 'retired/**'
       - 'tests/integration/native/**'
       - 'tests/labs/qemu/run.py'
       - 'installers/**'
@@ -20,6 +21,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - 'tests/layout.py'
+      - 'retired/**'
       - 'tests/integration/native/**'
       - 'tests/labs/qemu/run.py'
       - 'installers/**'
@@ -73,6 +75,16 @@ jobs:
         echo "Checking for GPL/AGPL/LGPL licensed dependencies..."
         echo ""
 
+        # The source checkout has no generated frontend/dist. Supply the tracked Vite
+        # entry point to Go's file overlay for package discovery in this step only.
+        # Lint and real builds still require the independently built desktop assets.
+        ui="$PWD/client/ui/frontend"
+        if [ ! -e "$ui/dist" ]; then
+          test -s "$ui/index.html"
+          jq -n --arg virtual "$ui/dist/index.html" --arg source "$ui/index.html" \
+            '{Replace:{($virtual):$source}}' > "$RUNNER_TEMP/license-analysis.json"
+          export GOFLAGS="-overlay=$RUNNER_TEMP/license-analysis.json"
+        fi
         # Check all Go packages for copyleft licenses, excluding internal netbranch packages
         LICENSE_REPORT=$(go-licenses report ./...)
         COPYLEFT_DEPS=$(printf '%s\n' "$LICENSE_REPORT" | awk '/GPL/ && !/github\.com\/bitwisexornot\/netbranch\//')

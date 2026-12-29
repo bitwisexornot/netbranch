@@ -1,4 +1,4 @@
-<!-- native-edge-trust.md |retired/qualification/ha-parity/native-edge-trust.md| rev 0.85.1 -->
+<!-- native-edge-trust.md | docs/ha-parity/native-edge-trust.md | rev 0.85.1 -->
 
 # Native edge forwarding trust
 
@@ -25,14 +25,14 @@ Combined startup logs the effective modes, explicitly selected listener and prox
 
 For a dedicated external Relay, direct the edge's Relay readiness check to that service's private `/ready` endpoint. Combined starts its local Relay health listener only when the process also runs Relay. Probe Combined Management through `/api/instance`.
 
-The focused QEMU [topology](../../../examples/labs/qemu/stage06-trust.example.json) uses precompiled Linux amd64 Go test binaries. In the guest input tree, place `stage01.py` and `run_go_suite.py` under `guest/` and copy the [suite manifest](../../../examples/labs/guest/stage06-trust.example.json) to `suite.json`. Compile each package on the host with the Go toolchain in `go.mod` and the system C compiler at `-O1`, staying within eight shared build jobs. Put the following binaries under `bin/`.
+The focused QEMU [topology](../../tests/integration/qemu/stage06-trust.example.json) uses precompiled Linux amd64 Go test binaries. In the guest input tree, place `stage01.py` and `run_go_suite.py` under `guest/` and copy the [suite manifest](../../tests/integration/guest/stage06-trust.example.json) to `suite.json`. Compile each package on the host with the Go toolchain in `go.mod` and the system C compiler at `-O1`, staying within eight shared build jobs. Put the following binaries under `bin/`.
 
 | Binary | Go package |
 | --- | --- |
-| `combined.test` | `./services/composition/combined/cmd` |
+| `combined.test` | `./combined/cmd` |
 | `management.test` | `./management/cmd` |
 | `management-grpc.test` | `./management/internals/server` |
-| `relay.test` | `./services/transport/relay/cmd` |
-| `relay-ws.test` | `./services/transport/relay/server/listener/ws` |
-| `relay-health.test` | `./services/transport/relay/healthcheck` |
-| `signal.test` | `./services/transport/signal/server` |
+| `relay.test` | `./relay/cmd` |
+| `relay-ws.test` | `./relay/server/listener/ws` |
+| `relay-health.test` | `./relay/healthcheck` |
+| `signal.test` | `./signal/server` |

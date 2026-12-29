@@ -1,4 +1,4 @@
-# native.service.in|retired/installers/_v4/native/systemd/native.service.in|rev 1.0.0
+# native.service.in|infrastructure_files/native/systemd/native.service.in|rev 1.0.0
 [Unit]
 Description=@DESCRIPTION@
 After=network.target

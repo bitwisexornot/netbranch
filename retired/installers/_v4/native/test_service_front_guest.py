@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# test_service_front_guest.py|retired/installers/_v4/native/test_service_front_guest.py|rev 4.2.0
+# test_service_front_guest.py|infrastructure_files/native/test_service_front_guest.py|rev 4.2.0
 # Disposable Debian full-system QEMU guest; no outside routes or real keys.
 """Exercise the installed direct TLS front, effective deadline and withdrawal."""
 from pathlib import Path

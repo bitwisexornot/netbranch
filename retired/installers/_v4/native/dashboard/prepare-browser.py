@@ -1,4 +1,4 @@
-# retired/installers/_v4/native/dashboard/prepare-browser.py | rev 1.0.0
+# infrastructure_files/native/dashboard/prepare-browser.py | rev 1.0.0
 
 """Stage the locked Linux browser test assets on a Debian 13 acquisition host."""
 

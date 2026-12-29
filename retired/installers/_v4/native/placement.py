@@ -1,4 +1,4 @@
-# placement.py|retired/installers/_v4/native/placement.py|rev 4.3.0
+# placement.py|infrastructure_files/native/placement.py|rev 4.3.0
 """Read-only Linux placement planner and admission witness for NetBranch."""
 import argparse
 import hashlib

@@ -1,16 +1,16 @@
-<!-- qemu-lab.md|retired/releases/docs/qemu-lab.md|rev 4.2.0 -->
+<!-- qemu-lab.md|docs/qemu-lab.md|rev 4.2.0 -->
 # NetBranch QEMU installation and timing lab
 
-Use Debian 13 Trixie amd64 for this release. The [native trial](qemu-native.md) specifies the topology, roles, timeouts, installer checks, host access and same-disk recovery. The [private client test](../../../management/server/workload/README.md) describes the measured intervals. Ubuntu below is an additional reproduction path with separate evidence.
+Use Debian 13 Trixie amd64 for this release. The [native trial](qemu-native.md) specifies the topology, roles, timeouts, installer checks, host access and same-disk recovery. The [private client test](../management/server/workload/README.md) describes the measured intervals. Ubuntu below is an additional reproduction path with separate evidence.
 
 ## Choose the harness
 
 | Purpose | Launcher and control | Disk and network |
 | --- | --- | --- |
-| Single-guest and mixed-image smoke checks | [run.py](../../../tests/labs/qemu/run.py), Python 3.11+, QEMU, qemu-img, genisoimage and OpenSSH. Explicitly select TCG to compare against software emulation. | Standalone pinned image, overlay of at least 12 GiB, read-only NoCloud CD, restricted loopback SSH with pinned host key. Two nodes add a separate loopback socket link. |
-| Installed multi-role, fault and timing trials | [prepare.sh](../../../tests/labs/qemu/prepare.sh) uses the [normal profiles](../../../tests/labs/qemu/profiles.tsv) or the [recovery profiles](../../../tests/labs/qemu/recovery-profiles.tsv) to prepare a fresh disk and seed for the isolated switch and the operator's controller. | Verified Debian base, optional stopped dependency template, one private overlay per role. The measured disk size was 9 GiB virtual. The helper never shrinks a larger image. No route to a real LAN. |
+| Single-guest and mixed-image smoke checks | [run.py](../tests/integration/qemu/run.py), Python 3.11+, QEMU, qemu-img, genisoimage and OpenSSH. Explicitly select TCG to compare against software emulation. | Standalone pinned image, overlay of at least 12 GiB, read-only NoCloud CD, restricted loopback SSH with pinned host key. Two nodes add a separate loopback socket link. |
+| Installed multi-role, fault and timing trials | [prepare.sh](qemu/prepare.sh) uses the [normal profiles](qemu/profiles.tsv) or the [recovery profiles](qemu/recovery-profiles.tsv) to prepare a fresh disk and seed for the isolated switch and the operator's controller. | Verified Debian base, optional stopped dependency template, one private overlay per role. The measured disk size was 9 GiB virtual. The helper never shrinks a larger image. No route to a real LAN. |
 
-Run the two harnesses independently. The old single-node examples describe their own actions. For current Management activation use [the native installer](../../installers/_v4/native/INSTALLER.md) with a separately approved file. Keep host builds, signed artifacts, boot images, guest credentials and raw journals outside the checkout.
+Run the two harnesses independently. The old single-node examples describe their own actions. For current Management activation use [the native installer](../infrastructure_files/native/INSTALLER.md) with a separately approved file. Keep host builds, signed artifacts, boot images, guest credentials and raw journals outside the checkout.
 
 ## Establish provenance
 
@@ -42,11 +42,11 @@ umask 077
 base=/srv/qa/trixie.qcow2
 network=/srv/qa/lab.cidr
 lock=003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0
-bash tests/labs/qemu/prepare.sh --profiles
-bash tests/labs/qemu/prepare.sh --network-file "$network" T "$base" "$lock" /srv/qa/T
+bash docs/qemu/prepare.sh --profiles
+bash docs/qemu/prepare.sh --network-file "$network" T "$base" "$lock" /srv/qa/T
 # After dependency installation, clean shutdown and independent approval
 read -r template < /srv/qa/approved-template.sha256
-bash tests/labs/qemu/prepare.sh --network-file "$network" G /srv/qa/T/disk "$template" /srv/qa/G "$lock"
+bash docs/qemu/prepare.sh --network-file "$network" G /srv/qa/T/disk "$template" /srv/qa/G "$lock"
 ```
 
 The helper stops at offline preparation. It creates a new directory, unique instance, fixed role MAC, `lab0` on the selected network, cloud-init files, seed, role specification, chain inventory and checksums. The `profile` file records `normal` or `recovery`. The tab-separated `role.tsv` records role, vCPUs, RAM MiB, TCG translation cache MiB, host CPU mask, address ordinal and purpose. The input manifest covers both files. Compare `network.cidr` and `network-config` to the approved network and role ordinal before boot. The last digest argument is required only when the template has a local standalone qcow2 parent. Verify both `inputs.sha256` and `backing.sha256` while all layers are offline. The helper supplies no remote command service, administrator login or preauthorized credential. Before starting a guest, arrange an independently trusted console or provision the reviewed controller in the template. For an initial interactive SSH environment use the included smoke launcher. Never connect the isolated switch to another lab using the same addresses.
@@ -57,7 +57,7 @@ Populate T from the matching signed distribution packages and their native depen
 
 ## Verify the offline setup in G
 
-Copy the authenticated `tests/labs/qemu/` directory into G, including both TSV files, and verify all three inputs independently. Use the same image utilities as on the host. Run the following from the transferred `tests/labs/qemu/` directory in private guest scratch space. It creates tiny, unbootable backing images to exercise overlay and seed generation. Keep them separate from all enrolled disks. The host runs no application tests during this check.
+Copy the authenticated `docs/qemu/` directory into G, including both TSV files, and verify all three inputs independently. Use the same image utilities as on the host. Run the following from the transferred `docs/qemu/` directory in private guest scratch space. It creates tiny, unbootable backing images to exercise overlay and seed generation. Keep them separate from all enrolled disks. The host runs no application tests during this check.
 
 ```bash
 set -euo pipefail
@@ -146,17 +146,17 @@ The switch used socket pairs with length-prefixed Ethernet frames. Each port for
 
 ## Select a workload and time it
 
-Before boot, compile the Go tests on the Linux amd64 build host with `go test -c`. Use the pinned Go toolchain, record the package paths, flags and binary SHA-256 values, and verify the executables independently inside each guest. Start the test binary in the guest with the exact selector for that fixture. Treat a missing name, skip or unexpected count as incomplete. The [focused client regression](qemu-native.md#repeat-the-focused-client-regression) specifies the test binaries and required kernel subcases in G. The [native timing procedure](../../../management/server/workload/README.md#measuring-the-complete-private-client) specifies the separately supervised `workload.test` and `TestLiveCredential` in M. The supervisor provisions fixtures, records observations and controls fault timing. The measured caller is the Go test binary.
+Before boot, compile the Go tests on the Linux amd64 build host with `go test -c`. Use the pinned Go toolchain, record the package paths, flags and binary SHA-256 values, and verify the executables independently inside each guest. Start the test binary in the guest with the exact selector for that fixture. Treat a missing name, skip or unexpected count as incomplete. The [focused client regression](qemu-native.md#repeat-the-focused-client-regression) specifies the test binaries and required kernel subcases in G. The [native timing procedure](../management/server/workload/README.md#measuring-the-complete-private-client) specifies the separately supervised `workload.test` and `TestLiveCredential` in M. The supervisor provisions fixtures, records observations and controls fault timing. The measured caller is the Go test binary.
 
 - G runs the compiled PostgreSQL, reader, installer, resource, private client and management regressions. Use isolated network and mount namespaces for each fault suite. Root performs file-custody checks. PostgreSQL work uses its dedicated owner.
 - M runs the installed private client and issuer in a single guest with two PostgreSQL instances. Use 6 vCPUs, 2250 MiB RAM, 1024 MiB TCG translation cache, host CPUs 0,1,3–5,7,8. Only Z runs alongside it during timing. The earlier 4-vCPU, 1290 MiB, 64 MiB cache profile is diagnostic. CPU placement, memory and cache changed together. Results cannot isolate the cost of any one setting.
 - O, P and V represent two external writers and a separate witness. Only the independent writer operator may commission or rejoin those roles. W is a fenced historical role. C, I, J, K and Y are reference profiles. A dash means inherited host affinity.
-- Start Z on logical CPUs 2 and 6. The lab used a local stratum-10 chrony source on the isolated network. It provides a common clock and cannot attest external UTC. Install the [time client](../../installers/_v4/native/time-sync/install.py) using the protected configuration before starting services. Verify NTP synchronization, offset, root distance and a new packet after boot. A missing or stepped clock invalidates the timing sample.
+- Start Z on logical CPUs 2 and 6. The lab used a local stratum-10 chrony source on the isolated network. It provides a common clock and cannot attest external UTC. Install the [time client](../infrastructure_files/native/time-sync/install.py) using the protected configuration before starting services. Verify NTP synchronization, offset, root distance and a new packet after boot. A missing or stepped clock invalidates the timing sample.
 - Keep all builds and disk compression outside timed intervals. Capture full action, write-to-header, body, signature verification, two freshness checks and readback separately. Preserve failures, never retry an uncertain operation to improve statistics. The native client uses ten independent complete starts. Earlier scripting diagnostics are separate.
 
 ## Ubuntu 26.04 reproduction
 
-The historical [remote SQL exercise](../../qualification/ha-parity/ubuntu-remote-postgresql-tls.md) used the locked Ubuntu image with kernel 7.0.0-44-generic, 2 vCPUs per node, 2048 MiB on Ubuntu and 1280 MiB on Debian. Ubuntu psql 18.7 connected to Debian PostgreSQL 17.12. Recheck verified TLS, wrong host, wrong CA, plaintext refusal and audit. Its old identity assumptions do not apply to current enrollment. Use the current installer and a new approved topology file.
+The historical [remote SQL exercise](ha-parity/ubuntu-remote-postgresql-tls.md) used the locked Ubuntu image with kernel 7.0.0-44-generic, 2 vCPUs per node, 2048 MiB on Ubuntu and 1280 MiB on Debian. Ubuntu psql 18.7 connected to Debian PostgreSQL 17.12. Recheck verified TLS, wrong host, wrong CA, plaintext refusal and audit. Its old identity assumptions do not apply to current enrollment. Use the current installer and a new approved topology file.
 
 The separate 4.1.0 paired run used Ubuntu 26.04.1 with kernel `7.0.0-48-generic`, 4 vCPUs, 1700 MiB, 512 MiB cache, CPUs 5–8 and the native PGDG 17.12 packages above. Its retained kernel and initrd SHA-256 are `f913bd9c704ac8a5fc7f06603d8edc5f93714e9ebadade2a846c4cb0beb410a3` and `c8fb2cb54fcf0de1ab0e7551b3ffec21c48f61515681e396ea8ab9170f7d2997`. Its base-image digest is unconfirmed. Never assign the earlier lock to that run. The U restart command used the same q35 hardware with this guest-specific kernel line.
 
@@ -198,7 +198,7 @@ On this host, the revised binaries returned 23 of 24 expected results with the n
 
 The first nine-guest network exercise used the original profiles. H exited before the planned outage. The switch recorded a disconnected socket. The launcher found no remaining disk holder and the read-only QCOW2 check found no errors. These facts do not establish the cause of exit. Preserve the seed, original writable media and authorization history. Set aside the old replica overlays before installing the revised pair. Verify each inactive backing chain before creating a new overlay.
 
-Use the [recovery layout](../../../tests/labs/qemu/recovery-profiles.tsv) for the Trixie recovery exercise. Specify `--recovery` once, before the network option. Omitting it uses the normal layout. Only the exact Z row may use less than 512 MiB RAM or 64 MiB TCG cache. Keep the q35 machine, `max` CPU model, boot arguments, role addresses, NIC type, clock source, cache mode and controller unchanged. Use two vCPUs per guest in the table. G and N retain their four-vCPU settings for separate regression and directory runs. Earlier lifecycle and database-promotion measurements used independent profiles.
+Use the [recovery layout](qemu/recovery-profiles.tsv) for the Trixie recovery exercise. Specify `--recovery` once, before the network option. Omitting it uses the normal layout. Only the exact Z row may use less than 512 MiB RAM or 64 MiB TCG cache. Keep the q35 machine, `max` CPU model, boot arguments, role addresses, NIC type, clock source, cache mode and controller unchanged. Use two vCPUs per guest in the table. G and N retain their four-vCPU settings for separate regression and directory runs. Earlier lifecycle and database-promotion measurements used independent profiles.
 
 For a new isolated recovery lab with the approved T template, use the following commands from the checkout. Start each role from the matching directory with `profile=recovery` in the launch procedure. Bring up Z and verify the reference clock before its clients. For the separate client regression, prepare G with the same command as Z, replacing both occurrences of Z with G. Keep the remaining roles powered off for that run.
 
@@ -208,8 +208,8 @@ umask 077
 network=/srv/qa/lab.cidr
 lock=003af4aaabaa9d85652a235b56ee2a15c8cfc2eb8f2c933d4d4223358e7e0bf0
 read -r template < /srv/qa/approved-template.sha256
-bash tests/labs/qemu/prepare.sh --recovery --profiles
-bash tests/labs/qemu/prepare.sh --recovery --network-file "$network" Z /srv/qa/T/disk "$template" /srv/qa/Z "$lock"
+bash docs/qemu/prepare.sh --recovery --profiles
+bash docs/qemu/prepare.sh --recovery --network-file "$network" Z /srv/qa/T/disk "$template" /srv/qa/Z "$lock"
 ```
 
 To use an existing enrolled role with the reduced settings, compare its authenticated normal row with the reviewed recovery row for that same role. Require the same network, ordinal, MAC, purpose, vCPUs and effective CPU mask. The earlier inherited mask for A, B, D and L covered CPUs 0–8. The recovery rows make this explicit. Leave the original seed inventory and checksums intact. Supply the new RAM, cache and mask to the separate launcher after shutdown, record the selected row with the new boot and compare it to every running argument. A mixed set of old and new CPU reservations needs a separate measurement.

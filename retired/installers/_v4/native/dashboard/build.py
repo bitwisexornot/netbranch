@@ -1,4 +1,4 @@
-# build.py|retired/installers/_v4/native/dashboard/build.py|rev 4.1.0
+# build.py|infrastructure_files/native/dashboard/build.py|rev 4.1.0
 
 """Build the pinned Dashboard export with integrity-checked npm dependencies."""
 
@@ -100,7 +100,7 @@ def local_enrollment(work):
             continue
         old = file.read_text(encoding="utf-8")
         text = old.replace("https://docs.netbranch.io/how-to/browser-client#ssh-connection",
-                            docs + "retired/releases/docs/Host_Access.md")
+                            docs + "docs/Host_Access.md")
         # Static documentation links belong to this fork. All other substituted
         # cloud endpoints are inert, including dynamic URL templates.
         text = re.sub(r'https://docs[.]netbranch[.]io(?:/[a-zA-Z0-9_.#/-]*)?(?=["\'])',

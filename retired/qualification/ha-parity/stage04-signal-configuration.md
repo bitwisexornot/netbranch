@@ -1,4 +1,4 @@
-<!-- stage04-signal-configuration.md |retired/qualification/ha-parity/stage04-signal-configuration.md| rev 4.0.0 -->
+<!-- stage04-signal-configuration.md | docs/ha-parity/stage04-signal-configuration.md | rev 4.0.0 -->
 
 # Configure Signal HA
 
@@ -62,7 +62,7 @@ netbranch-signal run --port 8443 --listen-host-file /etc/netbranch/private/signa
   --cert-file /etc/netbranch/signal-cert.pem --cert-key /etc/netbranch/private/signal-key.pem
 ```
 
-Use a protected [Signal bind file](../../../services/transport/signal/README.md#run-signal-as-a-native-service)
+Use a protected [Signal bind file](../../signal/README.md#run-signal-as-a-native-service)
 for each host. Without it only loopback accepts connections. Verify the TLS
 name and peer proof hostname independently of the numeric bind IP.
 
@@ -135,4 +135,4 @@ the protected files and restart the group with the new key in a coordinated
 maintenance window. Old owner records remain bounded by their lease TTL.
 
 For details, see [Signal envelopes and Redis upgrade semantics](stage04-envelope.md),
-[shared lease fencing](stage04-locks.md), and the [Stage 04 QEMU fixtures](../../../tests/labs/guest/STAGE04.md).
+[shared lease fencing](stage04-locks.md), and the [Stage 04 QEMU fixtures](../../tests/integration/guest/STAGE04.md).
