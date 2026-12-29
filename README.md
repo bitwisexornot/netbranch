@@ -1,4 +1,4 @@
-<!-- README.md|README.md|rev 5.0.0 -->
+<!-- README.md|README.md|rev 5.0.1 -->
 # NetBranch 5.0.0
 
 NetBranch connects Linux clients and site gateways to private IPv4 services
@@ -38,11 +38,12 @@ runtime TOML carries the enrolled identity and actual origins.
 | `human-client`, `machine-client` | `single`, `ha` | Pick one endpoint. Human access uses the active local session. Machines use a provisioned machine grant. |
 | `station-csr`, `mobile-client`, `device-manager`, `fleet-updater` | `local` | Request a certificate or commission one local service. These roles do not install a routed endpoint. |
 
-Set `topology = "mesh"` for signed network plans. Use `"control-only"` for a
-coordinator without topology signing. Each profile supports `offline`
-(preinstalled prerequisites) and `apt` (install dependencies from configured
-repositories). Only `activate` starts services. An installed endpoint still
-needs authorization, a current plan and a reachable gateway.
+Only coordinators accept `topology`. Set it to `"mesh"` for signed network
+plans or `"control-only"` to omit topology signing. Each profile supports
+`offline` (preinstalled prerequisites) and `apt` (install dependencies from
+configured repositories). The `resolver` phase restarts Unbound. Only
+`activate` starts NetBranch services. An installed endpoint still needs
+authorization, a current plan and a reachable gateway.
 
 ## Choose the packages
 

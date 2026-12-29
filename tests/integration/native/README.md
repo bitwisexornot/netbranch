@@ -1,4 +1,4 @@
-<!-- README.md|tests/integration/native/README.md|rev 5.0.1 -->
+<!-- README.md|tests/integration/native/README.md|rev 5.0.2 -->
 
 # Native packages and contracts on amd64
 
@@ -49,8 +49,8 @@ and deployment configuration have no role in this build.
 
 Run these steps at the repository root on Linux amd64. The connected
 step needs Go 1.26.12, Python 3.11 or later, curl and a **new** absolute
-directory outside the checkout. Use one host build lane. No service,
-database or guest is needed for these checks.
+directory outside the checkout. Use one host build lane for preparation
+and regeneration. Run the comparison unit tests in a disposable QEMU guest.
 
 ```bash
 set -eu
@@ -91,10 +91,15 @@ by the verifier. Skip legacy install scripts during verification.
 set -eu
 d=tests/integration/native
 tools=/srv/build/netbranch-5-bindings
-python3 -IB "$d/contracts_test.py"
 python3 -IB "$d/contracts.py" "$tools" --pins "$d/contract-pins-07.json" > "$tools/report.json"
 cmp "$tools/report.json" retired/qualification/native/contracts-07.json
 ```
+
+In the guest, stage `tests/integration/native/{contracts.py,contracts_test.py}`
+and `retired/qualification/native/generators-06.json` with their relative
+paths intact. Run `python3 -IB tests/integration/native/contracts_test.py`
+from the staged root. The tests check comparison and digest handling using
+temporary files.
 
 The verifier generates each family in two empty trees and compares
 each result with the checkout. Changed inputs, unexpected files, symlinks,

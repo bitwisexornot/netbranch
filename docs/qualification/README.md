@@ -1,4 +1,4 @@
-<!-- README.md|docs/qualification/README.md|rev 5.0.1 -->
+<!-- README.md|docs/qualification/README.md|rev 5.0.2 -->
 # NetBranch qualification and evidence
 
 Use this index for the current source checks, package reports and full-system
@@ -44,9 +44,19 @@ a command from an earlier report.
 - The two guests used the installer and archives identified in this
   digest list. The staged build manifest had SHA-256
   `fcc764b5474a1a522dab9efb0e2cb22c006d4c17c533856948ac9a8a30898865`.
-  The final build source manifest differs only at the attribution comment
-  in `tools/pki/nb-cert/pki.hpp`. File comparisons confirmed byte-identical
-  installer and package payloads. These builds shared one source checkout.
+  The guest build's `SOURCES.sha256` digest was
+  `8fb14b1cb63a400a67ba6ce9389aaf511fe1f3e16644e5b1e18de30d31d78bf5`.
+  The final host build changed only the attribution comment in
+  `tools/pki/nb-cert/pki.hpp` among the 183 source entries. File comparisons
+  confirmed byte-identical installer and package payloads. These builds
+  shared one source checkout.
+- A subsequent documentation correction clarifies that eight installer
+  roles map to six packages. Only `installers/README.md` differs from the
+  final host build's 183 source entries. Its SHA-256 changed from
+  `34f3a5389f0a72dfe5006e6cb7c4270f85bd304e8d804ef839f1fb6c87fa2a9b`
+  to `da9a2900fc61cdc5bd228280238a7b23a3f221072758415643a3789e0d96d382`.
+  The published hashes retain their original, measured values. Verify a
+  new build against its own manifests.
 - Offline regeneration matched the six retained HTTP and client binding
   outputs. The generated verification report matched
   [contracts-07.json](../../retired/qualification/native/contracts-07.json)

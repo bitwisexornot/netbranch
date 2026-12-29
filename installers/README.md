@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 5.0.0 -->
+<!-- README.md|installers/README.md|rev 5.0.1 -->
 # Install and commission NetBranch 5.0
 
 Use a fresh **Ubuntu 26.04 LTS amd64** system with systemd and Python 3.11
@@ -12,7 +12,7 @@ installation starts with empty stores, fresh identities, contract
 | [install](install) | File-driven installer for the six native packages. Select one role per commissioning file. |
 | [native/build.sh](native/build.sh) | Offline host build, module checks, packaging, installer staging and SHA-256 inventories. |
 | [native/mesh](native/mesh/README.md) | Package recipes, service units, SQL role setup, certificate request helper, resolver guards, dependency notices and removal procedures. |
-| [packaging](packaging/) | Separate packaging hooks for desktop and distribution maintainers. The native 5.0 deployment uses the six roles in [roles.json](native/mesh/roles.json). |
+| [packaging](packaging/) | Separate packaging hooks for desktop and distribution maintainers. The native installer maps eight host roles to [six packages](native/mesh/roles.json). |
 | [Examples](../examples/installers/) | Per-role TOML templates. Supply deployment values and keep populated files outside the checkout. |
 | [Guest checks](../tests/installers/README.md) | One- and two-guest QEMU exercises with explicit package, service and enrollment limits. |
 
