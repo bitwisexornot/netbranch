@@ -7,11 +7,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/bitwisexornot/netbranch/libraries/observability/formatter/hook"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	admincmd "github.com/bitwisexornot/netbranch/management/cmd/admin"
 	tokencmd "github.com/bitwisexornot/netbranch/management/cmd/token"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // newAdminCommands creates the admin command tree with combined-specific resource openers.

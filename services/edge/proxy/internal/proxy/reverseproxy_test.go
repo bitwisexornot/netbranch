@@ -18,12 +18,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/auth"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/middleware"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/roundtrip"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/types"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/web"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 func TestRewriteFunc_HostRewriting(t *testing.T) {

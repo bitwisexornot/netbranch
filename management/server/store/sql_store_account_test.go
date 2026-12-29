@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	agentNetworkTypes "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/types"
 	proxydomain "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
@@ -25,7 +26,6 @@ import (
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/testutil"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 	"github.com/bitwisexornot/netbranch/shared/testing_helpers"
 )

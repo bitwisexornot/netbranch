@@ -15,8 +15,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/metrics/metricstest"
+	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 )
 
 // fakeDispatcher records every publish and subscribe instead of reaching NATS.

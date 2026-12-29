@@ -14,6 +14,8 @@ import (
 	"golang.org/x/exp/maps"
 	"golang.org/x/mod/semver"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller/cache"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/peers/ephemeral"
@@ -32,8 +34,6 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
-	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 const defaultNetworkMapDataBufferInterval = 100 * time.Millisecond

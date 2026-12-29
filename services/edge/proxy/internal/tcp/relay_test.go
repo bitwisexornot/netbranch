@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/netutil"
 	"github.com/bitwisexornot/netbranch/libraries/platform/util/netrelay"
+	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/netutil"
 )
 
 func testRelay(ctx context.Context, logger *log.Entry, src, dst net.Conn, idleTimeout time.Duration) (int64, int64) {

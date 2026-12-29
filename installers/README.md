@@ -92,7 +92,7 @@ Choose a dependency policy in the commissioning file.
 
 - `offline` uses the preprovisioned system. Install OS dependencies from
   signed distribution media or a trusted offline mirror first. All roles
-  need libc6; services need systemd. The request utility needs libssl3t64.
+  need libc6. Services also need systemd. The request utility needs libssl3t64.
   Endpoints also need Unbound 1.22+, iproute2, nftables, kernel WireGuard,
   and a working private Unbound control socket. Install wireguard-tools,
   kmod and dns-root-data for operation and inspection.

@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
-	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
+	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
 )
 
 const (

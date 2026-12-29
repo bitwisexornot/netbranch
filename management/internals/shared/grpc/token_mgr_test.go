@@ -24,6 +24,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/update_channel"
 	"github.com/bitwisexornot/netbranch/management/internals/server/config"
@@ -32,7 +33,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 var TurnTestHost = &config.Host{

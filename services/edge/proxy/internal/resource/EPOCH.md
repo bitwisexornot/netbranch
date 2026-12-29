@@ -89,7 +89,7 @@ do
     go test -c -mod=readonly -trimpath -p 8 \
       -o "/srv/qualification/${entry%%:*}.test" "./${entry#*:}"
 done
-install -m 0700 services/edge/proxy/tests/qualify-resource-guest.sh /srv/qualification/
+install -m 0700 tests/services/proxy/qualify-resource-guest.sh /srv/qualification/
 (cd /srv/qualification && sha256sum *.test qualify-resource-guest.sh > SHA256SUMS)
 ```
 

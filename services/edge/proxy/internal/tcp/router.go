@@ -13,10 +13,10 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/netrelay"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/accesslog"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/restrict"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/types"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util/netrelay"
 )
 
 // defaultDialTimeout is the fallback dial timeout when no per-route

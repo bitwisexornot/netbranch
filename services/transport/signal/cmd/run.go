@@ -27,13 +27,13 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/metrics"
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
 
-	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
-	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
 	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy"
 	wsproxyserver "github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy/server"
 	"github.com/bitwisexornot/netbranch/libraries/platform/version"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
+	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
+	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"

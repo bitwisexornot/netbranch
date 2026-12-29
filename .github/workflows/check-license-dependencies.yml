@@ -5,6 +5,11 @@ on:
     branches: [ main ]
     paths:
       - 'tests/layout.py'
+      - 'tests/integration/native/**'
+      - 'tests/labs/qemu/run.py'
+      - 'installers/**'
+      - 'examples/labs/qemu/**'
+      - '**/*.md'
       - 'go.mod'
       - 'go.sum'
       - '**/*.go'
@@ -15,6 +20,11 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - 'tests/layout.py'
+      - 'tests/integration/native/**'
+      - 'tests/labs/qemu/run.py'
+      - 'installers/**'
+      - 'examples/labs/qemu/**'
+      - '**/*.md'
       - 'go.mod'
       - 'go.sum'
       - '**/*.go'
@@ -37,7 +47,7 @@ jobs:
           persist-credentials: false
 
       - name: Check package ownership, internal imports and repository layout
-        run: python3 -IB tests/layout.py
+        run: make check-layout
 
   check-external-licenses:
     if: ${{ github.repository == 'bitwisexornot/netbranch' && (github.event_name == 'push' || github.event.pull_request.draft == false) }}
@@ -80,7 +90,9 @@ jobs:
               IMPORTERS=$(go list -json -deps ./... 2>/dev/null | jq -r "select(.Imports[]? == \"$package\") | .ImportPath")
 
               # Check if any importer falls outside the separately licensed service directories
-              BSD_IMPORTER=$(echo "$IMPORTERS" | grep -v "github.com/bitwisexornot/netbranch/\(management\|services/transport/signal\|services/transport/relay\|services/edge/proxy\|services/composition/combined\|tools/idp-migrate\)\(/\|$\)" | head -1)
+              BSD_IMPORTER=$(printf '%s\n' "$IMPORTERS" | awk '
+                !/^github[.]com\/bitwisexornot\/netbranch\/(management|services\/transport\/signal|services\/transport\/relay|services\/edge\/proxy|services\/composition\/combined|tools\/idp-migrate|tests\/services)(\/|$)/ {print; exit}
+              ')
 
               if [ -n "$BSD_IMPORTER" ]; then
                 echo "❌ $package ($license) is imported by BSD-licensed code: $BSD_IMPORTER"

@@ -1,3 +1,4 @@
+<!-- CONTRIBUTING.md|CONTRIBUTING.md|rev 5.0.1 -->
 # Contributing to NetBranch
 
 Use the [NetBranch fork](https://github.com/bitwisexornot/netbranch) for fork changes. NetBranch's upstream project maintains its own contribution and review process. Report upstream issues through that project.
@@ -17,14 +18,17 @@ This project and everyone participating in it are governed by the [Code of Condu
 | `services/composition/combined/` | Combined service composition |
 | `services/edge/proxy/` | Identity-aware reverse proxy |
 | `shared/` | Shared gRPC and HTTP contracts, clients and common helpers |
-| `retired/installers/_v4/` and `installers/packaging/` | Deployment and packaging integration |
+| `installers/` | Commissioning, native packages and release hooks |
+| `examples/`, `tests/labs/` | Settings, topologies, QEMU host driver and guest fixtures |
+| `libraries/`, `tools/` | Network and platform utilities, observability, security and PKI |
+| `docs/`, `retired/` | Active operations and qualification guides, then historical records |
 | `tests/integration/` | Fork's HA test coverage and native guest fixtures |
 
 ## Build and generate
 
-Use the toolchain named in `go.mod`, the system's compiler and an ABI compatible with the target. Follow the [native build guide](retired/releases/docs/BUILD_DEPLOY.md) to download the locked GitHub sources and compile production C, C++ and CGO at `-O2`. Use `-O1` for the named QEMU test fixtures below. Share a maximum of eight simultaneous build jobs.
+Use the toolchain named in `go.mod`, the system's compiler and an ABI compatible with the target. Run `make check-layout` first. Follow the [native build guide](installers/native/mesh/README.md) to prepare a verified Go module cache and compile production C, C++ and CGO at `-O2`. Use `-O1` for the named QEMU test fixtures below. Share a maximum of eight simultaneous build jobs.
 
-Build the Combined and client smoke artifacts on the host into a guest input directory.
+For optional Combined and client regression fixtures, build on the host into a guest input directory. These separate binaries do not form part of the 5.0 service packages.
 
 ```sh
 mkdir -p smoke-artifacts/bin
@@ -37,26 +41,28 @@ Use the recorded compiler paths and flags for qualified builds. For a protocol c
 
 ## Run tests in QEMU
 
-Use Debian 13 Trixie amd64 as the required execution environment. Record the exact image release and SHA-256 from the official image manifest, the guest kernel, the QEMU version and acceleration, and the hashes of the guest binaries. Provision the host with Python 3, QEMU system x86_64, `qemu-img`, OpenSSH client tools, and `cloud-localds` or `xorriso`. The base image must support cloud-init, SSH and Python 3. The combined smoke also needs the guest TUN device.
+Use Ubuntu 26.04 LTS amd64 by default. Verify Debian 13 Trixie amd64 separately for compatibility. Record the exact image release and SHA-256 from the official image manifest, the guest kernel, the QEMU version and acceleration, and the hashes of the guest binaries. Provision the host with Python 3, QEMU system x86_64, `qemu-img`, OpenSSH client tools, and `cloud-localds` or `xorriso`. The base image must support cloud-init, SSH and Python 3. The combined smoke also needs the guest TUN device.
 
-Prepare the guest fixture from the repository root and run the harness self-check.
+Follow the [one- and two-node lab guide](tests/labs/README.md) for image tools and package prerequisites. Run the commissioning plan matrix first. Use new output directories outside the checkout.
 
 ```sh
-mkdir -p smoke-artifacts/guest
-cp tests/labs/guest/stage01.py smoke-artifacts/guest/
-python3 tests/labs/qemu/run.py \
-  --image /verified/debian-13-genericcloud-amd64.qcow2 \
-  --image-sha256 REPLACE_WITH_LOCKED_IMAGE_SHA256 \
-  --topology examples/labs/qemu/self-check.example.json \
-  --artifacts smoke-artifacts \
-  --output /new/self-check-evidence
+stage=/srv/lab/netbranch-stage
+mkdir -m 0700 "$stage"
+cp installers/install tests/installers/guest.py "$stage/"
+python3 -IB tests/labs/qemu/run.py \
+  --image /verified/ubuntu-26.04-server-cloudimg-amd64.img \
+  --image-sha256 "$(awk 'length($1)==64 {print $1}' tests/labs/qemu/ubuntu26-amd64.image.sha256)" \
+  --topology examples/labs/qemu/installer-plans.json \
+  --artifacts "$stage" --output /srv/lab/plan-evidence
 ```
 
-Replace the image, digest and evidence paths with their real values before running. The runner creates disposable guests, consumes local guest artifacts and writes evidence into a new output directory. Use the checked-in [guest fixture instructions](tests/labs/guest/README.md) for the combined smoke and its file-backed configuration. The smoke validates a single-node native loopback deployment. Use the other guest fixtures for cross-replica HA, external PostgreSQL and Redis, public edge routing, and rolling upgrades.
+Use the [installer cases](tests/installers/README.md) for package, service and resolver checks. See the [guest fixture guide](tests/labs/guest/README.md) for HA, external stores and numbered regression stages. Historical identity fixtures do not establish current 5.0 support.
 
 Run project test executables inside these guests. For a unit package with no fixture setup, it is permissible to compile the test binary on the host and give it to the guest runner. Record GitHub's static metadata checks and QEMU results in separate evidence rows. Reviewers schedule project tests by invoking the QEMU entry point on a reviewer-controlled host.
 
 ## Native packaging
+
+Use `make build-native OUTPUT=/absolute/empty-output` to build the six packages and the installer. Inspect the [native report](tests/integration/native/README.md) and verify the signed or independently pinned manifest before installing.
 
 The GoReleaser definitions retain local native builds, archives and package
 recipes. Build a local release snapshot with one GoReleaser build job at a time and up to eight Go compiler jobs. Use the

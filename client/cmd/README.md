@@ -1,4 +1,14 @@
+<!-- README.md|client/cmd/README.md|rev 1.0.0 -->
 # Adding CLI commands, flags and environment variables
+
+For packaged endpoints start with [mesh-agent](mesh-agent/) for station,
+human and machine modes or [mesh-role](mesh-role/) for mobile, device
+management and fleet services. [signer](signer/) holds separate key,
+artifact and revocation commands. The [5.0 installer](../../installers/README.md)
+takes a protected TOML file. Its runtime settings and private inputs stay
+in files. The flag and environment variable conventions below describe
+the standalone client and daemon only.
+
 
 New CLI or service flags are a high-risk area. The following sections provide a guide for developers adding CLI commands, flags, and environment variables on the daemon or client side.
 

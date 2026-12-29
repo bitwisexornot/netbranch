@@ -11,9 +11,9 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/metrics/metricstest"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/peer"
+	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 )
 
 // brokenStream fails every Send, as a peer stream whose transport broke does.

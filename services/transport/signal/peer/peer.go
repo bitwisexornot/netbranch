@@ -11,8 +11,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
-	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/metrics"
+	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 )
 
 const (

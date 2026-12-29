@@ -1,4 +1,12 @@
+<!-- README.md|docs/reference/agent-networks/README.md|rev 1.0.0 -->
 # Agent Networks — architecture documentation
+
+This architecture reference covers the upstream agent and proxy features.
+[overview](overview/README.md) explains the use cases and [modules](modules/)
+describes the individual middleware and management components. The
+[5.0 network profiles](../../../README.md#choose-the-network-profile)
+are commissioned separately.
+
 
 A self-contained set of documents describing the agent-networks feature:
 an LLM-aware reverse-proxy middleware system plus account-level controls

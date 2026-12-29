@@ -16,13 +16,13 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/auth"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/middleware"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/middleware/bodytap"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/roundtrip"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/types"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/web"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 type ReverseProxy struct {

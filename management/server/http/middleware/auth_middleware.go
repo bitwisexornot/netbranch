@@ -15,6 +15,7 @@ import (
 
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	serverauth "github.com/bitwisexornot/netbranch/management/server/auth"
 	nbcontext "github.com/bitwisexornot/netbranch/management/server/context"
 	"github.com/bitwisexornot/netbranch/management/server/http/middleware/bypass"
@@ -23,7 +24,6 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/management/http/util"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 type EnsureAccountFunc func(ctx context.Context, userAuth auth.UserAuth) (string, string, error)

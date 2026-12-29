@@ -18,9 +18,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
 	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
 )
 
 // recordingSignalServer is a real Signal that also records the metadata of every call, as a

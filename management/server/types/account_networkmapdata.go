@@ -4,6 +4,7 @@ import (
 	"github.com/miekg/dns"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	proxydomain "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/zones"
@@ -12,7 +13,6 @@ import (
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/posture"
-	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 )

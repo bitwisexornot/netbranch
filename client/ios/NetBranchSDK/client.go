@@ -32,10 +32,10 @@ import (
 	"github.com/bitwisexornot/netbranch/client/netevents"
 	"github.com/bitwisexornot/netbranch/client/ssh"
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/libraries/observability/formatter"
 	"github.com/bitwisexornot/netbranch/libraries/network/route"
-	"github.com/bitwisexornot/netbranch/shared/management/domain"
+	"github.com/bitwisexornot/netbranch/libraries/observability/formatter"
 	types "github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
+	"github.com/bitwisexornot/netbranch/shared/management/domain"
 )
 
 // AnonymizeLevelDefault and AnonymizeLevelStrict are the accepted

@@ -2,5 +2,5 @@
 default_license = "BSD-3-Clause"
 
 [[files]]
-paths = ["management/", "services/transport/signal/", "services/transport/relay/", "services/composition/combined/", "services/edge/proxy/", "tools/idp-migrate/", "examples/composition/", "examples/proxy/", "examples/management/"]
+paths = ["management/", "services/transport/signal/", "services/transport/relay/", "services/composition/combined/", "services/edge/proxy/", "tools/idp-migrate/", "examples/composition/", "examples/proxy/", "examples/management/", "tests/services/"]
 license = "AGPL-3.0-only"

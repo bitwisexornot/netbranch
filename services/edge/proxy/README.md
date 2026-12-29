@@ -2,6 +2,17 @@
 
 # Private resources and reverse proxy
 
+[cmd](cmd/) starts the proxy. [auth](auth/) defines common authentication
+values, [backend](backend/README.md) connects to upstream services and
+[internal](internal/) implements authorization, resource handling and
+request middleware. [web](web/) contains the user interface, its build
+and embedded assets. Run standalone scenarios from [tests/services/proxy](../../../tests/services/proxy/).
+
+This service has a separate lifecycle. The older setup sequence below
+describes its own service profiles. Do not use an archived installer on
+a [5.0 mesh host](../../../installers/README.md).
+
+
 Use this fork's Management, proxy and client together. Old tunnel-only authorization RPCs cannot commission the new listener. Keep older interactive applications offline until approved. Removing their sign-in rules can expose public services. The Dashboard does not publish applications or forward resource credentials. Browser SSH and VNC use the separate [host access](../../../retired/releases/docs/Host_Access.md) workflow. Browser RDP, legacy callbacks and interactive application sessions remain closed.
 
 ## Private HTTP requests

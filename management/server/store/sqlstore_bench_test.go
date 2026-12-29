@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	nbdb "github.com/bitwisexornot/netbranch/management/internals/shared/db"
@@ -30,7 +31,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/posture"
 	"github.com/bitwisexornot/netbranch/management/server/testutil"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 )
 

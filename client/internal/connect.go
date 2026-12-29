@@ -49,14 +49,14 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ssh"
 	sshconfig "github.com/bitwisexornot/netbranch/client/ssh/config"
 	"github.com/bitwisexornot/netbranch/client/system"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/shared/machine"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/hmac"
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 	signal "github.com/bitwisexornot/netbranch/shared/signal/client"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
-	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // androidRunOverride is set on Android to inject mobile dependencies

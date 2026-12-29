@@ -20,6 +20,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/bitwisexornot/netbranch/libraries/observability/formatter/hook"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 	agentnetworkpricing "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/pricing"
 	"github.com/bitwisexornot/netbranch/management/internals/server"
 	nbconfig "github.com/bitwisexornot/netbranch/management/internals/server/config"
@@ -27,8 +29,6 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/legacyha"
 	nbdomain "github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/grpc"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 var newServer = func(cfg *server.Config) server.Server {

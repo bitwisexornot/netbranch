@@ -7,11 +7,11 @@ import (
 
 	"github.com/rs/xid"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/util"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	nbDomain "github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
 )

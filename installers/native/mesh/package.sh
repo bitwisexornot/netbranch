@@ -96,6 +96,6 @@ CONTROL
     # Compute from the final immutable paths only. Do not hash the open manifest.
     (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$out/$role.sha256"
     install -m 0644 "$out/$role.sha256" "$root/usr/share/doc/$role/SHA256SUMS"
-    dpkg-deb --root-owner-group --threads-max=4 -Zxz --build "$root" "$out/${role}_${version}_amd64.deb"
+    dpkg-deb --root-owner-group --threads-max=2 -Zzstd -z3 --build "$root" "$out/${role}_${version}_amd64.deb"
     dpkg-deb --contents "$out/${role}_${version}_amd64.deb" > "$out/$role.contents"
 done

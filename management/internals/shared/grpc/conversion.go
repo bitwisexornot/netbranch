@@ -7,8 +7,8 @@ import (
 
 	"time"
 
-	"github.com/hashicorp/go-version"
 	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
+	"github.com/hashicorp/go-version"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	integrationsConfig "github.com/bitwisexornot/netbranch/management/internals/integrations/config"

@@ -10,8 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
+	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 )
 
 // TestVLLMProvider proves the proxy supports a self-hosted vLLM backend. vLLM is

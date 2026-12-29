@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
+	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 )
 
 // TestSettingsBootstrapValidatesProxyCluster covers the bootstrap-time check

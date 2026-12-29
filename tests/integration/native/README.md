@@ -1,11 +1,11 @@
 <!-- README.md|tests/integration/native/README.md|rev 5.0.1 -->
 
-# Two native builds on Debian 13 amd64
+# Native packages and contracts on amd64
 
 Run the host build twice in separate source and output directories. Keep
 each build where it was created. GNU ld writes absolute object and output
-names into the map. Use Go 1.26.12, Debian GCC 14 and a verified module
-cache prepared as documented in `retired/installers/_v4/native`. Keep all
+names into the map. Use Go 1.26.12 and GCC 15 on Ubuntu 26.04 LTS or GCC 14 on Debian 13.
+Prepare a verified module cache using the [native guide](../../../installers/native/mesh/README.md). Keep all
 product execution in isolated full-system guests. The following example
 uses Bash, an existing workspace and two matching clean source trees.
 

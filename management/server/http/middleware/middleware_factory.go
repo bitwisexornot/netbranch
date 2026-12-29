@@ -1,12 +1,12 @@
 package middleware
 
 import (
-	"github.com/gorilla/mux"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/management/server/account"
 	"github.com/bitwisexornot/netbranch/management/server/auth"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
+	"github.com/gorilla/mux"
 	"github.com/rs/cors"
 	log "github.com/sirupsen/logrus"
 )

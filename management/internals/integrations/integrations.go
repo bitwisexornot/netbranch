@@ -6,8 +6,8 @@ import (
 
 	"github.com/gorilla/mux"
 
-	"github.com/bitwisexornot/netbranch/management/internals/modules/peers"
 	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
+	"github.com/bitwisexornot/netbranch/management/internals/modules/peers"
 
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/otel/metric"

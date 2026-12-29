@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/management/server/issuerstate/transport"
 	"github.com/bitwisexornot/netbranch/management/server/mcptrust"
-	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/gorilla/mux"
 )
 

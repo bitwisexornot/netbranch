@@ -1,4 +1,8 @@
+<!-- README.md|docs/reference/agent-networks/overview/README.md|rev 1.0.0 -->
 # NetBird Agent Network
+
+This upstream overview provides background for the [Agent Networks reference](../README.md). See the [NetBranch installation guide](../../../../installers/README.md) for supported host roles.
+
 
 Agent Network is NetBird's access control layer for AI agents and the people who run them. 
 It gives every agent a real identity, tied to an identity provider (IdP), and governs what it can reach: LLM APIs and 

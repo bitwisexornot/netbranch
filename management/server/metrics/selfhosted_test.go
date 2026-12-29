@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
@@ -13,7 +14,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/posture"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type mockDatasource struct{}

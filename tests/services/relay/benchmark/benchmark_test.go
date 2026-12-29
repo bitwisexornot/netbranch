@@ -14,11 +14,11 @@ import (
 	"github.com/pion/turn/v4"
 
 	"github.com/bitwisexornot/netbranch/client/iface"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/allow"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/hmac"
 	"github.com/bitwisexornot/netbranch/shared/relay/client"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 var (

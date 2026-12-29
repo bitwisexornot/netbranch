@@ -11,12 +11,12 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	nberrors "github.com/bitwisexornot/netbranch/client/errors"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/protocol"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/server/listener"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/server/listener/quic"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/server/listener/ws"
 	quictls "github.com/bitwisexornot/netbranch/shared/relay/tls"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 // ListenerConfig is the configuration for the listener.

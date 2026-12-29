@@ -14,8 +14,8 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
+	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 )
 
 // per1k is a model's published USD rates per 1k tokens. read is the prompt-cache read rate

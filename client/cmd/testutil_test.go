@@ -27,6 +27,7 @@ import (
 
 	clientProto "github.com/bitwisexornot/netbranch/client/proto"
 	client "github.com/bitwisexornot/netbranch/client/server"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/management/internals/server/config"
 	mgmt "github.com/bitwisexornot/netbranch/management/server"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
@@ -36,10 +37,9 @@ import (
 	nbstore "github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/management/server/types"
+	sig "github.com/bitwisexornot/netbranch/services/transport/signal/server"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	sig "github.com/bitwisexornot/netbranch/services/transport/signal/server"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func startTestingServices(t *testing.T) string {

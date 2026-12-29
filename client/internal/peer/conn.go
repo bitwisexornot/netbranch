@@ -28,8 +28,8 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/rosenpass"
 	"github.com/bitwisexornot/netbranch/client/internal/stdnet"
 	"github.com/bitwisexornot/netbranch/client/netevents"
-	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 	"github.com/bitwisexornot/netbranch/libraries/network/route"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 )
 

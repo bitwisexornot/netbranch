@@ -18,10 +18,10 @@ import (
 	"gorm.io/gorm/clause"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	agentNetworkTypes "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/types"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 )
 

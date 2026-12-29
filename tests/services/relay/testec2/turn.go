@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/services/transport/relay/testec2/tun"
+	"github.com/bitwisexornot/netbranch/tests/services/relay/testec2/tun"
 
 	log "github.com/sirupsen/logrus"
 )

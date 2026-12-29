@@ -1,4 +1,5 @@
-# ubuntu26-amd64.image.sha256 | rev 1.0.0
-# https://cloud-images.ubuntu.com/releases/resolute/release-20261129/ubuntu-26.04-server-cloudimg-amd64.img
+# ubuntu26-amd64.image.sha256|tests/labs/qemu/ubuntu26-amd64.image.sha256|rev 1.1.0
+# https://cloud-images.ubuntu.com/releases/resolute/release-20261212/ubuntu-26.04-server-cloudimg-amd64.img
 # SHA256SUMS signed by Ubuntu cloud image key D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81
-28e6cfe70a195c262710462f8047639f7948b48adcb4a3f1417fe1a53850ab6d  ubuntu-26.04-server-cloudimg-amd64.img
+# SHA256SUMS digest 28eace5c44102dd36995c5c503bac9e9b4fc7d2bfc5810076e4fdedd559d6669
+3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0  ubuntu-26.04-server-cloudimg-amd64.img

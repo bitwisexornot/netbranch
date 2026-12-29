@@ -14,9 +14,9 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
-	mgmtgrpc "github.com/bitwisexornot/netbranch/management/internals/shared/grpc"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork"
 	agentNetworkTypes "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/types"
+	mgmtgrpc "github.com/bitwisexornot/netbranch/management/internals/shared/grpc"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	nbtypes "github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/middleware"

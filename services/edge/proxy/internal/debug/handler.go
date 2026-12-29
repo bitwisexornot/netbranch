@@ -24,10 +24,10 @@ import (
 
 	nbembed "github.com/bitwisexornot/netbranch/client/embed"
 	nbstatus "github.com/bitwisexornot/netbranch/client/status"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/health"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/roundtrip"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/types"
-	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 //go:embed templates/*.html

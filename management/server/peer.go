@@ -30,13 +30,13 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
 	"github.com/bitwisexornot/netbranch/management/server/affectedpeers"
 	"github.com/bitwisexornot/netbranch/management/server/authority"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
-	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 type peerExpirationReason string

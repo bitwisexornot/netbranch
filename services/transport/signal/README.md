@@ -1,9 +1,14 @@
 <!-- README.md|services/transport/signal/README.md|rev 4.0.0 -->
 
-# netbranch Signal Server
+# NetBranch Signal server
 
-This is a netbranch signal-exchange server and client library to exchange
-connection information between netbranch peers
+[cmd](cmd/) starts the service, [server](server/) accepts signaling
+sessions and [peer](peer/) holds peer state. [dispatcher](dispatcher/)
+forwards messages and carries separate license terms. [metrics](metrics/)
+provides instrumentation. The client lives under [shared/signal](../../../shared/signal/).
+The optional Signal build has its own configuration and is outside the six
+[mesh packages](../../../installers/README.md).
+
 
 ## Command Options
 

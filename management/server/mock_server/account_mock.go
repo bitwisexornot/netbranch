@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	"github.com/bitwisexornot/netbranch/management/server/account"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
@@ -22,7 +23,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/management/server/users"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 )

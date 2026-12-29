@@ -7,8 +7,8 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/bitwisexornot/netbranch/client/embed"
-	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/acme"
 	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
+	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/acme"
 )
 
 // Config bundles every knob the proxy reads at construction time. It mirrors

@@ -13,10 +13,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/auth"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/types"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 const (

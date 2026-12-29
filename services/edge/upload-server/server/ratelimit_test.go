@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/bitwisexornot/netbranch/shared/ratelimit"
 	"github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
+	"github.com/bitwisexornot/netbranch/shared/ratelimit"
 )
 
 func newTestRateLimiter(t *testing.T) *ratelimit.APIRateLimiter {

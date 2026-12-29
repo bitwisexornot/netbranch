@@ -9,7 +9,7 @@ cache. Obtain the listed module@version sources through the approved build
 cache process, retaining source licenses. archive_h1 and go_mod_h1 are the
 expected go.sum values. Archive presence alone does not verify its contents.
 Rerun until complete, then build in new roots with --transport-checks using
-retired/installers/_v4/native/build.sh. The preflight never builds or runs a
+installers/native/build.sh. The preflight never builds or runs a
 product and cannot establish successful compilation or license coverage.
 """
 import base64

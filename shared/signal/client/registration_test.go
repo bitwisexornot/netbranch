@@ -12,8 +12,8 @@ import (
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 	"google.golang.org/grpc/metadata"
 
-	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
+	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
 )
 
 // stallingSignalServer holds the first ConnectStream open without ever sending

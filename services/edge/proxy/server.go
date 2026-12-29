@@ -44,6 +44,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/bitwisexornot/netbranch/client/embed"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/embeddedroots"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/accesslog"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/acme"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/auth"
@@ -69,8 +71,6 @@ import (
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/web"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util/embeddedroots"
 )
 
 // portRouter bundles a per-port Router with its listener and cancel func.

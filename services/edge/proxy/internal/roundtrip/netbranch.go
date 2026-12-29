@@ -23,9 +23,9 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/embed"
 	nberrors "github.com/bitwisexornot/netbranch/client/errors"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/services/edge/proxy/internal/types"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 const deviceNamePrefix = "ingress-proxy-"

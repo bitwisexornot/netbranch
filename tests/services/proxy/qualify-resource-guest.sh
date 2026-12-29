@@ -1,5 +1,5 @@
 #!/bin/bash
-# qualify-resource-guest.sh|services/edge/proxy/tests/qualify-resource-guest.sh|rev 4.0.0
+# qualify-resource-guest.sh|tests/services/proxy/qualify-resource-guest.sh|rev 4.0.0
 # Install reviewed, host-built test executables in an isolated Debian 13 guest.
 set -euo pipefail
 umask 077

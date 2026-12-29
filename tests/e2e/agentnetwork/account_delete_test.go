@@ -13,8 +13,8 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
+	"github.com/bitwisexornot/netbranch/tests/e2e/harness"
 )
 
 // accountDeleteModel is a made-up model id the provider enumerates and prices,

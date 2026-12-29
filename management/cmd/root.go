@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	nbconfig "github.com/bitwisexornot/netbranch/management/internals/server/config"
 	"github.com/bitwisexornot/netbranch/libraries/platform/version"
+	nbconfig "github.com/bitwisexornot/netbranch/management/internals/server/config"
 )
 
 const (

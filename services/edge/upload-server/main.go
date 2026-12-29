@@ -5,8 +5,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/bitwisexornot/netbranch/services/edge/upload-server/server"
 	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/services/edge/upload-server/server"
 )
 
 func main() {

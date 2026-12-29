@@ -23,10 +23,10 @@ import (
 
 	nbgrpc "github.com/bitwisexornot/netbranch/client/grpc"
 	"github.com/bitwisexornot/netbranch/client/netevents"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy"
 	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/shared/management/client"
 	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy"
 )
 
 const (

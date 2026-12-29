@@ -14,6 +14,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	proxydomain "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
@@ -22,7 +23,6 @@ import (
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/posture"
 	"github.com/bitwisexornot/netbranch/management/server/util"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"

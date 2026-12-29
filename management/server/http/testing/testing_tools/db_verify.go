@@ -8,13 +8,13 @@ import (
 	"gorm.io/gorm"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 // GetDB extracts the *gorm.DB from a store.Store (must be *SqlStore).

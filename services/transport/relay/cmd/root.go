@@ -19,6 +19,9 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/stun"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/healthcheck"
 	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
@@ -26,9 +29,6 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/metrics"
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth"
-	"github.com/bitwisexornot/netbranch/libraries/network/stun"
-	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 type Config struct {

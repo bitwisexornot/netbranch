@@ -2,6 +2,7 @@
 """Read-only checks for local imports, source boundaries, links and lab topology."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -14,7 +15,7 @@ RESTRICTED = (
     "management/", "services/composition/combined/", "services/edge/proxy/",
     "services/transport/relay/", "services/transport/signal/", "tools/idp-migrate/",
 )
-IMPORT = re.compile(r'^\s*(?:import\s+)?(?:\w+\s+|[.]\s+)?["`]'+ re.escape(MODULE) + r'([^"`]+)["`]', re.M)
+IMPORT = re.compile(r'^\s*(?:import\s+)?(?:\w+\s+|[.]\s+)?["`]' + re.escape(MODULE) + r'([^"`]+)["`]', re.M)
 
 
 def imports(paths, errors):
@@ -66,14 +67,19 @@ def contracts(errors):
         errors.append('unexpected platform contract')
     runner = runpy.run_path(str(ROOT / "tests/labs/qemu/run.py"))
     plans = sorted((ROOT / "examples/labs/qemu").glob("*.json"))
+    if not plans or not any(p.name == "installer-packages-pair.json" for p in plans):
+        errors.append("missing installer QEMU topologies")
     for path in plans:
         runner["load_topology"](path)
     print(f"Inspected package roster, retained generator inputs and {len(plans)} QEMU topologies")
 
 
 def main():
-    files = [p for p in ROOT.rglob("*") if p.relative_to(ROOT).parts[0] not in
-             {".git", "retired", "vendor"} and p.is_file()]
+    files = []
+    for directory, dirs, names in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in {".git", "vendor", "node_modules", "__pycache__"}
+                   and not (Path(directory) == ROOT and d == "retired")]
+        files.extend(Path(directory) / name for name in names)
     errors = []
     imports([p for p in files if p.suffix == ".go"], errors)
     links([p for p in files if p.suffix.lower() == ".md"], errors)

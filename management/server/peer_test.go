@@ -63,6 +63,7 @@ import (
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
 	"github.com/bitwisexornot/netbranch/management/server/geolocation"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
@@ -70,7 +71,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/management/server/testutil"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"

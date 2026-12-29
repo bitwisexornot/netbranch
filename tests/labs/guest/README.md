@@ -1,7 +1,16 @@
 <!-- tests/labs/guest/README.md | rev 1.0.0 -->
 # Guest smoke checks and version evidence
 
-For dependency and native installer qualification, see [Native installer fixtures](STAGE03.md).
+For Ubuntu 26.04 and Debian 13 commissioning, see the [5.0 installer suite](../../installers/README.md). The [numbered installer fixtures](STAGE03.md) cover earlier deployments.
+
+| Directory | Fixture |
+| --- | --- |
+| `ha_lease`, `managementha`, `signalha` | Lease, Management and Signal replica exercises. |
+| `revisionpeer` | Peer behavior under the revision identity fixture. |
+| `transport`, `turnprobe` | Transport and TURN checks. |
+| `stage06standalone`, `stage07proxy` | Targeted standalone and proxy checks for the numbered stages. |
+
+The Python controllers, shell helpers and `STAGE*.md` files in this directory describe setup and assertions for each scenario. The [revision guide](revision.md) identifies its own inputs.
 
 Run these commands through [`../qemu`](../qemu) in disposable Debian 13 QEMU guests. They require Python 3.13, a root-owned guest marker created by the harness, and root inside the guest. The product smoke also needs a kernel providing `/dev/net/tun` and native Management/Signal and client binaries compiled on the host from the same fork revision.
 

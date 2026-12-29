@@ -1,6 +1,9 @@
 <!-- README.md | client/link/README.md | rev 1.0.0 -->
 # nblink
 
+[cmd/nblink](cmd/nblink/) provides the command entry point. The Go package here parses and checks local forwarding rules.
+
+
 Only local configuration checks are available in this build. Link has no approved interactive audience or machine credential. Starting an overlay session fails before network access. Do not supply a setup key, password, portal token or another client’s profile.
 
 ```sh

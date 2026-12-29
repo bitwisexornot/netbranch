@@ -18,6 +18,8 @@ network options. The package commands below describe manual provisioning.
 | `role.*` | Instantiate the three local service units and their lifecycle hooks. |
 | `request.mk`, `request.cpp` | Build the endpoint request utility using the separately scoped certificate helpers. |
 
+The host uses dpkg-deb with Zstandard level 3 and two compression threads. Both target distributions support this package format.
+
 This builder stages six Debian packages. The coordinator package supplies
 the HTTPS Site Manager, CLI, readers and schema installer. A separate station
 utility creates a local machine key and CSR and verifies the returned leaf.

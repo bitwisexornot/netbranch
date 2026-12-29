@@ -23,9 +23,9 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ssh/detection"
 	"github.com/bitwisexornot/netbranch/shared/auth/jwt"
 
-	sshauth "github.com/bitwisexornot/netbranch/shared/sessionauth"
 	"github.com/bitwisexornot/netbranch/libraries/platform/util/netrelay"
 	"github.com/bitwisexornot/netbranch/libraries/platform/version"
+	sshauth "github.com/bitwisexornot/netbranch/shared/sessionauth"
 )
 
 // DefaultSSHPort is the default SSH port of the NetBranch's embedded SSH server

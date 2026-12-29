@@ -7,8 +7,8 @@ import (
 	"hash/crc32"
 	"time"
 
-	b "github.com/hashicorp/go-secure-stdlib/base62"
 	"github.com/bitwisexornot/netbranch/management/server/util"
+	b "github.com/hashicorp/go-secure-stdlib/base62"
 	"github.com/rs/xid"
 
 	"github.com/bitwisexornot/netbranch/libraries/platform/base62"

@@ -1,7 +1,16 @@
 <!-- README.md|tests/integration/README.md|rev 0.2.0 -->
 # Native integration and QEMU tests
 
-Run tests in disposable full-system QEMU guests. Use the [Debian 13 Trixie amd64 HA and donor fixtures](../labs/guest/STAGE08.md) and [qualification evidence](../../retired/qualification/ha-parity/stage08-evidence.md) to select the test case. The remote TLS fixture uses Ubuntu 26.04 for NetBird and a separate Debian 13 guest for PostgreSQL. Build runnable artifacts on the host with the Go toolchain in `go.mod` and the standard system compiler. Use `-O1` for the listed test fixture builds, keep the aggregate compile budget at eight jobs, and retain Go's standard optimizer. Use the [native release build instructions](../../retired/releases/docs/BUILD_DEPLOY.md) for production. Record actual compiler paths, flags, source revisions and artifact hashes. [Ubuntu installer and remote PostgreSQL TLS](../../retired/qualification/ha-parity/ubuntu-remote-postgresql-tls.md)
+Run the [5.0 installer suite](../installers/README.md) in fresh Ubuntu 26.04 LTS amd64 guests. Repeat on Debian 13 Trixie for compatibility. See [QEMU setup](../labs/README.md) and [qualification records](../../docs/qualification/README.md).
+
+- [native](native/README.md) contains the package inventory, two-build comparison, transport checks, generator pins and contract verification.
+- [management](management/) contains the database integration cases and their test data.
+
+Compile on the host using the toolchain in `go.mod` and a compatible system compiler. Use `-O1` for the fixture builds below and `-O2` for production. Limit all concurrent compilation to eight jobs combined. Preserve Go optimization. Record compiler paths, flags, revision, guest image identity and artifact hashes.
+
+## Earlier HA and donor scenarios
+
+The remaining examples target [Debian 13 HA and donor fixtures](../labs/guest/STAGE08.md) and their [original results](../../retired/qualification/ha-parity/stage08-evidence.md). The [remote TLS exercise](../../retired/qualification/ha-parity/ubuntu-remote-postgresql-tls.md) uses separate Ubuntu and Debian guests. Use the documented historical revision where a retired installer or local identity provider was required.
 
 ## Prepare the host and image
 
@@ -48,7 +57,7 @@ python3 tests/labs/qemu/run.py \
 
 Choose a fresh output path outside the artifact directory. `--accel tcg` explicitly selects software emulation. The self-check exercises the guest guard, readiness, controlled fixture failure, recovery and cleanup. Use `two-node.example.json` for the same checks on two guests plus private-link connectivity. Set distinct node SSH ports and a distinct peer-link port if the example ports are in use. The runner binds its control and peer-link ports to loopback and disables guest Internet egress. Use the [two-guest HA topology](../../examples/labs/qemu/stage08-ha.example.json) for live HA service and client assertions.
 
-For the combined application smoke, use `qemu/smoke.example.json` as the topology and the guest's `smoke.json` for product paths and listener ports. This test starts a native loopback instance backed by SQLite and exercises the management API, embedded OIDC, setup-key creation, client enrollment and management/signal sync. See the [guest fixtures](../labs/guest/README.md) for the case details.
+The [Combined smoke](../../examples/labs/qemu/smoke.example.json) used embedded OIDC, setup keys and SQLite. Its historical identity path is disabled. Use the [current guest fixtures](../labs/guest/README.md) for revision and issuer coverage.
 
 Topology files contain one or two named nodes and an ordered list of actions. Each action specifies an argv array, one node, and an optional `timeout_seconds`. Actions run from the guest input tree and stop at the first failure. The two-node examples use a private, point-to-point subnet. Pass `--peer-image` and `--peer-image-sha256` to select a different image for the second node, and `--peer-artifacts` to give the second node a separate input tree. Use the [two-guest HA topology](../../examples/labs/qemu/stage08-ha.example.json) for independently stoppable application services or the [mixed Ubuntu and Debian topology](../../examples/labs/qemu/ubuntu-remote-postgresql-tls.example.json) for remote PostgreSQL. Use `--redact-from` with a protected local file containing any additional literal fixture values that need removal from evidence. Prefer emitting purpose-built, sanitized JSON from guest fixtures.
 

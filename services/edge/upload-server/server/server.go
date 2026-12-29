@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 
-	"github.com/bitwisexornot/netbranch/shared/ratelimit"
 	"github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
+	"github.com/bitwisexornot/netbranch/shared/ratelimit"
 )
 
 const (

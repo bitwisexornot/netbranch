@@ -45,7 +45,7 @@ native=installers/native/mesh
     find management/server/mesh management/tools/mesh shared/mesh "$native" \
         client/cmd/mesh-agent client/cmd/mesh-role client/internal/{meshagent,leaseguard,routemanager/routed} \
         libraries/platform/version shared/{leasewindow,management/endpoint,management/networkmap/routed,management/proto} -type f -print0
-    printf '%s\0' go.mod go.sum tools/pki/nb-cert/Makefile tools/pki/nb-cert/vault.hpp tools/pki/nb-cert/pki.hpp installers/native/build.sh installers/install installers/native/sources.lock.json LICENSE management/LICENSE
+    printf '%s\0' go.mod go.sum tools/pki/nb-cert/Makefile tools/pki/nb-cert/vault.hpp tools/pki/nb-cert/pki.hpp installers/native/build.sh installers/install installers/README.md installers/native/sources.lock.json LICENSE management/LICENSE
 } | LC_ALL=C sort -z | xargs -0 sha256sum > "$out/SOURCES.sha256"
 # The offline cache must cover every selected module. Do not download in tests.
 packages=(./management/tools/mesh ./client/cmd/mesh-agent ./client/cmd/mesh-role)

@@ -22,6 +22,9 @@ import (
 	"golang.org/x/net/http2/h2c" //nolint:staticcheck
 	"google.golang.org/grpc"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy"
+	wsproxyserver "github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy/server"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	nbconfig "github.com/bitwisexornot/netbranch/management/internals/server/config"
 	"github.com/bitwisexornot/netbranch/management/server/geolocation"
@@ -30,9 +33,6 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/distributed"
 	"github.com/bitwisexornot/netbranch/shared/lifecycle"
 	"github.com/bitwisexornot/netbranch/shared/profiling"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy"
-	wsproxyserver "github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy/server"
-	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 const (

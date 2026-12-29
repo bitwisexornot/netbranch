@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
 
-	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 	"github.com/bitwisexornot/netbranch/services/transport/signal/peer"
+	"github.com/bitwisexornot/netbranch/shared/signal/proto"
 )
 
 // concurrencyCheckStream records the maximum number of Send calls in flight at

@@ -15,13 +15,13 @@ import (
 	"go.uber.org/mock/gomock"
 
 	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/peers"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/peers/ephemeral"
 	nbAccount "github.com/bitwisexornot/netbranch/management/server/account"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type MockStore struct {

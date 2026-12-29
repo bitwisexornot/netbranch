@@ -17,12 +17,12 @@ import (
 
 	"github.com/bitwisexornot/netbranch/services/transport/signal/dispatcher"
 
+	"github.com/bitwisexornot/netbranch/services/transport/signal/metrics"
+	"github.com/bitwisexornot/netbranch/services/transport/signal/peer"
 	"github.com/bitwisexornot/netbranch/shared/distributed"
 	"github.com/bitwisexornot/netbranch/shared/lifecycle"
 	"github.com/bitwisexornot/netbranch/shared/profiling"
 	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/services/transport/signal/metrics"
-	"github.com/bitwisexornot/netbranch/services/transport/signal/peer"
 )
 
 const (

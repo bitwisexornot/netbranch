@@ -10,10 +10,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.uber.org/mock/gomock"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/assert"
+	"go.uber.org/mock/gomock"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	nbcontext "github.com/bitwisexornot/netbranch/management/server/context"
 	"github.com/bitwisexornot/netbranch/management/server/geolocation"
 	"github.com/bitwisexornot/netbranch/management/server/mock_server"
@@ -23,7 +24,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/shared/auth"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
-	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func initGeolocationTestData(t *testing.T) *geolocationsHandler {

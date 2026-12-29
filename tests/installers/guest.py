@@ -1,4 +1,4 @@
-# guest.py|tests/installers/guest.py|rev 5.0.0
+# guest.py|tests/installers/guest.py|rev 5.0.2
 """QEMU-only checks. Package mode requires a fresh disposable systemd guest."""
 import argparse
 import base64
@@ -57,6 +57,39 @@ def cli(install, phase, config=None, error=None):
     return proc.stdout
 
 
+def profile_check(module, settings):
+    # Cross-check commissioning intent without creating a peer or a database.
+    role = settings["role"]
+    if role in ("station-csr", "device-manager", "fleet-updater", "mobile-client"):
+        return
+    ha = settings["network"] != "single"
+    origins = ["https://a.example.invalid"]
+    if ha:
+        origins.append("https://b.example.invalid")
+    profile = dict(contract="netbranch-5.0", schema_version=5, ha=ha, origins=origins)
+    if role == "coordinator":
+        profile.update(member_origin=origins[-1] if settings["network"] == "ha-b" else origins[0])
+        if ha:
+            profile.update(redis_url_file="/root/redis", redis_ca_file="/root/redis-ca")
+        if settings["topology"] == "mesh":
+            profile.update(topology_key_file="/root/signing-key", topology_key_sha256="a" * 64)
+    else:
+        profile.update(role=role)
+    module["validate"](settings, profile)
+    wrong = [dict(ha=not ha)]
+    if role == "coordinator":
+        wrong += [dict(member_origin="https://wrong.example.invalid"),
+                  dict(bootstrap_proof_file="/root/owner")]
+    else:
+        wrong.append(dict(role="other"))
+    for mismatch in wrong:
+        try:
+            module["validate"](settings, profile | mismatch)
+        except ValueError:
+            continue
+        raise RuntimeError("role or topology mismatch accepted")
+
+
 def matrix(root, install):
     module = runpy.run_path(str(install))
     config = root / "commission.toml"
@@ -74,6 +107,7 @@ def matrix(root, install):
         for network, deps, mode in itertools.product(networks, ["offline", "apt"], modes):
             values = case(root, role, network, deps, mode)
             settings = module["settings"](write(config, values))
+            profile_check(module, settings)
             with redirect_stdout(io.StringIO()) as buf:
                 module["execute"](settings, "plan")
             plan = buf.getvalue()
@@ -129,6 +163,31 @@ def local_profile(role):
     return data
 
 
+def issue_fixture(root, install, config, values):
+    # A disposable test issuer in a private temporary directory. Its key is
+    # never installed as a trust anchor or copied outside this guest.
+    ca, leaf = root / "ca.pem", root / "leaf.pem"
+    issuer = root / "issuer.key"
+    request = root / "station-a/request.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ed25519", "-noenc",
+                    "-subj", "/CN=lab", "-days", "2", "-keyout", issuer, "-out", ca,
+                    "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
+                    "-addext", "keyUsage=critical,keyCertSign"], check=True)
+    extensions = root / "leaf.cnf"
+    extensions.write_text("basicConstraints=critical,CA:FALSE\n"
+                          "keyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n"
+                          "subjectAltName=URI:urn:netbranch:machine:lab:station-a\n")
+    subprocess.run(["openssl", "x509", "-req", "-in", request, "-CA", ca, "-CAkey", issuer,
+                    "-set_serial", "2", "-days", "1", "-extfile", extensions, "-out", leaf], check=True)
+    issuer.unlink()
+    cli(install, "accept", config, "unapproved certificate authority")
+    der = subprocess.check_output(["openssl", "x509", "-in", ca, "-outform", "DER"])
+    write(config, values | {"ca_sha256": hashlib.sha256(der).hexdigest()})
+    fingerprint = cli(install, "accept", config)
+    require(fingerprint == cli(install, "accept", config), "certificate replay differs")
+    require((root / "station-a/machine.pem").read_bytes() == leaf.read_bytes(), "wrong leaf")
+
+
 def packages(root, install, cases, args):
     require(not Path("/etc/netbranch").exists() and not Path("/var/lib/netbranch").exists(),
             "require a fresh guest without any existing installation")
@@ -144,26 +203,35 @@ def packages(root, install, cases, args):
             print("SKIP package", role, flush=True)
             continue
         name = {"coordinator": "mesh", "station-csr": "request"}.get(role, "mesh-agent" if endpoint else role)
-        write(config, values | {"manifest_sha256": pin})
+        values = values | {"manifest_sha256": pin, "dependencies": "apt" if args.apt else "offline"}
+        write(config, values)
         if name not in installed:
             filename = f"netbranch-{name}_5.0.0_amd64.deb"
             shutil.copyfile(source / filename, pkg / filename)
             cli(install, "check", config)
             cli(install, "install", config)
             installed.add(name)
-            print("PASS package", filename, flush=True)
+            print("PASS package", filename, "apt" if args.apt else "offline", flush=True)
         if role == "station-csr":
             cli(install, "request", config)
             require((root / "station-a/request.pem").is_file(), "missing station CSR")
             cli(install, "request", config, "fresh directory")
+            issue_fixture(root, install, config, values)
             cli(install, "status", config)
-            print("PASS CSR, duplicate refusal and request utility", flush=True)
+            print("PASS CSR, duplicate refusal, CA pin rejection and signed leaf install/replay", flush=True)
         elif endpoint:
             cli(install, "init", config)
             state = Path("/var/lib/netbranch") / role
             require(all((state / name).is_file() for name in ("identity.toml", "checkpoint.toml")),
                     "incomplete endpoint initialization")
             print("PASS endpoint initialization", role, flush=True)
+            if args.resolver and role == "station-agent":
+                cli(install, "resolver", config)
+                controls = subprocess.check_output(
+                    ["/usr/sbin/unbound-control", "-s", "/run/unbound.ctl", "list_local_zones"],
+                    text=True)
+                require("lab.internal. static" in controls.splitlines(), "missing live DNS guard")
+                print("PASS resolver static guard and Unbound restart", flush=True)
         elif role == "coordinator":
             subprocess.run(["netbranch-mesh", "version"], check=True)
             for service in ("netbranch-mesh", "netbranch-readers"):
@@ -191,7 +259,12 @@ def main():
     group.add_argument("--packages", action="store_true")
     group.add_argument("--request-only", action="store_true")
     parser.add_argument("--exclude-endpoints", action="store_true")
+    parser.add_argument("--resolver", action="store_true", help="install the dedicated lab DNS guard")
+    parser.add_argument("--apt", action="store_true", help="exercise the configured target APT sources")
     args = parser.parse_args()
+    require(not args.resolver or (args.packages and not args.exclude_endpoints),
+            "resolver requires the endpoint package")
+    require(not args.apt or args.packages or args.request_only, "APT requires package tests")
     require(not args.exclude_endpoints or args.packages, "use --exclude-endpoints with --packages")
     require(os.geteuid() == 0 and subprocess.check_output(
         ["systemd-detect-virt", "--vm"], text=True).strip() in {"qemu", "kvm"},

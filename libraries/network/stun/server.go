@@ -7,8 +7,8 @@ import (
 	"net"
 	"sync"
 
-	"github.com/hashicorp/go-multierror"
 	nberrors "github.com/bitwisexornot/netbranch/client/errors"
+	"github.com/hashicorp/go-multierror"
 	log "github.com/sirupsen/logrus"
 
 	"github.com/bitwisexornot/netbranch/libraries/observability/formatter"
