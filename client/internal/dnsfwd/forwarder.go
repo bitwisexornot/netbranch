@@ -20,7 +20,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface/wgbackend"
 	"github.com/bitwisexornot/netbranch/client/internal/dns/resutil"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 const errResolveFailed = "failed to resolve query for domain=%s: %v"

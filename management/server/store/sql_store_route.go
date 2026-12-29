@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 )
 

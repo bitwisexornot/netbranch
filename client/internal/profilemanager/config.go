@@ -32,7 +32,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ssh"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 const (

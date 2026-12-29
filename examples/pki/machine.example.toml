@@ -1,0 +1,13 @@
+# machine.example.toml|examples/pki/machine.example.toml|rev 1.0.0
+# Public identities only. Replace each marker with reviewed values.
+peer_id = "replace-with-unused-peer-id"
+account_id = "replace-with-account-id"
+site = "oak"
+common_name = "oak-a"
+ip = "100.95.0.20"
+peer_key = "REPLACE_WIREGUARD_PUBLIC_KEY_BASE64"
+auth_pub_key = "REPLACE_SIGNAL_PUBLIC_KEY_BASE64"
+ssh_key = "ssh-ed25519 REPLACE_SSH_PUBLIC_KEY_BASE64"
+ca_file = "/etc/netbranch/issuers/oak/ca.pem"
+ca_sha256 = "REPLACE_CA_DER_SHA256"
+leaf_sha256 = "REPLACE_LEAF_DER_SHA256"

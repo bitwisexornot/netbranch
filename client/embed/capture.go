@@ -4,7 +4,7 @@ import (
 	"io"
 
 	"github.com/bitwisexornot/netbranch/client/internal"
-	"github.com/bitwisexornot/netbranch/util/capture"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/capture"
 )
 
 // CaptureOptions configures a packet capture session.

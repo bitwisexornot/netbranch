@@ -9,7 +9,7 @@ cache. Obtain the listed module@version sources through the approved build
 cache process, retaining source licenses. archive_h1 and go_mod_h1 are the
 expected go.sum values. Archive presence alone does not verify its contents.
 Rerun until complete, then build in new roots with --transport-checks using
-infrastructure_files/native/build.sh. The preflight never builds or runs a
+retired/installers/_v4/native/build.sh. The preflight never builds or runs a
 product and cannot establish successful compilation or license coverage.
 """
 import base64
@@ -50,7 +50,7 @@ def request(cache, pins, module, version):
 
 
 def main():
-    source = ["go.mod", "go.sum", "infrastructure_files/native/build.sh"]
+    source = ["go.mod", "go.sum", "installers/native/build.sh"]
     pins = {(m, v): h for m, v, h in map(str.split, Path("go.sum").read_text().splitlines())}
     tool = json.loads(go("env", "-json", "GOVERSION", "GOOS", "GOARCH", "GOAMD64",
                          "CGO_ENABLED", "GOMODCACHE").stdout)
@@ -59,7 +59,7 @@ def main():
             (tool["GOOS"], tool["GOARCH"]) != ("linux", "amd64")):
         raise ValueError("unsupported build toolchain")
     args = ["list", "-mod=readonly", "-p", "4", "-deps", "-f", "{{.ImportPath}}",
-            "./signal", "./relay"]
+            "./services/transport/signal", "./services/transport/relay"]
     graph = go(*args)
     missing = set(re.findall(r"^go: downloading (\S+) (\S+)$", graph.stderr, re.M))
     requests = [request(cache, pins, *item) for item in sorted(missing)]

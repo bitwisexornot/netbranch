@@ -20,7 +20,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/issuerstate/transport"
 	"github.com/bitwisexornot/netbranch/management/server/mcptrust"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 //go:embed catalog-review.json

@@ -13,7 +13,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface/wgaddr"
 	"github.com/bitwisexornot/netbranch/client/iface/wgbackend"
 	"github.com/bitwisexornot/netbranch/client/iface/wgproxy"
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 )
 
 type wgIfaceBase interface {

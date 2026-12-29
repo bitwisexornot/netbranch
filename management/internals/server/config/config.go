@@ -8,7 +8,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	nbjwt "github.com/bitwisexornot/netbranch/shared/auth/jwt"
 
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 type (

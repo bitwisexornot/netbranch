@@ -20,7 +20,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/proxy"
 	"github.com/bitwisexornot/netbranch/shared/hash/argon2id"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"

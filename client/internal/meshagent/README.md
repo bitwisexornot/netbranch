@@ -6,6 +6,15 @@ The `netbranch-mesh-agent` binary runs one role per host. A station forwards onl
 
 Use Linux kernel WireGuard, nftables with timed sets, an accurate clock, the standard three IPv4 routing rules, a dedicated Unbound resolver and root-owned paths. A station also needs IPv4 forwarding, a reachable UDP port and return routes from its private service LAN. The agent does not alter global forwarding or the LAN routers. The platform installer covers the resolver, firewall and systemd setup.
 
+## Source map
+
+The Linux files here implement the role state machine (`agent_linux.go`),
+profile and checkpoint handling (`profile_linux.go`), local commands
+(`control_linux.go`), workstation session checks (`attended_linux.go`),
+station evidence (`attest_linux.go`) and continuity (`continuity_linux.go`).
+The `testdata/` tree supplies isolated test inputs. Keep signing and
+enrollment state outside this repository.
+
 ## Initialize the endpoint
 
 Pick the role before creating keys. For a station, run these as root on the destination.

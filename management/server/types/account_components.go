@@ -6,7 +6,7 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/zones"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"

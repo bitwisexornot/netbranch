@@ -17,7 +17,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal/dns/resutil"
 	"github.com/bitwisexornot/netbranch/client/internal/dns/types"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 )
 

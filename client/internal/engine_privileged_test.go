@@ -30,7 +30,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
 	nbssh "github.com/bitwisexornot/netbranch/client/ssh"
 	"github.com/bitwisexornot/netbranch/client/system"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/update_channel"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/peerliveness/peerlivenesstest"
@@ -56,8 +56,8 @@ import (
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 	signal "github.com/bitwisexornot/netbranch/shared/signal/client"
 	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	signalServer "github.com/bitwisexornot/netbranch/signal/server"
-	"github.com/bitwisexornot/netbranch/util"
+	signalServer "github.com/bitwisexornot/netbranch/services/transport/signal/server"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func TestEngine_SSH(t *testing.T) {

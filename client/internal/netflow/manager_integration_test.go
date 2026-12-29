@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/bitwisexornot/netbranch/client/iface/wgaddr"
 	"github.com/bitwisexornot/netbranch/client/internal/netflow/types"
-	"github.com/bitwisexornot/netbranch/flow/proto"
+	"github.com/bitwisexornot/netbranch/libraries/observability/flow/proto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 

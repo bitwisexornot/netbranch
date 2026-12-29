@@ -9,7 +9,7 @@ import (
 	"github.com/rs/xid"
 	log "github.com/sirupsen/logrus"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	agentNetworkTypes "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/types"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
@@ -21,7 +21,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/management/server/util"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 )
 

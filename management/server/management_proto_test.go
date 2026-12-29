@@ -24,8 +24,8 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/status"
 
-	"github.com/bitwisexornot/netbranch/encryption"
-	"github.com/bitwisexornot/netbranch/formatter/hook"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/observability/formatter/hook"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/update_channel"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/peerliveness"
@@ -47,7 +47,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 type TestingT interface {

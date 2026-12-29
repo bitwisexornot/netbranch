@@ -21,7 +21,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/proto"
 	"github.com/bitwisexornot/netbranch/client/server"
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // extendSessionFlag drives the `netbranch login --extend` flow: refresh the

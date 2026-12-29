@@ -10,7 +10,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/bitwisexornot/netbranch/client/internal/debug"
-	"github.com/bitwisexornot/netbranch/upload-server/types"
+	"github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
 )
 
 const (

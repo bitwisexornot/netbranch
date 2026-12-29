@@ -17,7 +17,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/bitwisexornot/netbranch/client/internal/statemanager"
-	nbversion "github.com/bitwisexornot/netbranch/version"
+	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 const (

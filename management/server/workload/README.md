@@ -114,15 +114,15 @@ A terminal answer retires the credential under the grant lock even if the reques
 
 Build the native caller on the host from this tree. It lives in `native_client_test.go` and `live_test.go` and cannot start in the installed daemon.
 
-From the checkout root run the [host build and metadata check](../../../docs/qemu/go-tests.sh). This invokes `go test -c` for the package and four related regression suites. The approved executable from this replay is `workload.test` with SHA-256 `d36034ff43f935affc806afd589a34d86c94e79a3d88102ddf962439ea281742`. A new binary needs a fresh independent approval.
+From the checkout root run the [host build and metadata check](../../../tests/labs/qemu/go-tests.sh). This invokes `go test -c` for the package and four related regression suites. The approved executable from this replay is `workload.test` with SHA-256 `d36034ff43f935affc806afd589a34d86c94e79a3d88102ddf962439ea281742`. A new binary needs a fresh independent approval.
 
 ```bash
 set -euo pipefail
 umask 077
 out=$(mktemp -d)
 compiler=$(realpath "$(command -v go)")
-bash docs/qemu/go-tests.sh build "$compiler" "$out"
-bash docs/qemu/go-tests.sh verify "$compiler" "$out"
+bash tests/labs/qemu/go-tests.sh build "$compiler" "$out"
+bash tests/labs/qemu/go-tests.sh verify "$compiler" "$out"
 sha256sum "$out/workload.test"
 ```
 
@@ -151,4 +151,4 @@ The gateway limits transaction-local lock waits to 400 ms and disables JIT in th
 
 Keep the duty's request pool independent of the reader and test owner teardown. Otherwise a retiring reader or owner can evict the session between first and warm use. The fixture uses a disposable local PostgreSQL test custodian and isolated namespaces. The production executor uses a scoped login and remote TLS. Exercise role restrictions and membership separately before commissioning. The test measures device-to-gateway and gateway-to-issuer TLS, including durable journal creation. It does not measure a remote executor database round trip.
 
-For independent cold starts, stop the client guest cleanly between cycles, retain the disk and external journal commitment, then verify the next boot ID, NTP, artifact hashes and all previous journal entries. Never reboot in the middle of a timed request. Use the [QEMU lab runbook](../../../docs/qemu-lab.md) for hardware and launch options.
+For independent cold starts, stop the client guest cleanly between cycles, retain the disk and external journal commitment, then verify the next boot ID, NTP, artifact hashes and all previous journal entries. Never reboot in the middle of a timed request. Use the [QEMU lab runbook](../../../retired/releases/docs/qemu-lab.md) for hardware and launch options.

@@ -15,7 +15,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface/bind"
 	"github.com/bitwisexornot/netbranch/client/iface/wgbackend"
 	nbnet "github.com/bitwisexornot/netbranch/client/net"
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 )
 
 var ErrAllowedIPNotFound = fmt.Errorf("allowed IP not found")

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type benchmarkTier struct {

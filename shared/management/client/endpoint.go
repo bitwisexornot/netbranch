@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/shared/management/endpoint"
 	rpc "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/google/uuid"

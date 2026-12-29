@@ -20,7 +20,7 @@ import (
 
 	"net/netip"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"

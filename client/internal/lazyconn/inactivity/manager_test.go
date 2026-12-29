@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bitwisexornot/netbranch/client/internal/lazyconn"
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 )
 
 type mockWgInterface struct {

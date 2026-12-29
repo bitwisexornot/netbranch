@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bitwisexornot/netbranch/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 func TestAPIRateLimiter_Allow(t *testing.T) {

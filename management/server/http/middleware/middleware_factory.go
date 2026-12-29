@@ -6,7 +6,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/auth"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/rs/cors"
 	log "github.com/sirupsen/logrus"
 )

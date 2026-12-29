@@ -10,7 +10,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/account"
 	nbcontext "github.com/bitwisexornot/netbranch/management/server/context"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
 	"github.com/bitwisexornot/netbranch/shared/management/http/util"

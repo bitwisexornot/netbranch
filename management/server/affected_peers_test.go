@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	"github.com/bitwisexornot/netbranch/management/server/affectedpeers"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
@@ -20,7 +20,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/posture"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 // resolveAffected is a test helper for the resolver's Load+Expand, used where a

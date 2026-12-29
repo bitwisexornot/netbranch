@@ -14,7 +14,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/http/testing/testing_tools"
 	"github.com/bitwisexornot/netbranch/management/server/http/testing/testing_tools/channel"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
 )
 

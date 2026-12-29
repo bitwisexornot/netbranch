@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bitwisexornot/netbranch/client/internal/routeselector"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 func exitNodeRoutes(netID route.NetID, skipAutoApply bool) route.HAMap {

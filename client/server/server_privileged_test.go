@@ -45,7 +45,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	signalServer "github.com/bitwisexornot/netbranch/signal/server"
+	signalServer "github.com/bitwisexornot/netbranch/services/transport/signal/server"
 )
 
 var (

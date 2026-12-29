@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bitwisexornot/netbranch/management/server/activity"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 func TestSave_CancellationWhileWaitingForConnection(t *testing.T) {

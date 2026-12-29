@@ -47,7 +47,7 @@ jobs:
       - name: gomobile init
         run: gomobile init
       - name: build android netbranch lib
-        run: PATH=$PATH:$(go env GOPATH) gomobile bind -o $GITHUB_WORKSPACE/netbranch.aar -javapkg=io.netbranch.gomobile -ldflags="-checklinkname=0 -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/io.netbranch.client/cache/wireguard -X github.com/bitwisexornot/netbranch/version.version=buildtest"  $GITHUB_WORKSPACE/client/android
+        run: PATH=$PATH:$(go env GOPATH) gomobile bind -o $GITHUB_WORKSPACE/netbranch.aar -javapkg=io.netbranch.gomobile -ldflags="-checklinkname=0 -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/io.netbranch.client/cache/wireguard -X github.com/bitwisexornot/netbranch/libraries/platform/version.version=buildtest"  $GITHUB_WORKSPACE/client/android
         env:
           CGO_ENABLED: 0
           GOFLAGS: -p=8

@@ -11,7 +11,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/util"
 	"github.com/rs/xid"
 
-	"github.com/bitwisexornot/netbranch/base62"
+	"github.com/bitwisexornot/netbranch/libraries/platform/base62"
 )
 
 const (

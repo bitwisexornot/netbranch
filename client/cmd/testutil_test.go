@@ -38,8 +38,8 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	sig "github.com/bitwisexornot/netbranch/signal/server"
-	"github.com/bitwisexornot/netbranch/util"
+	sig "github.com/bitwisexornot/netbranch/services/transport/signal/server"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func startTestingServices(t *testing.T) string {

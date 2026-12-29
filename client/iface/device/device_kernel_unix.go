@@ -15,7 +15,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface/wgaddr"
 	"github.com/bitwisexornot/netbranch/client/iface/wgbackend"
 	nbnet "github.com/bitwisexornot/netbranch/client/net"
-	"github.com/bitwisexornot/netbranch/sharedsock"
+	"github.com/bitwisexornot/netbranch/libraries/network/sharedsock"
 )
 
 type TunKernelDevice struct {

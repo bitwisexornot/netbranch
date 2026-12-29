@@ -21,7 +21,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
 	"github.com/bitwisexornot/netbranch/client/proto"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // DebugBundle creates a debug bundle and returns the location.

@@ -16,7 +16,7 @@ import (
 	reflect "reflect"
 	time "time"
 
-	dns "github.com/bitwisexornot/netbranch/dns"
+	dns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	types "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/types"
 	domain "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	proxy "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/proxy"
@@ -29,9 +29,9 @@ import (
 	peer "github.com/bitwisexornot/netbranch/management/server/peer"
 	posture "github.com/bitwisexornot/netbranch/management/server/posture"
 	types3 "github.com/bitwisexornot/netbranch/management/server/types"
-	route "github.com/bitwisexornot/netbranch/route"
+	route "github.com/bitwisexornot/netbranch/libraries/network/route"
 	domain0 "github.com/bitwisexornot/netbranch/shared/management/domain"
-	crypt "github.com/bitwisexornot/netbranch/util/crypt"
+	crypt "github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 	gomock "go.uber.org/mock/gomock"
 )
 

@@ -5,7 +5,7 @@
 Run the host build twice in separate source and output directories. Keep
 each build where it was created. GNU ld writes absolute object and output
 names into the map. Use Go 1.26.12, Debian GCC 14 and a verified module
-cache prepared as documented in `infrastructure_files/native`. Keep all
+cache prepared as documented in `retired/installers/_v4/native`. Keep all
 product execution in isolated full-system guests. The following example
 uses Bash, an existing workspace and two matching clean source trees.
 
@@ -18,12 +18,12 @@ mkdir -m 0700 "$work"
 (
     cd "$left"
     SOURCE_DATE_EPOCH=1767225600 GOCACHE="$work/cache-a" \
-      bash infrastructure_files/native/build.sh "$work/a"
+      bash installers/native/build.sh "$work/a"
 )
 (
     cd "$right"
     SOURCE_DATE_EPOCH=1767225600 GOCACHE="$work/cache-b" \
-      bash infrastructure_files/native/build.sh "$work/b"
+      bash installers/native/build.sh "$work/b"
 )
 python3 -IB "$left/tests/integration/native/report.py" "$work/a" --source "$left" \
     --compare "$work/b" --other-source "$right" > "$work/comparison.json"
@@ -39,7 +39,7 @@ link inputs. The compiler dependency digest uses relative repository
 names and resolved system names. The map and dependency files contain
 local paths and stay outside the packages and public record.
 
-Run the complementary `docs/mesh5/inventory.py` inspection on the actual
+Run the complementary `tests/integration/native/inventory.py` inspection on the actual
 Debian archives. This report compares the build outputs and their staging
 trees. It does not unpack packages, prove licensing sufficiency, check all
 diagnostic binaries or qualify a running installation. Site credentials
@@ -75,7 +75,7 @@ are build tools and stay out of the six packages.
 | Client daemon | protoc 33.1, matching descriptor, duration and timestamp imports, [protoc-gen-go v1.36.6](https://pkg.go.dev/google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6), [protoc-gen-go-grpc v1.6.1](https://pkg.go.dev/google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.1), [protoc-gen-grpc-gateway v2.26.3](https://pkg.go.dev/github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.26.3) | Protobuf, gRPC and gateway Go bindings |
 
 The daemon's generated header uses the version string `v6.33.1` for
-the upstream 33.1 compiler. Management and proxy use a [separate toolchain](generators-06.json)
+the upstream 33.1 compiler. Management and proxy use a [separate toolchain](../../../retired/qualification/native/generators-06.json)
 with protoc 34.1, protoc-gen-go v1.26.0 and protoc-gen-go-grpc v1.1.0.
 The stable generator warns about limited OpenAPI 3.1 support. The comparison
 establishes reproducible bytes for this specification. Review new 3.1
@@ -93,7 +93,7 @@ d=tests/integration/native
 tools=/srv/build/netbranch-5-bindings
 python3 -IB "$d/contracts_test.py"
 python3 -IB "$d/contracts.py" "$tools" --pins "$d/contract-pins-07.json" > "$tools/report.json"
-cmp "$tools/report.json" "$d/contracts-07.json"
+cmp "$tools/report.json" retired/qualification/native/contracts-07.json
 ```
 
 The verifier generates each family in two empty trees and compares
@@ -102,7 +102,7 @@ missing files and byte drift fail verification. Exit 0 indicates a match,
 1 signals a failure and 2 means at least one family remains unverified.
 Omitting `--pins` runs inventory only and returns 2. Never use the inventory
 to approve its own hashes. Review changes to the [pins](contract-pins-07.json)
-against independent sources. The [supplier inventory](contract-suppliers-07.json)
+against independent sources. The [supplier inventory](../../../retired/qualification/native/contract-suppliers-07.json)
 records Go module checksums, notice files and compiler provenance.
 
 ## Resolver revision

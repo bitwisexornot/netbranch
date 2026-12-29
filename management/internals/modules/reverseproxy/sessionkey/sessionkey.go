@@ -9,7 +9,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/bitwisexornot/netbranch/proxy/auth"
+	"github.com/bitwisexornot/netbranch/services/edge/proxy/auth"
 )
 
 type KeyPair struct {

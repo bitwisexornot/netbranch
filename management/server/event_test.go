@@ -10,7 +10,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/activity"
 	activitystore "github.com/bitwisexornot/netbranch/management/server/activity/store"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 func TestStoreEvent_CanceledContext(t *testing.T) {

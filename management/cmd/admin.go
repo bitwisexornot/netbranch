@@ -6,11 +6,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/bitwisexornot/netbranch/formatter/hook"
+	"github.com/bitwisexornot/netbranch/libraries/observability/formatter/hook"
 	admincmd "github.com/bitwisexornot/netbranch/management/cmd/admin"
 	nbconfig "github.com/bitwisexornot/netbranch/management/internals/server/config"
 	"github.com/bitwisexornot/netbranch/management/server/store"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 var adminDatadir string

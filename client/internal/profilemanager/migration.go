@@ -15,7 +15,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal/getent"
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // migrationMarkerName is the file in the shared profile directory that records

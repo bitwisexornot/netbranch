@@ -10,13 +10,43 @@ rules and private DNS settings locally.
 A user can sign in through one site and enter the network through another.
 The destination still controls access to its application and host accounts.
 
-**Use a fresh Debian 13 amd64 installation with systemd.** Version 5.0.0
+**Use a fresh Ubuntu 26.04 LTS amd64 system with systemd.** Debian 13 (Trixie) amd64 is also supported. Version 5.0.0
 requires empty stores, new identities, contract `netbranch-5.0` and schema
 `5`. There is no in-place upgrade or import path from earlier versions.
 
+## Start here
+
+| Task | Guide |
+| --- | --- |
+| Select a host role and commission it | [Installer](installers/README.md) and [file examples](examples/installers) |
+| Configure identity and approvals | [Trust](docs/identity/IDENTITY_TRUST.md) and [Site Manager](docs/identity/WAVE_LOGIN.md) |
+| Start, inspect, fail over or retire a site | [Operations runbook](docs/operations/RUNBOOK.md) |
+| Build and test | [Development](CONTRIBUTING.md), [QEMU lab](tests/labs/README.md) and [qualification](docs/qualification/README.md) |
+| Locate code or an older report | [Source map](#repository-map), [documentation index](docs/README.md) and [historical records](retired/README.md) |
+
+## Choose the network profile
+
+Run `installers/install profiles` from a checkout. The commissioning TOML
+selects the role, topology, network and dependency source. The separate
+runtime TOML carries the enrolled identity and actual origins.
+
+| Role | Network | What to activate |
+| --- | --- | --- |
+| `coordinator` | `single` | One HTTPS origin and one pair of coordinator and reader services. Omit Redis. |
+| `coordinator` | `ha-a`, `ha-b` | Commission A once, then join B to the same stores. Use two ordered origins, separate TLS keys and dedicated Redis. |
+| `station-agent` | `single`, `ha` | One enrolled site gateway with forwarding and return paths. |
+| `human-client`, `machine-client` | `single`, `ha` | Pick one endpoint. Human access uses the active local session. Machines use a provisioned machine grant. |
+| `station-csr`, `mobile-client`, `device-manager`, `fleet-updater` | `local` | Request a certificate or commission one local service. These roles do not install a routed endpoint. |
+
+Set `topology = "mesh"` for signed network plans. Use `"control-only"` for a
+coordinator without topology signing. Each profile supports `offline`
+(preinstalled prerequisites) and `apt` (install dependencies from configured
+repositories). Only `activate` starts services. An installed endpoint still
+needs authorization, a current plan and a reachable gateway.
+
 ## Choose the packages
 
-Choose the [packages](infrastructure_files/native/mesh/roles.json) for each host.
+Choose the [packages](installers/native/mesh/roles.json) for each host.
 
 | Package | Where it runs | What it does |
 | --- | --- | --- |
@@ -27,7 +57,7 @@ Choose the [packages](infrastructure_files/native/mesh/roles.json) for each host
 | `netbranch-device-manager` | Home site | Manages signed assignments for all devices registered at that site. |
 | `netbranch-fleet-updater` | One site member (A or B) | Verifies a coordinator release and its approved maintenance operation before requesting local activation. |
 
-The [device and update services](infrastructure_files/native/mesh/ROLES.md)
+The [device and update services](installers/native/mesh/ROLES.md)
 use separate accounts and protected local sockets. The mobile service needs
 a separate network client. Fleet activation requires a local maintenance
 authority and application health checks. Signal and Relay are separate
@@ -43,7 +73,7 @@ executables outside the packages.
   site in the network.** Review that scope before adding an issuer.
 - **Storage.** Create separate, empty Management and Events databases on
   PostgreSQL 17.11 or a later 17.x release. Use verified TLS 1.3, restricted
-  database owners and separate runtime accounts. The [database role script](infrastructure_files/native/mesh/roles.sql)
+  database owners and separate runtime accounts. The [database role script](installers/native/mesh/roles.sql)
   revokes public access in the selected database. Run it only on the new stores.
 - **Availability.** A single coordinator uses one HTTPS origin and no Redis.
   For high availability, configure two distinct HTTPS origins with separate
@@ -56,10 +86,10 @@ executables outside the packages.
 
 ## Build and install
 
-On a Debian 13 amd64 build host, prepare Go 1.26.10 or 1.26.12, a verified
-module cache, GCC 14 with C++20 support, OpenSSL 3 development files, GNU
+On an Ubuntu 26.04 or Debian 13 amd64 build host, prepare Go 1.26.10 or 1.26.12, a verified
+module cache, GCC 15 or 14 with C++20 support, OpenSSL 3 development files, GNU
 Make, Git, binutils, Python 3.11 or later and Debian packaging tools. Keep
-the toolchain copyright files installed. The [native build guide](infrastructure_files/native/mesh/README.md)
+the toolchain copyright files installed. The [native build guide](installers/native/mesh/README.md)
 describes the offline build and its outputs. To rebuild the retained HTTP
 and daemon bindings, follow the [generator setup and comparison guide](tests/integration/native/README.md#retained-generators).
 
@@ -69,28 +99,31 @@ repository. Its parent directory must already exist and be writable.
 ```sh
 set -eu
 out=/srv/build/netbranch-5.0.0
-infrastructure_files/native/build.sh "$out"
+installers/native/build.sh "$out"
 sha256sum --check --quiet "$out/SOURCES.sha256"
 (cd "$out" && sha256sum --check --quiet SHA256SUMS)
 ```
 
 Authenticate the build manifest through a trusted channel and verify the
-transferred packages against it. On the coordinator, install the system
-dependencies first. Then run as root from the verified package directory.
+transferred installer and packages against it. As root on the coordinator,
+create a protected commissioning file from the [example](examples/installers/coordinator.toml)
+with the approved manifest digest and absolute package and profile paths.
+Run the following from the verified package directory.
 
 ```sh
 set -eu
-dpkg -i ./netbranch-mesh_5.0.0_amd64.deb
-(cd / && sha256sum --check --quiet /usr/share/doc/netbranch-mesh/SHA256SUMS)
+./install plan /root/commission.toml
+./install check /root/commission.toml
+./install install /root/commission.toml
 netbranch-mesh version
 ```
 
 Installation creates service accounts and configuration directories.
-It leaves both services stopped.
+It leaves both services stopped. Follow the [role-specific phases](installers/README.md) through bootstrap, configuration, activation and status. The sequence below describes the underlying operations.
 
 ## Bring the first site online
 
-1. Follow the [trust setup](docs/IDENTITY_TRUST.md) and [coordinator guide](management/server/mesh/README.md).
+1. Follow the [trust setup](docs/identity/IDENTITY_TRUST.md) and [coordinator guide](management/server/mesh/README.md).
    Pin the issuer and topology signing keys, record the installation
    fingerprint and review the bootstrap plan. Obtain a one-use approval
    for that exact request. Initialize the network once. A second coordinator
@@ -111,7 +144,7 @@ It leaves both services stopped.
    Place both private resolvers inside the service subnet. Move the bootstrap
    site to `enrollment_pending`. Additional sites require approval from both
    the administrator's issuer and the joining site's issuer.
-4. Follow the [endpoint installation guide](infrastructure_files/native/mesh/ENDPOINTS.md)
+4. Follow the [endpoint installation guide](installers/native/mesh/ENDPOINTS.md)
    and [agent enrollment guide](client/internal/meshagent/README.md).
    Install `netbranch-mesh-agent` and generate keys on the destination.
    Prepare kernel WireGuard, nftables and a dedicated Unbound resolver.
@@ -152,19 +185,41 @@ and drain the site. Confirm isolation of every gateway before retiring it.
 Keep the reserved keys, prefixes, identity history and private DNS guards
 through decommissioning.
 
+## Repository map
+
+| Domain | What lives here |
+| --- | --- |
+| [client](client/README.md) | Endpoint commands, session management, routing, firewall, DNS, mobile and desktop integrations. |
+| [management](management/README.md) | Coordinator, readers, Site Manager, stores, policy services and administrative commands. |
+| [services](services/README.md) | Transport (Signal and Relay), edge (Proxy and upload server) and the separate Combined launcher. |
+| [shared](shared/README.md) | Mesh model, transport contracts, identity checks, generated APIs and common clients. |
+| [libraries](libraries/README.md) | Networking, observability, encryption, versioning and platform helpers. |
+| [tools](tools/README.md) and [magefiles](magefiles/) | Certificate tooling, migration and test-report utilities, and Go code generation. |
+| [installers](installers/README.md) | Role installer, native amd64 packaging, systemd files and platform release scripts. |
+| [examples](examples/README.md) | Commissioning profiles, guest topologies, policy examples, client configuration and dashboards. |
+| [tests](tests/README.md) | Cross-package checks, end-to-end harnesses, QEMU fixtures, package verification and test inventory. |
+| [docs](docs/README.md) and [retired](retired/README.md) | Current operational guidance and separately identified archival material. |
+| [LICENSES](LICENSES/), [.github](.github/WORKFLOWS.md), [.githooks](.githooks/) | Component terms, read-only workflow checks and optional developer hooks. |
+
+This layout keeps the Go module name, client, Management and shared protocol
+roots stable. Consumers importing reorganized Go packages must use the new
+paths in the [source migration guide](docs/development/LAYOUT.md).
+No installed CLI, service name, schema number or wire identifier changes as
+a result of the moves.
+
 ## Source and licenses
 
-NetBranch is a fork of NetBird v0.85.1. See the [change history](ALTERATIONS.md),
-[upstream authors](AUTHORS) and [license and asset inventory](docs/ha-parity/licenses-v0.85.1.md).
+NetBranch is a fork of NetBird v0.85.1. See the [change history](retired/releases/ALTERATIONS.md),
+[upstream authors](AUTHORS) and [license and asset inventory](docs/governance/licenses-v0.85.1.md).
 The [root license](LICENSE) credits NetBird GmbH and contributors and applies
-BSD 3-Clause by default. [Management](management/LICENSE), [Signal](signal/LICENSE),
-[Relay](relay/LICENSE) and [Combined](combined/LICENSE) carry AGPLv3 terms.
-The [proxy](proxy/LICENSE) and [IDP migration tool](tools/idp-migrate/LICENSE)
+BSD 3-Clause by default. [Management](management/LICENSE), [Signal](services/transport/signal/LICENSE),
+[Relay](services/transport/relay/LICENSE) and [Combined](services/composition/combined/LICENSE) carry AGPLv3 terms.
+The [proxy](services/edge/proxy/LICENSE) and [IDP migration tool](tools/idp-migrate/LICENSE)
 also include AGPLv3 license texts.
 
 The [Android integration](client/android/app-integration/LICENSE) and
 [Management integrations](management/internals/integrations/LICENSE) carry
-GPLv3 texts. The [Signal dispatcher](signal/dispatcher/LICENSE) has its own
+GPLv3 texts. The [Signal dispatcher](services/transport/signal/dispatcher/LICENSE) has its own
 BSD 3-Clause notice. Preserve applicable notices and review the corresponding
 source obligations for the components you distribute or operate.
 

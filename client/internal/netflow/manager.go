@@ -19,8 +19,8 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/netflow/store"
 	nftypes "github.com/bitwisexornot/netbranch/client/internal/netflow/types"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
-	"github.com/bitwisexornot/netbranch/flow/client"
-	"github.com/bitwisexornot/netbranch/flow/proto"
+	"github.com/bitwisexornot/netbranch/libraries/observability/flow/client"
+	"github.com/bitwisexornot/netbranch/libraries/observability/flow/proto"
 )
 
 // Manager handles netflow tracking and logging

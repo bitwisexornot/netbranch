@@ -15,8 +15,8 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	nbutil "github.com/bitwisexornot/netbranch/management/server/util"
-	"github.com/bitwisexornot/netbranch/util"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 // storeFileName Store file name. Stored in the datadir

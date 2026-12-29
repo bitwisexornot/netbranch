@@ -20,7 +20,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/daemonaddr"
 	"github.com/bitwisexornot/netbranch/client/proto"
 	nbssh "github.com/bitwisexornot/netbranch/client/ssh"
-	"github.com/bitwisexornot/netbranch/util/netrelay"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/netrelay"
 )
 
 const (

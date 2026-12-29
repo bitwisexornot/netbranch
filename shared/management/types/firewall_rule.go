@@ -9,7 +9,7 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
-	nbroute "github.com/bitwisexornot/netbranch/route"
+	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 )
 

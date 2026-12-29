@@ -10,7 +10,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface/configurer"
 	"github.com/bitwisexornot/netbranch/client/iface/wgaddr"
 	"github.com/bitwisexornot/netbranch/client/iface/wgproxy"
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 )
 
 type WGIface interface {

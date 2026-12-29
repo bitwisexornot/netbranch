@@ -18,11 +18,11 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/testutil"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	nbroute "github.com/bitwisexornot/netbranch/route"
+	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 func runTestForAllEngines(t *testing.T, testDataFile string, f func(t *testing.T, store Store)) {

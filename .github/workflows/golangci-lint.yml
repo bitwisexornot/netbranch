@@ -39,9 +39,9 @@ jobs:
               # Apply the same exact predicates to both revisions.
               name=path.removeprefix("./")
               word=finding.split(" ==> ",1)[0]
-              if name=="ALTERATIONS.md" and word=="realy":  # codespell:ignore realy
+              if name in {"ALTERATIONS.md","retired/releases/ALTERATIONS.md"} and word=="realy":  # codespell:ignore realy
                   return line==b"| M | `relay/metrics/realy.go` |"  # codespell:ignore realy
-              if name=="docs/ha-parity/stage08-runtime-dependencies.tsv":
+              if name in {"docs/ha-parity/stage08-runtime-dependencies.tsv","retired/qualification/ha-parity/stage08-runtime-dependencies.tsv"}:
                   return any(word.encode() in h for h in re.findall(rb"\bh1:[a-zA-Z0-9+/]{43}=",line))
               mobile=name=="client/android/app-integration/native-portal.patch"
               if mobile and word.lower()=="onthe":  # codespell:ignore onthe
@@ -54,6 +54,12 @@ jobs:
                       "oder posible remplace responde ressources reste ser serwer startet termine valide"  # codespell:ignore
                   ).split()
               return False
+          # Compare unchanged spelling debt at its new path as well as its old one.
+          moved = {}
+          for record in subprocess.check_output(["git","diff","-M","--diff-filter=R","--name-status",
+                                                  os.environ["BASE"],os.environ["HEAD"]],text=True).splitlines():
+              _, old, new = record.split("\t")
+              moved[new] = old
           def findings(ref):
               with tempfile.TemporaryDirectory() as tmp:
                   # Export only regular tracked files. Never follow symlinks from a PR.
@@ -93,7 +99,10 @@ jobs:
                       path,number,finding=match.groups()
                       line = pathlib.Path(tmp,path).read_bytes().split(b"\n")[int(number)-1]
                       if not literal(path,line,finding):
-                          issues[(path,finding,line)]+=1
+                          name = path.removeprefix("./")
+                          if ref == os.environ["HEAD"]:
+                              name = moved.get(name, name)
+                          issues[(name,finding,line)]+=1
                   if result.returncode!=(65 if issues else 0):
                       raise SystemExit("spelling tool error")
                   return issues

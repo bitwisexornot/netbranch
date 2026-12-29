@@ -40,7 +40,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/job"
 
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/management/internals/server/config"
 	mgmt "github.com/bitwisexornot/netbranch/management/server"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
@@ -54,7 +54,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 const ValidKey = "A2C8E62B-38F5-4553-B31E-DD66C696CEBB"

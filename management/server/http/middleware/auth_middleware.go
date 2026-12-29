@@ -23,7 +23,7 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/management/http/util"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 type EnsureAccountFunc func(ctx context.Context, userAuth auth.UserAuth) (string, string, error)

@@ -13,7 +13,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/upload-server/types"
+	"github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
 )
 
 func TestRegisterUILogRefusesUnidentifiedCaller(t *testing.T) {

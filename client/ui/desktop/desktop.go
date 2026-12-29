@@ -1,6 +1,6 @@
 package desktop
 
-import "github.com/bitwisexornot/netbranch/version"
+import "github.com/bitwisexornot/netbranch/libraries/platform/version"
 
 // GetUIUserAgent returns the Desktop ui user agent
 func GetUIUserAgent() string {

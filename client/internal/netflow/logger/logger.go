@@ -13,7 +13,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/netflow/store"
 	"github.com/bitwisexornot/netbranch/client/internal/netflow/types"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
-	"github.com/bitwisexornot/netbranch/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/dns"
 )
 
 type rcvChan chan *types.EventFields

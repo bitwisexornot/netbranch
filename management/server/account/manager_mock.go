@@ -16,7 +16,7 @@ import (
 	reflect "reflect"
 	time "time"
 
-	dns "github.com/bitwisexornot/netbranch/dns"
+	dns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	service "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	activity "github.com/bitwisexornot/netbranch/management/server/activity"
 	affectedpeers "github.com/bitwisexornot/netbranch/management/server/affectedpeers"
@@ -26,7 +26,7 @@ import (
 	store "github.com/bitwisexornot/netbranch/management/server/store"
 	types "github.com/bitwisexornot/netbranch/management/server/types"
 	users "github.com/bitwisexornot/netbranch/management/server/users"
-	route "github.com/bitwisexornot/netbranch/route"
+	route "github.com/bitwisexornot/netbranch/libraries/network/route"
 	auth "github.com/bitwisexornot/netbranch/shared/auth"
 	domain "github.com/bitwisexornot/netbranch/shared/management/domain"
 	nmdata "github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"

@@ -8,7 +8,7 @@ This repository is the active-active Management and Signal fork at `bitwisexorno
 
 - Keep development, builds, tests and deployment free of Docker, Compose, Docker-based GitHub Actions and container test harnesses. Preserve an upstream test's observable assertion when converting its fixture.
 - Compile C, C++ and CGO code on the host at `-O2` for production and `-O1` for the QEMU test fixtures that specify it. Use at most eight concurrent build jobs across the task. Use the ordinary Go optimizer and bound Go build jobs. Build against an ABI available in the selected guest.
-- Run unit, race, integration, privileged and browser tests inside full-system QEMU guests. Follow the pinned Debian 13 amd64 procedure in [CONTRIBUTING.md](CONTRIBUTING.md). Report separately any Ubuntu 26.04 or other platform execution. Host Git and static build diagnostics do not establish runtime qualification.
+- Run unit, race, integration, privileged and browser tests inside full-system QEMU guests. Follow the pinned Ubuntu 26.04 amd64 procedure in [CONTRIBUTING.md](CONTRIBUTING.md). Keep Debian 13 Trixie supported and report results for each image separately. Host Git and static build diagnostics do not establish runtime qualification.
 - Use file-backed configuration and protected secret inputs. Preserve the disabled-HA single-node behavior and the enabled-HA security requirements. Record an explicit upgrade contract for every intentional legacy configuration change.
 - Modify protobuf and OpenAPI sources and regenerate their outputs with the established versions. Keep protocol numbers, authentication checks, migration ownership and shutdown ordering explicit. Ensure retries and concurrent HA activity preserve data and ownership invariants.
 

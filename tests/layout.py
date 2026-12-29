@@ -1,0 +1,87 @@
+# layout.py|tests/layout.py|rev 1.0.0
+"""Read-only checks for local imports, source boundaries, links and lab topology."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import sys
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = "github.com/bitwisexornot/netbranch/"
+RESTRICTED = (
+    "management/", "services/composition/combined/", "services/edge/proxy/",
+    "services/transport/relay/", "services/transport/signal/", "tools/idp-migrate/",
+)
+IMPORT = re.compile(r'^\s*(?:import\s+)?(?:\w+\s+|[.]\s+)?["`]'+ re.escape(MODULE) + r'([^"`]+)["`]', re.M)
+
+
+def imports(paths, errors):
+    packages = {path.parent for path in paths}
+    edges = 0
+    for path in paths:
+        owner = path.relative_to(ROOT).as_posix()
+        tests = owner.startswith("tests/") or owner.endswith("_test.go") or "/test/" in owner
+        for dep in IMPORT.findall(path.read_text()):
+            edges += 1
+            if ROOT / dep not in packages:
+                errors.append(f"{owner} references missing package {dep}")
+            if "/internal/" in dep and not owner.startswith(dep.split("/internal/")[0] + "/"):
+                errors.append(f"{owner} imports internal package {dep} outside its domain")
+            if (not tests and not owner.startswith(RESTRICTED)
+                    and (dep + "/").startswith(RESTRICTED)):
+                errors.append(f"{owner} imports separately licensed package {dep}")
+    print(f"Inspected {edges} local import references in {len(paths)} Go files")
+
+
+def links(paths, errors):
+    count = 0
+    for path in paths:
+        document = re.sub(r'^`{3}.*?^`{3}', '', path.read_text(), flags=re.S | re.M)
+        for target in re.findall(r'\]\(([^()\s]+)\)', document):
+            url = urlsplit(target)
+            if url.scheme or url.netloc or not url.path or url.path.startswith('/'):
+                continue
+            resolved = (path.parent / unquote(url.path)).resolve()
+            if not resolved.is_relative_to(ROOT) or not resolved.exists():
+                errors.append(f"{path.relative_to(ROOT)} broken link {target}")
+            count += 1
+    print(f"Inspected {count} local links in {len(paths)} documents")
+
+
+def contracts(errors):
+    native = ROOT / "tests/integration/native"
+    pins = json.loads((native / "contract-pins-07.json").read_bytes())
+    for name, digest in pins.items():
+        if name.startswith(("include/", "bin/")):
+            continue
+        if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
+            errors.append(f"retained contract input drift at {name}")
+    role_data = json.loads((ROOT / 'installers/native/mesh/roles.json').read_bytes())
+    roles = runpy.run_path(str(ROOT / "installers/install"))
+    if set(roles["PACKAGES"].values()) != set(role_data["packages"]):
+        errors.append('installer and native package rosters differ')
+    if (role_data.get("primary"), role_data.get("ubuntu"), role_data["debian"]) != ("ubuntu", "26.04", 13):
+        errors.append('unexpected platform contract')
+    runner = runpy.run_path(str(ROOT / "tests/labs/qemu/run.py"))
+    plans = sorted((ROOT / "examples/labs/qemu").glob("*.json"))
+    for path in plans:
+        runner["load_topology"](path)
+    print(f"Inspected package roster, retained generator inputs and {len(plans)} QEMU topologies")
+
+
+def main():
+    files = [p for p in ROOT.rglob("*") if p.relative_to(ROOT).parts[0] not in
+             {".git", "retired", "vendor"} and p.is_file()]
+    errors = []
+    imports([p for p in files if p.suffix == ".go"], errors)
+    links([p for p in files if p.suffix.lower() == ".md"], errors)
+    contracts(errors)
+    for message in sorted(errors):
+        print(message, file=sys.stderr)
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

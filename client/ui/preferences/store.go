@@ -18,7 +18,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/bitwisexornot/netbranch/client/ui/i18n"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // Lives under os.UserConfigDir()/netbranch (OS-user writable, not the daemon's

@@ -28,7 +28,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/update_channel"
@@ -65,7 +65,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/testutil"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/management/server/util"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/auth"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 )

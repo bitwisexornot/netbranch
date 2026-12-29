@@ -1,8 +1,8 @@
 # report.py|tests/integration/native/report.py|rev 5.0.0
 """Compare two native build roots and attribute request archive members.
 
-Reads GNU ld maps, GNU ar archives and Debian 13 amd64 build artifacts.
-Never runs a program under review. Use with docs/mesh5/inventory.py, which
+Reads GNU ld maps, GNU ar archives and Ubuntu 26.04 or Debian 13 amd64 build artifacts.
+Never runs a program under review. Use with tests/integration/native/inventory.py, which
 reconciles the packaged payloads, modules and direct ELF imports.
 """
 import argparse
@@ -29,11 +29,17 @@ def commitment(index):
     return hashlib.sha256(raw).hexdigest()
 
 
+def compiler_major():
+    major = subprocess.check_output(["g++", "-dumpversion"], text=True).strip()
+    require(major in {"14", "15"}, "unsupported GCC runtime archive")
+    return major
+
+
 def notice_files(role, goroot):
     docs = Path("/usr/share/doc")
     files = {"libc6-dev/copyright": docs / "libc6-dev/copyright"}
     if role == "netbranch-request":
-        for package in ("gcc-14-base", "libssl3t64"):
+        for package in (f"gcc-{compiler_major()}-base", "libssl3t64"):
             files[package + "/copyright"] = docs / package / "copyright"
     elif (goroot / "LICENSE").is_file():
         files["go/LICENSE"] = goroot / "LICENSE"
@@ -85,7 +91,7 @@ def link(build, source, manifest):
         path = Path(name).resolve(strict=True)
         require(path in inputs, "archive absent from LOAD")
         groups[path].add(member)
-    gcc = Path("/usr/lib/gcc/x86_64-linux-gnu/14")
+    gcc = Path("/usr/lib/gcc/x86_64-linux-gnu") / compiler_major()
     require({gcc / "libstdc++.a", gcc / "libgcc_eh.a"} <= groups.keys(),
             "expected static runtime members absent")
     # The dependency rule uses the trusted build's nb-cert working directory.
@@ -94,7 +100,7 @@ def link(build, source, manifest):
     require(target == str(obj), "dependency rule does not describe the retained object")
     headers = {}
     for token in deps.split():
-        path = (source / "nb-cert" / token).resolve(strict=True)
+        path = (source / "tools/pki/nb-cert" / token).resolve(strict=True)
         if path.is_relative_to(source):
             label = path.relative_to(source).as_posix()
             require(label in manifest, "repository compile input absent from source manifest")
@@ -103,7 +109,7 @@ def link(build, source, manifest):
                     "unreviewed compiler include")
             label = str(path)
         headers[label] = sha(path)
-    require({"infrastructure_files/native/mesh/request.cpp", "nb-cert/pki.hpp", "nb-cert/vault.hpp"}
+    require({"installers/native/mesh/request.cpp", "tools/pki/nb-cert/pki.hpp", "tools/pki/nb-cert/vault.hpp"}
             <= headers.keys(), "missing request input")
     return {"object_sha256": sha(obj), "compile_inputs": len(headers),
             "compile_inputs_sha256": commitment(headers),
@@ -129,14 +135,14 @@ def report(build, goroot, source):
                                              "device-manager", "fleet-updater")}
     require(roles == expected, "unexpected native role set")
     sums = verified(build, build / "SHA256SUMS")
-    required = {"SOURCES.sha256", "roles.json", "MODULES.txt", "BUILD.txt", "bin/netbranch-request.d",
+    required = {"install", "SOURCES.sha256", "roles.json", "MODULES.txt", "BUILD.txt", "bin/netbranch-request.d",
                 "bin/netbranch-request.o", "bin/netbranch-request.map"}
     for role in roles:
         required.update(("bin/" + role, role + ".sha256", role + "_5.0.0_amd64.deb"))
     require(required <= sums.keys(), "incomplete build manifest")
     manifest = verified(source, build / "SOURCES.sha256")
-    require({"go.mod", "go.sum", "infrastructure_files/native/build.sh",
-             "infrastructure_files/native/mesh/toolchain-notices.py"} <= manifest.keys(),
+    require({"go.mod", "go.sum", "installers/native/build.sh", "installers/install",
+             "installers/native/mesh/toolchain-notices.py"} <= manifest.keys(),
             "incomplete source manifest")
     return {"sources_sha256": sums["SOURCES.sha256"], "source_files": len(manifest),
             "modules_sha256": sums["MODULES.txt"],

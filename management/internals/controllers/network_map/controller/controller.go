@@ -32,8 +32,8 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 const defaultNetworkMapDataBufferInterval = 100 * time.Millisecond

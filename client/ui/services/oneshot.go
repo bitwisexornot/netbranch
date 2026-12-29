@@ -16,7 +16,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/elevate"
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // The other end of SetGuardedSettings: the mode this binary runs itself in,

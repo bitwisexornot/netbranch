@@ -1,0 +1,4 @@
+# unbound.apparmor|installers/native/mesh/unbound.apparmor|rev 5.0.0
+# Extend only the local Unbound profile for the generated fragment.
+/run/netbranch-dns/ r,
+/run/netbranch-dns/active.conf r,

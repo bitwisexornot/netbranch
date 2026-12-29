@@ -8,7 +8,7 @@ import (
 
 	goproto "google.golang.org/protobuf/proto"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller/cache"
 	mgmtgrpc "github.com/bitwisexornot/netbranch/management/internals/shared/grpc"
 	"github.com/bitwisexornot/netbranch/management/server/types"

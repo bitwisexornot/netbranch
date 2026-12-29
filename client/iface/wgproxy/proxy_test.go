@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func TestMain(m *testing.M) {

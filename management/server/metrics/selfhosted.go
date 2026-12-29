@@ -18,7 +18,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	nbversion "github.com/bitwisexornot/netbranch/version"
+	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 const (

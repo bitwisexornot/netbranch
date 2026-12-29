@@ -12,7 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // syncResponseFileName is the name of the file the sync response is serialized

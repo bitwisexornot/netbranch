@@ -1,0 +1,8 @@
+#!/bin/sh
+# postinst|installers/native/mesh/postinst|rev 5.0.0
+set -eu
+if [ "$1" = configure ]; then
+    systemd-sysusers /usr/lib/sysusers.d/netbranch-mesh.conf
+    systemd-tmpfiles --create /usr/lib/tmpfiles.d/netbranch-mesh.conf
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+fi

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/client/iface"
-	"github.com/bitwisexornot/netbranch/relay/server"
+	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
 )
 
 // TestManager_ForeignRelayServerIP exercises the foreign-relay path

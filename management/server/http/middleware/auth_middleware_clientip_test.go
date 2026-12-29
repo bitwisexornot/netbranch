@@ -15,7 +15,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	nbauth "github.com/bitwisexornot/netbranch/shared/auth"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 func TestAuthMiddleware_ClientIPOnContext(t *testing.T) {

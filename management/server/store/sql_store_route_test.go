@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	nbroute "github.com/bitwisexornot/netbranch/route"
+	nbroute "github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
 )
 

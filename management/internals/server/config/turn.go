@@ -16,7 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/bitwisexornot/netbranch/shared/distributed"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 var turnSharedSecret = regexp.MustCompile(`^[A-Za-z0-9+/=_-]{32,}$`)

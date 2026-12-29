@@ -29,7 +29,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/system"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util/capture"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/capture"
 )
 
 var (

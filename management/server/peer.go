@@ -19,7 +19,7 @@ import (
 	"golang.org/x/exp/maps"
 	"gorm.io/gorm"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/server/idp"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	"github.com/bitwisexornot/netbranch/management/server/permissions/modules"
@@ -36,7 +36,7 @@ import (
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 type peerExpirationReason string

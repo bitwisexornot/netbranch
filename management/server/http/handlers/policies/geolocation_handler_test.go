@@ -23,7 +23,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/shared/auth"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func initGeolocationTestData(t *testing.T) *geolocationsHandler {

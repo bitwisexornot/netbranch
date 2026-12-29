@@ -18,7 +18,7 @@ import (
 	nbcontext "github.com/bitwisexornot/netbranch/management/server/context"
 	"github.com/bitwisexornot/netbranch/management/server/mock_server"
 	"github.com/bitwisexornot/netbranch/management/server/util"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/auth"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"

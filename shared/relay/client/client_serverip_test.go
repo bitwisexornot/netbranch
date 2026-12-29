@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/otel"
 
 	"github.com/bitwisexornot/netbranch/client/iface"
-	"github.com/bitwisexornot/netbranch/relay/server"
+	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/allow"
 )
 

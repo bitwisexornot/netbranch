@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func TestLogin(t *testing.T) {

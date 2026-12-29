@@ -10,7 +10,7 @@ Job state, action bytes, request and state digests, and any occupancy change com
 
 ## Guest check
 
-Build with the repository's pinned Go toolchain and run the test binary only inside the Debian QEMU guest. Provision a fresh UTF-8 database named `mesh_jobs` owned by an unprivileged login of the same name. Serve it at `db.local:5432` using PostgreSQL certificate authentication. Install the test CA, client certificate with subject `CN=mesh_jobs`, and protected key as `/opt/maintenance-pg/{ca.crt,client.crt,client.key}`. Use separate credentials from all Management and application principals.
+Build with the repository's pinned Go toolchain and run the test binary only inside a disposable Ubuntu 26.04 or Debian 13 QEMU guest. Provision a fresh UTF-8 database named `mesh_jobs` owned by an unprivileged login of the same name. Serve it at `db.local:5432` using PostgreSQL certificate authentication. Install the test CA, client certificate with subject `CN=mesh_jobs`, and protected key as `/opt/maintenance-pg/{ca.crt,client.crt,client.key}`. Use separate credentials from all Management and application principals.
 
 ```sh
 go test -tags integration -c -o jobs.test ./management/server/mesh/maintenancepg

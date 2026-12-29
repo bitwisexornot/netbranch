@@ -11,7 +11,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 func TestParseRelayedSwitchPolicy(t *testing.T) {

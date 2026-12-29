@@ -161,7 +161,7 @@ func bumpMtime(t *testing.T, path string) {
 // and must round-trip through the same parser operators' files go
 // through, reproducing the compiled-in table exactly.
 func TestExampleYAML_InSyncWithBuiltins(t *testing.T) {
-	onDisk, err := os.ReadFile("defaults_llm_pricing.example.yaml")
+	onDisk, err := os.ReadFile("../../../../../examples/management/defaults_llm_pricing.example.yaml")
 	require.NoError(t, err, "example file must exist next to the package")
 	require.Equal(t, string(MarshalDefaultsYAML()), string(onDisk),
 		"defaults_llm_pricing.example.yaml is stale — run: go generate ./management/internals/modules/agentnetwork/pricing")

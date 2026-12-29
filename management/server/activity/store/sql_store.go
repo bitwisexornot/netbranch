@@ -19,7 +19,7 @@ import (
 	nbdb "github.com/bitwisexornot/netbranch/management/internals/shared/db"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 const (

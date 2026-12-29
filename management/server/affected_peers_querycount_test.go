@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	"github.com/bitwisexornot/netbranch/management/server/affectedpeers"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
@@ -16,7 +16,7 @@ import (
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 // countingStore wraps a real store and counts the per-account collection loads

@@ -10,7 +10,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/activity"
 	"github.com/bitwisexornot/netbranch/management/server/migration"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 func migrate(ctx context.Context, crypt *crypt.FieldEncrypt, db *gorm.DB) error {

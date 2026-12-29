@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/management/server/auth"
 	"github.com/bitwisexornot/netbranch/management/server/authority"
 	nbjwt "github.com/bitwisexornot/netbranch/shared/auth/jwt"

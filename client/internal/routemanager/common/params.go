@@ -11,7 +11,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/fakeip"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/iface"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/refcounter"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type HandlerParams struct {

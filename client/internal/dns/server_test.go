@@ -31,9 +31,9 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/statemanager"
 	"github.com/bitwisexornot/netbranch/client/internal/stdnet"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
-	"github.com/bitwisexornot/netbranch/formatter"
-	"github.com/bitwisexornot/netbranch/route"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/observability/formatter"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 )
 

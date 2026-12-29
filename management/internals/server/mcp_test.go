@@ -42,7 +42,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/http/handlers/routes"
 	"github.com/bitwisexornot/netbranch/management/server/http/middleware"
 	"github.com/bitwisexornot/netbranch/management/server/mock_server"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 var mcpQualification = flag.String("mcp-qualification", "", "protected absolute QEMU fixture file")

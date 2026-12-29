@@ -8,7 +8,7 @@ import (
 	"math"
 	"net/netip"
 
-	"github.com/bitwisexornot/netbranch/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 )
 
 // ParseTrustedProxyPrefixes parses the CIDRs from the Combined configuration.

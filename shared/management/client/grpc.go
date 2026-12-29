@@ -30,12 +30,12 @@ import (
 	nbgrpc "github.com/bitwisexornot/netbranch/client/grpc"
 	"github.com/bitwisexornot/netbranch/client/netevents"
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/endpoint"
 	nbmgmtgrpc "github.com/bitwisexornot/netbranch/shared/management/grpc"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util/wsproxy"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/wsproxy"
 )
 
 const ConnectTimeout = 10 * time.Second

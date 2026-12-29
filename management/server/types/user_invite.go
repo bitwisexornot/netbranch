@@ -11,8 +11,8 @@ import (
 	b "github.com/hashicorp/go-secure-stdlib/base62"
 	"github.com/rs/xid"
 
-	"github.com/bitwisexornot/netbranch/base62"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/base62"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 const (

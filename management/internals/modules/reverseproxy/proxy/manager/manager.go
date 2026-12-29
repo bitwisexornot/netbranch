@@ -8,7 +8,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/proxy"
-	nbversion "github.com/bitwisexornot/netbranch/version"
+	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // store defines the interface for proxy persistence operations

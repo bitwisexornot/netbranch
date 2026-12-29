@@ -14,7 +14,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/management/server/util"
 	"github.com/bitwisexornot/netbranch/shared/management/status"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 func TestSqlStore_GetAccountUsers(t *testing.T) {

@@ -10,7 +10,7 @@ builds:
     goarch:
       - wasm
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch
@@ -32,7 +32,7 @@ builds:
       - goos: windows
         goarch: 386
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
       - load_wgnt_from_rsrc
@@ -50,7 +50,7 @@ builds:
       - amd64
       - arm64
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
       - load_wgnt_from_rsrc
@@ -67,7 +67,7 @@ builds:
       - arm
       - 386
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
       - load_wgnt_from_rsrc
@@ -82,7 +82,7 @@ builds:
     goos: [linux]
     goarch: [amd64]
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
       - load_wgnt_from_rsrc
@@ -119,7 +119,7 @@ builds:
       - hardfloat
       - softfloat
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
       - load_wgnt_from_rsrc
@@ -143,11 +143,11 @@ builds:
     goarm:
       - 7
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch-signal
-    dir: signal
+    dir: services/transport/signal
     env: [CGO_ENABLED=0]
     binary: netbranch-signal
     goos:
@@ -159,11 +159,11 @@ builds:
     goarm:
       - 7
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch-relay
-    dir: relay
+    dir: services/transport/relay
     env: [CGO_ENABLED=0]
     binary: netbranch-relay
     goos:
@@ -175,11 +175,11 @@ builds:
     goarm:
       - 7
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch-server
-    dir: combined
+    dir: services/composition/combined
     env:
       - CGO_ENABLED=1
       - >-
@@ -197,11 +197,11 @@ builds:
     goarm:
       - 7
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch-upload
-    dir: upload-server
+    dir: services/edge/upload-server
     env: [CGO_ENABLED=0]
     binary: netbranch-upload
     goos:
@@ -213,11 +213,11 @@ builds:
     goarm:
       - 7
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch-proxy
-    dir: proxy/cmd/proxy
+    dir: services/edge/proxy/cmd/proxy
     env: [CGO_ENABLED=0]
     binary: netbranch-proxy
     goos:
@@ -252,7 +252,7 @@ builds:
       - goos: darwin
         goarch: arm
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}}
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   - id: netbranch-idp-migrate
@@ -274,7 +274,7 @@ builds:
     goarm:
       - 7
     ldflags:
-      - -s -w -X github.com/bitwisexornot/netbranch/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
+      - -s -w -X github.com/bitwisexornot/netbranch/libraries/platform/version.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}} -X main.builtBy=goreleaser
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 universal_binaries:
@@ -317,8 +317,8 @@ nfpms:
     formats:
       - deb
     scripts:
-      postinstall: "release_files/post_install.sh"
-      preremove: "release_files/pre_remove.sh"
+      postinstall: "installers/packaging/post_install.sh"
+      preremove: "installers/packaging/pre_remove.sh"
 
   - &netbranch_rpm
     maintainer: Netbranch <dev@netbranch.io>
@@ -353,15 +353,15 @@ nfpms:
       - src: README.md
         dst: /usr/share/doc/netbranch/README.md
         type: doc
-      - src: release_files/netbranch.sysconfig
+      - src: installers/packaging/netbranch.sysconfig
         dst: /etc/sysconfig/netbranch
         type: config|noreplace
         # May hold the PKCS#11 token PIN (NB_TPM_PIN), so readable by root alone.
         file_info:
           mode: 0600
     scripts:
-      postinstall: "release_files/post_install.sh"
-      preremove: "release_files/pre_remove.sh"
+      postinstall: "installers/packaging/post_install.sh"
+      preremove: "installers/packaging/pre_remove.sh"
     rpm:
       summary: NetBranch client
       group: Applications/Internet
@@ -391,8 +391,7 @@ nfpms:
       - "netbranch(x86-32) = @RPM_EVR@"
 checksum:
   extra_files:
-    - glob: ./release_files/install.sh
-    - glob: ./infrastructure_files/getting-started.sh
+    - glob: ./installers/install
 
 release:
   disable: true

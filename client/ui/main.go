@@ -22,7 +22,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ui/preferences"
 	"github.com/bitwisexornot/netbranch/client/ui/services"
 	"github.com/bitwisexornot/netbranch/client/ui/updater"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 //go:embed all:frontend/dist

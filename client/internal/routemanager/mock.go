@@ -8,7 +8,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/listener"
 	"github.com/bitwisexornot/netbranch/client/internal/routeselector"
 	"github.com/bitwisexornot/netbranch/client/internal/statemanager"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 // MockManager is the mock instance of a route manager

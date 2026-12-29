@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	nbgrpc "github.com/bitwisexornot/netbranch/management/internals/shared/grpc"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
 )

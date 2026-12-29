@@ -10,7 +10,7 @@ import (
 	"syscall"
 
 	"github.com/bitwisexornot/netbranch/management/server/workload"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 func main() { os.Exit(execute()) }

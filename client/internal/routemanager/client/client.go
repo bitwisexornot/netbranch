@@ -19,7 +19,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/iface"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/static"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 const (

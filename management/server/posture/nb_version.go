@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
-	nbversion "github.com/bitwisexornot/netbranch/version"
+	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 type NBVersionCheck struct {

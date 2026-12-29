@@ -12,24 +12,24 @@ This project and everyone participating in it are governed by the [Code of Condu
 | --- | --- |
 | `client/` | Agent, CLI, daemon IPC and desktop client |
 | `management/` | REST and gRPC control plane, stores, account and policy management |
-| `signal/` | Peer registration and exchange |
-| `relay/` and `stun/` | Relay transport and address discovery |
-| `combined/` | Combined service composition |
-| `proxy/` | Identity-aware reverse proxy |
+| `services/transport/signal/` | Peer registration and exchange |
+| `services/transport/relay/` and `libraries/network/stun/` | Relay transport and address discovery |
+| `services/composition/combined/` | Combined service composition |
+| `services/edge/proxy/` | Identity-aware reverse proxy |
 | `shared/` | Shared gRPC and HTTP contracts, clients and common helpers |
-| `infrastructure_files/` and `release_files/` | Deployment and packaging integration |
+| `retired/installers/_v4/` and `installers/packaging/` | Deployment and packaging integration |
 | `tests/integration/` | Fork's HA test coverage and native guest fixtures |
 
 ## Build and generate
 
-Use the toolchain named in `go.mod`, the system's compiler and an ABI compatible with the target. Follow the [native build guide](docs/BUILD_DEPLOY.md) to download the locked GitHub sources and compile production C, C++ and CGO at `-O2`. Use `-O1` for the named QEMU test fixtures below. Share a maximum of eight simultaneous build jobs.
+Use the toolchain named in `go.mod`, the system's compiler and an ABI compatible with the target. Follow the [native build guide](retired/releases/docs/BUILD_DEPLOY.md) to download the locked GitHub sources and compile production C, C++ and CGO at `-O2`. Use `-O1` for the named QEMU test fixtures below. Share a maximum of eight simultaneous build jobs.
 
 Build the Combined and client smoke artifacts on the host into a guest input directory.
 
 ```sh
 mkdir -p smoke-artifacts/bin
 CGO_ENABLED=1 CC=gcc CGO_CFLAGS=-O1 CGO_CXXFLAGS=-O1 \
-  go build -p 8 -mod=readonly -o smoke-artifacts/bin/netbranch-server ./combined
+  go build -p 8 -mod=readonly -o smoke-artifacts/bin/netbranch-server ./services/composition/combined
 CGO_ENABLED=0 go build -p 8 -mod=readonly -o smoke-artifacts/bin/netbranch ./client
 ```
 
@@ -43,16 +43,16 @@ Prepare the guest fixture from the repository root and run the harness self-chec
 
 ```sh
 mkdir -p smoke-artifacts/guest
-cp tests/integration/guest/stage01.py smoke-artifacts/guest/
-python3 tests/integration/qemu/run.py \
+cp tests/labs/guest/stage01.py smoke-artifacts/guest/
+python3 tests/labs/qemu/run.py \
   --image /verified/debian-13-genericcloud-amd64.qcow2 \
   --image-sha256 REPLACE_WITH_LOCKED_IMAGE_SHA256 \
-  --topology tests/integration/qemu/self-check.example.json \
+  --topology examples/labs/qemu/self-check.example.json \
   --artifacts smoke-artifacts \
   --output /new/self-check-evidence
 ```
 
-Replace the image, digest and evidence paths with their real values before running. The runner creates disposable guests, consumes local guest artifacts and writes evidence into a new output directory. Use the checked-in [guest fixture instructions](tests/integration/guest/README.md) for the combined smoke and its file-backed configuration. The smoke validates a single-node native loopback deployment. Use the other guest fixtures for cross-replica HA, external PostgreSQL and Redis, public edge routing, and rolling upgrades.
+Replace the image, digest and evidence paths with their real values before running. The runner creates disposable guests, consumes local guest artifacts and writes evidence into a new output directory. Use the checked-in [guest fixture instructions](tests/labs/guest/README.md) for the combined smoke and its file-backed configuration. The smoke validates a single-node native loopback deployment. Use the other guest fixtures for cross-replica HA, external PostgreSQL and Redis, public edge routing, and rolling upgrades.
 
 Run project test executables inside these guests. For a unit package with no fixture setup, it is permissible to compile the test binary on the host and give it to the guest runner. Record GitHub's static metadata checks and QEMU results in separate evidence rows. Reviewers schedule project tests by invoking the QEMU entry point on a reviewer-controlled host.
 

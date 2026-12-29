@@ -7,7 +7,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/idp"
 	"github.com/bitwisexornot/netbranch/shared/management/integration_reference"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 const (

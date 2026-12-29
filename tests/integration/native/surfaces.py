@@ -19,7 +19,7 @@ import tarfile
 
 MODULE = "github.com/bitwisexornot/netbranch"
 SERVER = "management/server/mesh/"
-NATIVE = "infrastructure_files/native/mesh/"
+NATIVE = "installers/native/mesh/"
 LOCAL = ("device-manager", "mobile-client", "fleet-updater")
 AGENTS = ("human-client", "machine-client", "station-agent")
 PACKAGES = {"netbranch-mesh": ["mesh", "readers"], "netbranch-request": [],
@@ -154,7 +154,7 @@ def package_report(build, name, modules, embedded):
         check(not re.search(r"/(?:netbranch-)?(?:" + "|".join(RETIRED) + r")([./-]|$)", key, re.I), key)
         if key.startswith(doc):
             rest = key[len(doc):]
-            notice = re.fullmatch(r"toolchain/[^/]+/copyright|third-party/(modules.json|.+/(AUTHORS|LICENSE(\.md|\.txt)?|PATENTS|NOTICE.txt))", rest)
+            notice = re.fullmatch(r"toolchain/(?:[^/]+/copyright|go/(?:LICENSE|PATENTS))|third-party/(modules.json|.+/(AUTHORS|LICENSE(\.md|\.txt)?|PATENTS|NOTICE.txt))", rest)
             check(mode == 0o644 and (rest in docs or notice), key)
     check({k: v[0] for k, v in files.items() if k != link and not k.startswith(doc)} == active, "unexpected payload")
     check(all(doc + k in files for k in docs), "missing documentation")

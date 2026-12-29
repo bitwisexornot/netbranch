@@ -89,13 +89,13 @@ linters:
         path: management/cmd/root\.go
       - linters:
           - forbidigo
-        path: signal/cmd/root\.go
+        path: services/transport/signal/cmd/root\.go
       - linters:
           - forbidigo
         path: client/ssh/server/setid_unix\.go
       - linters:
           - unused
-        path: sharedsock/filter\.go
+        path: libraries/network/sharedsock/filter\.go
       - linters:
           - unused
         path: client/firewall/iptables/rule\.go

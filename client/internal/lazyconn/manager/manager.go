@@ -12,7 +12,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/lazyconn/inactivity"
 	peerid "github.com/bitwisexornot/netbranch/client/internal/peer/id"
 	"github.com/bitwisexornot/netbranch/client/internal/peerstore"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 const (

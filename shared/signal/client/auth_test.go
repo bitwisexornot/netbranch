@@ -20,7 +20,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
 	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/signal/server"
+	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
 )
 
 // recordingSignalServer is a real Signal that also records the metadata of every call, as a

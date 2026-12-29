@@ -1,0 +1,405 @@
+#!/usr/bin/python3 -I
+# install|installers/install|rev 5.0.0
+"""Commission one native NetBranch role. Only explicit phases change the host."""
+import argparse
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import platform
+import pwd
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+from urllib.parse import urlsplit
+
+VERSION = "5.0.0"
+ETC = Path("/etc/netbranch")
+COORD = "coordinator"
+REQUEST = "station-csr"
+ENDPOINTS = ("station-agent", "human-client", "machine-client")
+LOCAL = ("mobile-client", "device-manager", "fleet-updater")
+NETWORKS = {
+    COORD: ("single", "ha-a", "ha-b"),
+    **{role: ("single", "ha") for role in ENDPOINTS},
+    **{role: ("local",) for role in (*LOCAL, REQUEST)},
+}
+PACKAGES = {COORD: "netbranch-mesh", REQUEST: "netbranch-request",
+            **{role: "netbranch-mesh-agent" for role in ENDPOINTS},
+            **{role: "netbranch-" + role for role in LOCAL}}
+PHASES = ("profiles", "plan", "check", "install", "bootstrap-plan", "bootstrap",
+          "request", "accept", "init", "resolver", "configure", "activate", "status")
+HEX = re.compile("[0-9a-f]{64}")
+LABEL = re.compile("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def run(*argv, **kwargs):
+    return subprocess.run(argv, check=True, cwd="/", **kwargs)
+
+
+def output(*argv):
+    return run(*argv, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+def absolute(name):
+    require(isinstance(name, str) and re.fullmatch(r"/[A-Za-z0-9_.+/-]+", name)
+            and not name.startswith("//") and ".." not in Path(name).parts
+            and str(Path(name)) == name, "expected a canonical absolute path")
+    return Path(name)
+
+
+def protected(path, *, uid=0, private=False, directory=False):
+    for folder in (*path.parents, *((path,) if directory else ())):
+        info = folder.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
+                f"unprotected directory {folder}")
+    if not directory:
+        info = path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == uid and info.st_nlink == 1
+                and not info.st_mode & 0o022
+                and (not private or stat.S_IMODE(info.st_mode) in (0o400, 0o600)),
+                f"unprotected file {path}")
+    return path
+
+
+def read_profile(path, uid=0):
+    file = protected(path, uid=uid, private=True)
+    require(file.stat().st_size <= 1 << 20, "profile exceeds 1 MiB")
+    data = file.read_bytes()
+    try:
+        return data, tomllib.loads(data.decode("utf-8"))
+    except (UnicodeError, tomllib.TOMLDecodeError):
+        raise ValueError(f"invalid TOML in {path}") from None
+
+
+def phases(role, network):
+    steps = ["plan", "check", "install"]
+    if role == REQUEST:
+        return steps + ["request", "accept", "status"]
+    if role == COORD and network != "ha-b":
+        steps += ["bootstrap-plan", "bootstrap"]
+    if role in ENDPOINTS:
+        steps += ["init", "resolver"]
+    return steps + ["configure", "activate", "status"]
+
+
+def settings(path):
+    _, cfg = read_profile(path)
+    role, network = cfg.get("role"), cfg.get("network")
+    require(isinstance(role, str) and role in NETWORKS and network in NETWORKS[role],
+            "unknown role or incompatible network, see profiles")
+    keys = {"role", "network", "packages", "manifest_sha256", "dependencies"}
+    if role == REQUEST:
+        keys.update(("device", "peer", "ca", "ca_sha256", "leaf"))
+        for key in ("device", "ca", "leaf"):
+            absolute(cfg.get(key))
+        require(isinstance(cfg.get("peer"), str) and LABEL.fullmatch(cfg["peer"])
+                and isinstance(cfg.get("ca_sha256"), str) and HEX.fullmatch(cfg["ca_sha256"]),
+                "expected a DNS label and a pinned CA digest")
+    else:
+        keys.add("profiles")
+        absolute(cfg.get("profiles"))
+    if role == COORD:
+        keys.add("topology")
+        require(cfg.get("topology") in ("mesh", "control-only"), "select mesh or control-only")
+    if role in ENDPOINTS:
+        keys.add("private_parents")
+        zones = cfg.get("private_parents")
+        require(isinstance(zones, list) and zones and all(
+            isinstance(z, str) and "." in z and len(z) <= 253 and
+            all(LABEL.fullmatch(label) for label in z.split(".")) for z in zones),
+            "supply lowercase private DNS parents without trailing dots")
+        require(len(zones) == len(set(zones)) and not any(
+            a.endswith("." + b) for a in zones for b in zones), "overlapping DNS parents")
+    require(set(cfg) == keys, "missing, extra or role-incompatible settings")
+    require(cfg["dependencies"] in ("offline", "apt"), "dependencies must be offline or apt")
+    absolute(cfg["packages"])
+    require(isinstance(cfg["manifest_sha256"], str) and HEX.fullmatch(cfg["manifest_sha256"]),
+            "pin the SHA-256 of the authenticated build manifest")
+    return cfg
+
+
+def digest(path):
+    with protected(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def package_files(cfg, package):
+    root = Path(cfg["packages"])
+    manifest = root / "SHA256SUMS"
+    require(digest(manifest) == cfg["manifest_sha256"], "build manifest pin mismatch")
+    deb = root / f"{package}_{VERSION}_amd64.deb"
+    # Read only fixed names from the pinned manifest. Never follow arbitrary paths in it.
+    expected = {}
+    for line in manifest.read_bytes().splitlines():
+        for name in (deb.name, package + ".sha256"):
+            if line[64:] == b"  ./" + name.encode():
+                require(name not in expected and re.fullmatch(b"[0-9a-f]{64}", line[:64]),
+                        f"ambiguous build digest for {name}")
+                expected[name] = line[:64].decode()
+    require(len(expected) == 2, "missing package or payload digest in build manifest")
+    return deb, expected
+
+
+def check_deb(deb, expected, package):
+    require(digest(deb) == expected[deb.name], "package SHA-256 mismatch")
+    for field, value in (("Package", package), ("Version", VERSION), ("Architecture", "amd64")):
+        require(output("dpkg-deb", "--field", deb, field) == value, f"wrong package {field}")
+
+
+def installed(package, expected):
+    state = output("dpkg-query", "-W", "-f=${db:Status-Status} ${Version} ${Architecture}", package)
+    require(state == f"installed {VERSION} amd64", "package is absent or incompatible")
+    manifest = Path("/usr/share/doc") / package / "SHA256SUMS"
+    require(digest(manifest) == expected[package + ".sha256"], "installed manifest mismatch")
+    run("sha256sum", "--strict", "--check", "--quiet", manifest)
+    require((Path("/usr/bin") / package).readlink() == Path("../lib/netbranch") / VERSION / package,
+            "unexpected binary link")
+
+
+def units(role):
+    if role == COORD:
+        return ["netbranch-readers.service", "netbranch-mesh.service"]
+    return [] if role == REQUEST else [f"netbranch-{role}.service"]
+
+
+def inactive(role):
+    for item in ENDPOINTS if role in ENDPOINTS else (role,):
+        for unit in units(item):
+            state = output("systemctl", "show", "--property=ActiveState", "--value", unit)
+            require(state in ("inactive", "failed"), f"drain and stop {unit} first")
+        if item != role:
+            require(not os.path.lexists(ETC / (item + ".toml")), "another endpoint is configured")
+
+
+def install(cfg, deb, package):
+    inactive(cfg["role"])
+    if cfg["dependencies"] == "apt":
+        deps = ["libc6", "systemd"]
+        if cfg["role"] in ENDPOINTS:
+            deps += ["unbound", "iproute2", "nftables", "wireguard-tools", "kmod"]
+        if cfg["role"] == REQUEST:
+            deps.append("libssl3t64")
+        run("apt-get", "--no-remove", "--no-install-recommends", "-y", "install", *deps)
+    # Do not permit a repository candidate to replace the pinned local package.
+    run("dpkg", "--no-force-downgrade", "--install", deb)
+
+
+def profiles(role):
+    if role == COORD:
+        return [(ETC / "mesh/coordinator/runtime.toml", "netbranch-mesh"),
+                (ETC / "mesh/readers/readers.toml", "netbranch-readers")]
+    return [((ETC if role in ENDPOINTS else ETC / "roles") / (role + ".toml"), "root")]
+
+
+def validate(cfg, record, *, bootstrap=False):
+    role, network = cfg["role"], cfg["network"]
+    require(record.get("contract") == "netbranch-5.0" and record.get("schema_version") == 5,
+            "profile contract or schema mismatch")
+    if role != COORD:
+        require(record.get("role") == role, "profile role mismatch")
+    if role in LOCAL:
+        return
+    ha = network != "single"
+    origins = record.get("origins")
+    require(record.get("ha") is ha and isinstance(origins, list) and len(origins) == 1 + ha
+            and all(isinstance(o, str) and o.startswith("https://") and urlsplit(o).hostname
+                    for o in origins)
+            and len({urlsplit(o).hostname for o in origins}) == len(origins),
+            "profile requires one HTTPS origin for single or two distinct HTTPS hosts for HA")
+    if role == COORD:
+        require(record.get("member_origin") == origins[int(network == "ha-b")],
+                "coordinator origin does not match the selected member")
+        for keys, needed in ((("redis_url_file", "redis_ca_file"), ha),
+                             (("topology_key_file", "topology_key_sha256"), cfg["topology"] == "mesh"),
+                             (("bootstrap_intent_file", "bootstrap_proof_file"), bootstrap)):
+            require(all(bool(record.get(k)) if needed else k not in record for k in keys),
+                    f"check presence of {' and '.join(keys)} for this phase")
+
+
+def stage(path, uid, data):
+    protected(path.parent, directory=True)
+    if os.path.lexists(path):
+        require(read_profile(path, uid)[0] == data, f"refusing to replace {path}")
+        return
+    with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
+        tmp.write(data)
+        tmp.flush()
+        os.fchmod(tmp.fileno(), 0o400)
+        os.fchown(tmp.fileno(), uid, -1)
+        os.fsync(tmp.fileno())
+        os.link(tmp.name, path)
+
+
+def configure(cfg, write):
+    role = cfg["role"]
+    staged = []
+    for dest, user in profiles(role):
+        uid = pwd.getpwnam(user).pw_uid
+        source = Path(cfg["profiles"]) / dest.name if write else dest
+        data, record = read_profile(source, 0 if write else uid)
+        if user == "netbranch-readers":
+            require(all(record.get(k) == primary.get(k) and record.get(k)
+                        for k in ("contract", "schema_version", "network_id", "cluster_id"))
+                    and record.get("management_dsn_file") != primary.get("management_dsn_file"),
+                    "reader must match the installation and use a dedicated DSN")
+        else:
+            validate(cfg, record)
+            primary = record
+        staged.append((dest, uid, data))
+    if write:
+        for args in staged:
+            stage(*args)
+
+
+def agent(role, action):
+    return ["netbranch-mesh-agent", "-config", ETC / (role + ".toml"), "-action", action]
+
+
+def coordinator(action):
+    return ["runuser", "-u", "netbranch-mesh", "--", "/usr/bin/netbranch-mesh",
+            action, ETC / "mesh/coordinator/runtime.toml"]
+
+
+def endpoint_checks(cfg):
+    require(Path("/etc/resolv.conf").read_text().split() == ["nameserver", "127.0.0.1"],
+            "select the dedicated local resolver as the only nameserver before activation")
+    if cfg["role"] == "station-agent":
+        require(Path("/proc/sys/net/ipv4/ip_forward").read_text().strip() == "1",
+                "approve and enable IPv4 forwarding before activating a station")
+    zones = output("/usr/sbin/unbound-control", "-s", "/run/unbound.ctl", "list_local_zones")
+    for zone in cfg["private_parents"]:
+        require(f"{zone}. static" in zones.splitlines(), f"missing DNS guard for {zone}")
+    run(*agent(cfg["role"], "public"), stdout=subprocess.DEVNULL)
+
+
+def status(role):
+    for unit in units(role):
+        run("systemctl", "is-active", "--quiet", unit)
+    if role == COORD:
+        run(*coordinator("status"))
+    elif role in ENDPOINTS:
+        run(*agent(role, "status"))
+    elif role in LOCAL:
+        require(Path(f"/run/netbranch-{role}/command.sock").is_socket(), "missing role socket")
+    else:
+        run("netbranch-request", "version")
+
+
+def activate(cfg):
+    role = cfg["role"]
+    configure(cfg, False)
+    if role == COORD:
+        run(*coordinator("verify"))
+    if role in ENDPOINTS:
+        endpoint_checks(cfg)
+    selected = units(role)
+    # Start transiently. Only enable at boot after all local readiness checks pass.
+    try:
+        run("systemctl", "start", *selected)
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                status(role)
+                break
+            except (subprocess.CalledProcessError, ValueError):
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
+        run("systemctl", "enable", *selected)
+    except BaseException:
+        print("Activation failed. Stopping selected units. Review journals before retry.", file=sys.stderr)
+        run("systemctl", "stop", *reversed(selected))
+        raise
+
+
+def execute(cfg, phase):
+    role, network = cfg["role"], cfg["network"]
+    steps = phases(role, network)
+    require(phase in steps, "phase is unavailable for this role or member")
+    package = PACKAGES[role]
+    if phase == "plan":
+        print(role, network, cfg.get("topology", ""), package, cfg["dependencies"])
+        print(" -> ".join(steps))
+        print("Units:", *units(role))
+        return
+    deb, expected = package_files(cfg, package)
+    if phase in ("check", "install"):
+        check_deb(deb, expected, package)
+        if phase == "check":
+            return
+        install(cfg, deb, package)
+    installed(package, expected)
+    if phase == "install":
+        return
+    if phase == "status":
+        status(role)
+        return
+    inactive(role)
+    if phase in ("bootstrap-plan", "bootstrap"):
+        source = Path(cfg["profiles"]) / "installer.toml"
+        validate(cfg, read_profile(source)[1], bootstrap=True)
+        run("netbranch-mesh", "plan" if phase == "bootstrap-plan" else "apply", source)
+    elif phase == "configure":
+        configure(cfg, True)
+    elif phase == "init":
+        run(*agent(role, "init"))
+    elif phase == "resolver":
+        run("/usr/sbin/netbranch-mesh-resolver", *cfg["private_parents"])
+    elif phase == "request":
+        protected(Path(cfg["device"]).parent, directory=True)
+        run("netbranch-request", "request", cfg["device"], cfg["peer"])
+    elif phase == "accept":
+        protected(Path(cfg["device"]), directory=True)
+        run("netbranch-request", "install", cfg["device"], protected(Path(cfg["ca"])),
+            cfg["ca_sha256"], protected(Path(cfg["leaf"])))
+    elif phase == "activate":
+        activate(cfg)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phase", choices=PHASES)
+    parser.add_argument("file", nargs="?")
+    args = parser.parse_args()
+    if args.phase == "profiles":
+        require(not args.file, "profiles takes no settings")
+        for role, networks in NETWORKS.items():
+            print(role, PACKAGES[role], ", ".join(networks))
+        return
+    require(os.geteuid() == 0, "run as root on the target host")
+    os.umask(0o077)
+    os.environ.clear()
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    release = platform.freedesktop_os_release()
+    require((release["ID"], release["VERSION_ID"]) in (("ubuntu", "26.04"), ("debian", "13"))
+            and output("dpkg", "--print-architecture") == "amd64"
+            and Path("/run/systemd/system").is_dir(), "use Ubuntu 26.04 or Debian 13 amd64 with systemd")
+    cfg = settings(absolute(args.file))
+    if args.phase in ("plan", "check", "status"):
+        execute(cfg, args.phase)
+    else:
+        fd = os.open("/run/netbranch-install.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            execute(cfg, args.phase)
+        finally:
+            os.close(fd)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        sys.exit(f"Installation stopped at {exc.cmd[0]} (exit {exc.returncode}).")
+    except (OSError, ValueError, KeyError) as exc:
+        sys.exit(f"Installation stopped: {exc}")

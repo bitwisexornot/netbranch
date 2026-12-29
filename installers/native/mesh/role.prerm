@@ -1,0 +1,10 @@
+#!/bin/sh
+# role.prerm|installers/native/mesh/role.prerm|rev 5.0.0
+set -eu
+if [ -d /run/systemd/system ]; then
+    case "$(systemctl show --property=ActiveState --value netbranch-@ROLE@.service)" in
+        inactive|failed) ;;
+        *) echo 'Drain and stop netbranch-@ROLE@ before package changes' >&2; exit 1 ;;
+    esac
+    if [ "$1" = remove ]; then systemctl disable netbranch-@ROLE@.service; fi
+fi

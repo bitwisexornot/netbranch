@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )

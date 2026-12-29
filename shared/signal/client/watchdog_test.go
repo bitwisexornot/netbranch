@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc"
 
 	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/signal/server"
+	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
 )
 
 func startTestSignalServer(t *testing.T) string {

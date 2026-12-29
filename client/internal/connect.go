@@ -55,8 +55,8 @@ import (
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/hmac"
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 	signal "github.com/bitwisexornot/netbranch/shared/signal/client"
-	"github.com/bitwisexornot/netbranch/util"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // androidRunOverride is set on Android to inject mobile dependencies

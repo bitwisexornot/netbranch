@@ -15,7 +15,7 @@ import (
 
 	nbnet "github.com/bitwisexornot/netbranch/client/net"
 	"github.com/bitwisexornot/netbranch/shared/relay"
-	"github.com/bitwisexornot/netbranch/util/embeddedroots"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/embeddedroots"
 )
 
 type Dialer struct {

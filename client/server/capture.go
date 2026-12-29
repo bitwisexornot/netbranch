@@ -13,7 +13,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/util/capture"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/capture"
 )
 
 const maxBundleCaptureDuration = 10 * time.Minute

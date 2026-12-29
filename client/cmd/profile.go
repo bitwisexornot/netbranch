@@ -19,7 +19,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 var (

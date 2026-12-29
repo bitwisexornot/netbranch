@@ -24,8 +24,8 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/peer/ice"
 	"github.com/bitwisexornot/netbranch/client/internal/peer/worker"
 	"github.com/bitwisexornot/netbranch/client/internal/stdnet"
-	"github.com/bitwisexornot/netbranch/monotime"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 var testDispatcher = dispatcher.NewConnectionDispatcher()

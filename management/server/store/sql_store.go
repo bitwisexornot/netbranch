@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/migrator"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	agentNetworkTypes "github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork/types"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/proxy"
@@ -27,8 +27,8 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/posture"
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/route"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 const (

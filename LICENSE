@@ -1,5 +1,6 @@
-This BSD-3-Clause license applies to all parts of the repository except for the directories management/, signal/, relay/ and combined/.
+This BSD-3-Clause license applies to all parts of the repository except for the directories management/, services/transport/signal/, services/transport/relay/ and services/composition/combined/.
 Those directories are licensed under the GNU Affero General Public License version 3.0 (AGPLv3). See the respective LICENSE files inside each directory.
+Examples moved from Combined, Management and Proxy to examples/composition/, examples/management/ and examples/proxy/ retain the terms of their source directories. Component licenses and notices continue to apply, including those in services/edge/proxy/, services/transport/signal/dispatcher/, tools/idp-migrate/, management/internals/integrations/ and client/android/app-integration/.
 
 BSD 3-Clause License
 

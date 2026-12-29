@@ -31,7 +31,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/telemetry"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 const testSetupKey = "A2C8E62B-38F5-4553-B31E-DD66C696CEBB"

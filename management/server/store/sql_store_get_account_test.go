@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
@@ -20,7 +20,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/posture"
 	"github.com/bitwisexornot/netbranch/management/server/testutil"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/integration_reference"
 )
 

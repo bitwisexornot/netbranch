@@ -14,7 +14,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/shared/auth"
 
-	"github.com/bitwisexornot/netbranch/base62"
+	"github.com/bitwisexornot/netbranch/libraries/platform/base62"
 	"github.com/bitwisexornot/netbranch/management/server/authority"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
