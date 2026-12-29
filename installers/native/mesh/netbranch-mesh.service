@@ -1,0 +1,39 @@
+# netbranch-mesh.service|installers/native/mesh/netbranch-mesh.service|rev 5.0.0
+[Unit]
+Description=NetBranch coordinator and Site Manager
+After=network-online.target netbranch-readers.service
+Wants=network-online.target
+ConditionPathExists=/etc/netbranch/mesh/coordinator/runtime.toml
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+User=netbranch-mesh
+Group=netbranch-mesh
+UMask=0077
+ExecStartPre=/usr/bin/netbranch-mesh verify /etc/netbranch/mesh/coordinator/runtime.toml
+ExecStart=/usr/bin/netbranch-mesh serve /etc/netbranch/mesh/coordinator/runtime.toml
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+InaccessiblePaths=-/etc/netbranch/mesh/readers
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

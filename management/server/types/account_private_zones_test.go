@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	proxydomain "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/domain"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"

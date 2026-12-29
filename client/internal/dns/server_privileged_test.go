@@ -21,7 +21,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/dns/test"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	"github.com/bitwisexornot/netbranch/client/internal/stdnet"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 )
 
 // testIFaceBlackList mirrors the overlay prefixes profilemanager.DefaultInterfaceBlacklist

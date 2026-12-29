@@ -17,7 +17,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/lazyconn"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	"github.com/bitwisexornot/netbranch/client/internal/peerstore"
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 )
 

@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/shared/machine"
 	rpc "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/stretchr/testify/require"

@@ -11,7 +11,7 @@ import (
 	firewall "github.com/bitwisexornot/netbranch/client/firewall/manager"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/iface"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type Router struct {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/bitwisexornot/netbranch/base62"
+	"github.com/bitwisexornot/netbranch/libraries/platform/base62"
 )
 
 func TestPAT_GenerateToken_Hashing(t *testing.T) {

@@ -1,0 +1,10 @@
+# station-agent.toml|examples/installers/station-agent.toml|rev 5.0.0
+# Replace both the manifest pin and all site-specific values before use.
+role = "station-agent"
+network = "single"
+dependencies = "offline"
+packages = "/srv/netbranch/packages"
+manifest_sha256 = "<independently approved SHA-256 of SHA256SUMS>"
+profiles = "/root/commission"
+# Use network = "ha" for two distinct HTTPS hostnames.
+private_parents = ["sites.example.internal"]

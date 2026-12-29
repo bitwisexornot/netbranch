@@ -10,12 +10,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/management/server/auth"
 	nbcontext "github.com/bitwisexornot/netbranch/management/server/context"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	nbauth "github.com/bitwisexornot/netbranch/shared/auth"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/trustedproxy"
 )
 
 func TestAuthMiddleware_ClientIPOnContext(t *testing.T) {

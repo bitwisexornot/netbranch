@@ -10,7 +10,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/iface/wgaddr"
 	"github.com/bitwisexornot/netbranch/client/internal/routeselector"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 func TestCurrentRouteRange_OverlayNetworkWithClientRoutesDisabled(t *testing.T) {

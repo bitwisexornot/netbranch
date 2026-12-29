@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/update_channel"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/peerliveness/peerlivenesstest"

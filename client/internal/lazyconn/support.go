@@ -5,7 +5,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	nbversion "github.com/bitwisexornot/netbranch/version"
+	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 var (

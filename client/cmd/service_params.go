@@ -15,7 +15,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/configs"
 	"github.com/bitwisexornot/netbranch/client/internal/daemonaddr"
 	"github.com/bitwisexornot/netbranch/client/internal/elevate"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 const serviceParamsFile = "service.json"

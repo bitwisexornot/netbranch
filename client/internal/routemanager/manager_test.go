@@ -17,7 +17,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface"
 	"github.com/bitwisexornot/netbranch/client/iface/wgaddr"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 // send 5 routes, one for server and 4 for clients, one normal and 2 HA and one small

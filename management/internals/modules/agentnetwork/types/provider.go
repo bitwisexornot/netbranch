@@ -7,8 +7,8 @@ import (
 
 	"github.com/rs/xid"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"
-	"github.com/bitwisexornot/netbranch/util/crypt"
 )
 
 // ProviderModel is one row in the provider's models list. The operator

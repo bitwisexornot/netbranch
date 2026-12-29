@@ -7,7 +7,7 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func (g *BundleGenerator) addPlatformLog() error {

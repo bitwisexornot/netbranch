@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bitwisexornot/netbranch/client/iface"
-	"github.com/bitwisexornot/netbranch/relay/server"
+	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
 )
 
 // startManagerTestRelay starts a relay server on address and returns a Manager that

@@ -14,7 +14,7 @@ import (
 
 	nblog "github.com/bitwisexornot/netbranch/client/firewall/uspfilter/log"
 	nftypes "github.com/bitwisexornot/netbranch/client/internal/netflow/types"
-	"github.com/bitwisexornot/netbranch/util/netrelay"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/netrelay"
 )
 
 // handleTCP is called by the TCP forwarder for new connections.

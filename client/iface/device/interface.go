@@ -8,7 +8,7 @@ import (
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
 	"github.com/bitwisexornot/netbranch/client/iface/configurer"
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 )
 
 type WGConfigurer interface {

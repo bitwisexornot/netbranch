@@ -4,6 +4,13 @@ on:
   push:
     branches: [ main ]
     paths:
+      - 'tests/layout.py'
+      - 'retired/**'
+      - 'tests/integration/native/**'
+      - 'tests/labs/qemu/run.py'
+      - 'installers/**'
+      - 'examples/labs/qemu/**'
+      - '**/*.md'
       - 'go.mod'
       - 'go.sum'
       - '**/*.go'
@@ -13,6 +20,13 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
+      - 'tests/layout.py'
+      - 'retired/**'
+      - 'tests/integration/native/**'
+      - 'tests/labs/qemu/run.py'
+      - 'installers/**'
+      - 'examples/labs/qemu/**'
+      - '**/*.md'
       - 'go.mod'
       - 'go.sum'
       - '**/*.go'
@@ -34,35 +48,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check for problematic license dependencies
-        run: |
-          echo "Checking for dependencies on management/, signal/, relay/, and proxy/ packages..."
-          echo ""
-
-          # Find all directories except the problematic ones and system dirs
-          FOUND_ISSUES=0
-          while IFS= read -r dir; do
-            echo "=== Checking $dir ==="
-            # Search for problematic imports, excluding test files
-            RESULTS=$(grep -r "github.com/bitwisexornot/netbranch/\(management\|signal\|relay\|proxy\)" "$dir" --include="*.go" 2>/dev/null | grep -v "_test.go" | grep -v "test_" | grep -v "/test/" | grep -v "tools/idp-migrate/" || true)
-            if [ -n "$RESULTS" ]; then
-              echo "❌ Found problematic dependencies:"
-              echo "$RESULTS"
-              FOUND_ISSUES=1
-            else
-              echo "✓ No problematic dependencies found"
-            fi
-          done < <(find . -maxdepth 1 -type d -not -name "." -not -name "management" -not -name "signal" -not -name "relay" -not -name "proxy" -not -name "combined" -not -name ".git*" | sort)
-
-          echo ""
-          if [ $FOUND_ISSUES -eq 1 ]; then
-            echo "❌ Found dependencies on management/, signal/, relay/, or proxy/ packages"
-            echo "These packages are licensed under AGPLv3 and must not be imported by BSD-licensed code"
-            exit 1
-          else
-            echo ""
-            echo "✅ All internal license dependencies are clean"
-          fi
+      - name: Check package ownership, internal imports and repository layout
+        run: make check-layout
 
   check-external-licenses:
     if: ${{ github.repository == 'bitwisexornot/netbranch' && (github.event_name == 'push' || github.event.pull_request.draft == false) }}
@@ -88,6 +75,16 @@ jobs:
         echo "Checking for GPL/AGPL/LGPL licensed dependencies..."
         echo ""
 
+        # The source checkout has no generated frontend/dist. Supply the tracked Vite
+        # entry point to Go's file overlay for package discovery in this step only.
+        # Lint and real builds still require the independently built desktop assets.
+        ui="$PWD/client/ui/frontend"
+        if [ ! -e "$ui/dist" ]; then
+          test -s "$ui/index.html"
+          jq -n --arg virtual "$ui/dist/index.html" --arg source "$ui/index.html" \
+            '{Replace:{($virtual):$source}}' > "$RUNNER_TEMP/license-analysis.json"
+          export GOFLAGS="-overlay=$RUNNER_TEMP/license-analysis.json"
+        fi
         # Check all Go packages for copyleft licenses, excluding internal netbranch packages
         LICENSE_REPORT=$(go-licenses report ./...)
         COPYLEFT_DEPS=$(printf '%s\n' "$LICENSE_REPORT" | awk '/GPL/ && !/github\.com\/bitwisexornot\/netbranch\//')
@@ -104,8 +101,10 @@ jobs:
               # Find ALL packages that import this GPL package using go list
               IMPORTERS=$(go list -json -deps ./... 2>/dev/null | jq -r "select(.Imports[]? == \"$package\") | .ImportPath")
 
-              # Check if any importer is NOT in management/signal/relay
-              BSD_IMPORTER=$(echo "$IMPORTERS" | grep -v "github.com/bitwisexornot/netbranch/\(management\|signal\|relay\|proxy\|combined\|tools/idp-migrate\)" | head -1)
+              # Check if any importer falls outside the separately licensed service directories
+              BSD_IMPORTER=$(printf '%s\n' "$IMPORTERS" | awk '
+                !/^github[.]com\/bitwisexornot\/netbranch\/(management|services\/transport\/signal|services\/transport\/relay|services\/edge\/proxy|services\/composition\/combined|tools\/idp-migrate|tests\/services)(\/|$)/ {print; exit}
+              ')
 
               if [ -n "$BSD_IMPORTER" ]; then
                 echo "❌ $package ($license) is imported by BSD-licensed code: $BSD_IMPORTER"

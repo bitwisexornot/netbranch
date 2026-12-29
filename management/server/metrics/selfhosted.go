@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-version"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
+	"github.com/hashicorp/go-version"
 	log "github.com/sirupsen/logrus"
 
+	nbversion "github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	nbversion "github.com/bitwisexornot/netbranch/version"
 )
 
 const (

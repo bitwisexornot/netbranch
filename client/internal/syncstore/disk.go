@@ -11,8 +11,8 @@ import (
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/util"
 )
 
 // syncResponseFileName is the name of the file the sync response is serialized

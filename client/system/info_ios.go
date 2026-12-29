@@ -8,7 +8,7 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // UpdateStaticInfoAsync is a no-op on iOS as there is no static info to update

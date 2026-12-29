@@ -14,7 +14,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/ui/services"
 	"github.com/bitwisexornot/netbranch/client/ui/updater"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // trayUpdater owns the tray UI that reacts to auto-update. Composed inside Tray.

@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	goproto "google.golang.org/protobuf/proto"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"

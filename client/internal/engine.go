@@ -68,8 +68,11 @@ import (
 	"github.com/bitwisexornot/netbranch/client/netevents"
 	cProto "github.com/bitwisexornot/netbranch/client/proto"
 	"github.com/bitwisexornot/netbranch/client/system"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
-	"github.com/bitwisexornot/netbranch/route"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/capture"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	sharedgrpc "github.com/bitwisexornot/netbranch/shared/management/grpc"
@@ -81,9 +84,6 @@ import (
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 	signal "github.com/bitwisexornot/netbranch/shared/signal/client"
 	sProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/util"
-	"github.com/bitwisexornot/netbranch/util/capture"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 // PeerConnectionTimeoutMax is a timeout of an initial connection attempt to a remote peer.

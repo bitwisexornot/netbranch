@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
-	"github.com/bitwisexornot/netbranch/util/crypt"
 	"github.com/stretchr/testify/require"
 )
 

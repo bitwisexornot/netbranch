@@ -3,8 +3,8 @@ package types
 import (
 	"strconv"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 const (

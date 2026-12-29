@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // withTestSM wires up patched globals + a clean config dir and returns a

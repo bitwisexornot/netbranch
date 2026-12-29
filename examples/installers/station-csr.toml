@@ -1,0 +1,12 @@
+# station-csr.toml|examples/installers/station-csr.toml|rev 5.0.0
+# Replace both the manifest pin and all site-specific values before use.
+role = "station-csr"
+network = "local"
+dependencies = "offline"
+packages = "/srv/netbranch/packages"
+manifest_sha256 = "<independently approved SHA-256 of SHA256SUMS>"
+device = "/var/lib/netbranch/station-01"
+peer = "station-a"
+ca = "/root/commission/ca.pem"
+ca_sha256 = "<approved CA certificate DER SHA-256>"
+leaf = "/root/commission/station-a.pem"

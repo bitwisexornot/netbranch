@@ -24,7 +24,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/shared/auth/jwt"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
 )

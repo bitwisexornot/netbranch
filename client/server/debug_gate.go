@@ -15,7 +15,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/configs"
 	"github.com/bitwisexornot/netbranch/client/internal/debug"
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
-	"github.com/bitwisexornot/netbranch/upload-server/types"
+	"github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
 )
 
 // uiLogFileName is the only file name the daemon accepts as a UI log path. The

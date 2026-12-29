@@ -17,13 +17,13 @@ import (
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
 	"github.com/bitwisexornot/netbranch/client/iface"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	"github.com/bitwisexornot/netbranch/shared/peerauth"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/allow"
 	"github.com/bitwisexornot/netbranch/shared/relay/auth/hmac"
 	"github.com/bitwisexornot/netbranch/shared/relay/messages"
-	"github.com/bitwisexornot/netbranch/util"
 
-	"github.com/bitwisexornot/netbranch/relay/server"
+	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
 )
 
 var (

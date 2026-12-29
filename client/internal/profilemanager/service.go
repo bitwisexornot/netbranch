@@ -20,7 +20,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal/getent"
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // EnvDisableDefaultProfileClaim turns off the console-user claim of an unowned

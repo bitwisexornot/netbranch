@@ -21,8 +21,8 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	probeRelay "github.com/bitwisexornot/netbranch/client/internal/relay"
 	"github.com/bitwisexornot/netbranch/client/proto"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 // DaemonStatus represents the current state of the NetBranch daemon.

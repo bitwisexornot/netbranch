@@ -3,7 +3,7 @@
 package NetBranchSDK
 
 import (
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // InitializeLog initializes the log file.

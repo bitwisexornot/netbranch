@@ -1,0 +1,11 @@
+# coordinator.toml|examples/installers/coordinator.toml|rev 5.0.0
+# Replace both the manifest pin and all site-specific values before use.
+role = "coordinator"
+network = "single"
+dependencies = "offline"
+packages = "/srv/netbranch/packages"
+manifest_sha256 = "<independently approved SHA-256 of SHA256SUMS>"
+profiles = "/root/commission"
+# Use ha-a on the first member and ha-b on the second for shared stores.
+# Control-only deployments omit the topology signer and cannot issue endpoint plans.
+topology = "mesh"

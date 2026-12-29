@@ -53,7 +53,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/dns/resutil"
 	"github.com/bitwisexornot/netbranch/client/internal/dns/types"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 )
 

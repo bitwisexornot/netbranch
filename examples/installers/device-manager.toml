@@ -1,0 +1,8 @@
+# device-manager.toml|examples/installers/device-manager.toml|rev 5.0.0
+# Replace both the manifest pin and all site-specific values before use.
+role = "device-manager"
+network = "local"
+dependencies = "offline"
+packages = "/srv/netbranch/packages"
+manifest_sha256 = "<independently approved SHA-256 of SHA256SUMS>"
+profiles = "/root/commission"

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bitwisexornot/netbranch/base62"
-	"github.com/bitwisexornot/netbranch/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/platform/base62"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
 )
 
 func TestUserInviteRecord_TableName(t *testing.T) {

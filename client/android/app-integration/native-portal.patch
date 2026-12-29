@@ -4183,7 +4183,7 @@ index 2b17c460a6de10768e00ba234892b5598fc4315b..5a36ad10c57e46a838ce1bb07bfcf673
 -  -ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0 -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/io.netbird.client/cache/wireguard -X github.com/netbirdio/netbird/version.version=$version" \
 +  -o "$app_path/gomobile/netbranch.aar" \
 +  -javapkg=io.netbranch.gomobile \
-+  -ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0 -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/io.netbranch.client/cache/wireguard -X github.com/bitwisexornot/netbranch/version.version=$version" \
++  -ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0 -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/io.netbranch.client/cache/wireguard -X github.com/bitwisexornot/netbranch/libraries/platform/version.version=$version" \
    "$(pwd)/client/android"
 
  cd - > /dev/null

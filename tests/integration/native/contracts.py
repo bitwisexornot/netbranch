@@ -64,7 +64,7 @@ def run(*args, cwd=None):
 
 def inspect_tools(tools, pins):
     result = {}
-    previous = json.loads(Path("tests/integration/native/generators-06.json").read_text())
+    previous = json.loads(Path("retired/qualification/native/generators-06.json").read_text())
     for name in ["bin/protoc", *("bin/" + tool for tool in GO_TOOLS), *INCLUDES]:
         path = tools / name
         actual = digest(path) if path.is_file() else None

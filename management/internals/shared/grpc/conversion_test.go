@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map"
 	"github.com/bitwisexornot/netbranch/management/internals/controllers/network_map/controller/cache"
 	nbconfig "github.com/bitwisexornot/netbranch/management/internals/server/config"

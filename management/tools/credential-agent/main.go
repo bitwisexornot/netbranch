@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/management/server/workload"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 func main() {

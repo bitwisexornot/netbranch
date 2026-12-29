@@ -4,7 +4,7 @@ package instance
 import (
 	"context"
 
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // VersionInfo describes the running Management process. Optional release

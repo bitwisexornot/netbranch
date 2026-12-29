@@ -18,9 +18,9 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
 	"github.com/bitwisexornot/netbranch/client/proto"
 	"github.com/bitwisexornot/netbranch/client/server"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
+	"github.com/bitwisexornot/netbranch/services/edge/upload-server/types"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/upload-server/types"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 const (

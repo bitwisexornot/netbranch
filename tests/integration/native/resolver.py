@@ -53,7 +53,7 @@ def installed(run, expected):
 
 def compare(source, previous, first, second, purge, comparison):
     check(len({p.resolve() for p in (previous, first, second)}) == 3, "use three distinct builds")
-    original = json.loads((HERE / "surfaces-06.json").read_bytes())
+    original = json.loads((HERE.parents[2] / "retired/qualification/native/surfaces-06.json").read_bytes())
     observed = json.loads(comparison.read_bytes())
     prior = previous / "SOURCES.sha256"
     current = first / "SOURCES.sha256"
@@ -103,7 +103,7 @@ def compare(source, previous, first, second, purge, comparison):
         "scope": "Static comparison. The original installation and purge results apply only to the purge archives.",
         "debian_version": "5.0.0",
         "agent_binary_strings_present": markers,
-        "prior_surfaces_sha256": sha(HERE / "surfaces-06.json"),
+        "prior_surfaces_sha256": sha(HERE.parents[2] / "retired/qualification/native/surfaces-06.json"),
         "rebuild_observed_sha256": sha(comparison),
         "source_manifests_sha256": {"previous": PREVIOUS, "rebuild": sha(current)},
         "source_changes_from_previous": edits,

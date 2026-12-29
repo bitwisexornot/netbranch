@@ -18,9 +18,9 @@ import (
 
 	"github.com/gorilla/mux"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/management/server/issuerstate/transport"
 	"github.com/bitwisexornot/netbranch/management/server/mcptrust"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 //go:embed catalog-review.json

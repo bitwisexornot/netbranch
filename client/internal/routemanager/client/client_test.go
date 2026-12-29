@@ -16,7 +16,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/common"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/static"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 func TestGetBestrouteFromStatuses(t *testing.T) {

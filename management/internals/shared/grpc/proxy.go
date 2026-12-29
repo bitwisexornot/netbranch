@@ -30,7 +30,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/peer"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	"github.com/bitwisexornot/netbranch/management/server/users"
-	proxyauth "github.com/bitwisexornot/netbranch/proxy/auth"
+	proxyauth "github.com/bitwisexornot/netbranch/services/edge/proxy/auth"
 	"github.com/bitwisexornot/netbranch/shared/hash/argon2id"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"

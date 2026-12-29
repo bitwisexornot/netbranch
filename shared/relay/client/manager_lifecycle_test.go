@@ -15,7 +15,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/iface"
 	"github.com/bitwisexornot/netbranch/client/netevents/sweep"
-	"github.com/bitwisexornot/netbranch/relay/server"
+	"github.com/bitwisexornot/netbranch/services/transport/relay/server"
 )
 
 const lifecycleTestTimeout = 15 * time.Second

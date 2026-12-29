@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 // PreSharedKeyRedactedSentinel is the redaction mask returned in place of a

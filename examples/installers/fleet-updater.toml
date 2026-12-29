@@ -1,0 +1,8 @@
+# fleet-updater.toml|examples/installers/fleet-updater.toml|rev 5.0.0
+# Replace both the manifest pin and all site-specific values before use.
+role = "fleet-updater"
+network = "local"
+dependencies = "offline"
+packages = "/srv/netbranch/packages"
+manifest_sha256 = "<independently approved SHA-256 of SHA256SUMS>"
+profiles = "/root/commission"

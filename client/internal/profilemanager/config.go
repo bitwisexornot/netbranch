@@ -30,9 +30,9 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/dynamic"
 	"github.com/bitwisexornot/netbranch/client/mdm"
 	"github.com/bitwisexornot/netbranch/client/ssh"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
-	"github.com/bitwisexornot/netbranch/util"
 )
 
 const (

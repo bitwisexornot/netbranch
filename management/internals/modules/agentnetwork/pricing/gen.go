@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	if err := os.WriteFile("defaults_llm_pricing.example.yaml", pricing.MarshalDefaultsYAML(), 0o644); err != nil {
+	if err := os.WriteFile("../../../../../examples/management/defaults_llm_pricing.example.yaml", pricing.MarshalDefaultsYAML(), 0o644); err != nil {
 		log.Fatalf("write defaults_llm_pricing.example.yaml: %v", err)
 	}
 }

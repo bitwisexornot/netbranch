@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	nbContext "github.com/bitwisexornot/netbranch/management/server/context"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"

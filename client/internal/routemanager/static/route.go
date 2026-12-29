@@ -8,7 +8,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/common"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/refcounter"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type Route struct {

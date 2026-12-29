@@ -19,7 +19,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ui/i18n"
 	"github.com/bitwisexornot/netbranch/client/ui/preferences"
 	"github.com/bitwisexornot/netbranch/client/ui/services"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // Notification IDs are OS dedup keys that coalesce duplicate toasts;

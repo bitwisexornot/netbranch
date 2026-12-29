@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 
+	"github.com/bitwisexornot/netbranch/services/transport/signal/server"
 	sigProto "github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/signal/server"
 )
 
 var _ = Describe("GrpcClient", func() {

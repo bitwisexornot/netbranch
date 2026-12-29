@@ -14,7 +14,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/statemanager"
 	"github.com/bitwisexornot/netbranch/client/internal/updater/installer"
 	cProto "github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 const (

@@ -14,7 +14,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/lazyconn/manager"
 	"github.com/bitwisexornot/netbranch/client/internal/peer"
 	"github.com/bitwisexornot/netbranch/client/internal/peerstore"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 )
 

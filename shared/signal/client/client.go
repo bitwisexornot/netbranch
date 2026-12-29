@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	"github.com/bitwisexornot/netbranch/shared/signal/proto"
-	"github.com/bitwisexornot/netbranch/version"
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )

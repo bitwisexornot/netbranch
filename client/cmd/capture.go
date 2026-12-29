@@ -17,7 +17,7 @@ import (
 
 	nberrors "github.com/bitwisexornot/netbranch/client/errors"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/util/capture"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/capture"
 )
 
 var captureCmd = &cobra.Command{

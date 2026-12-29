@@ -1,0 +1,12 @@
+#!/bin/sh
+# prerm|installers/native/mesh/prerm|rev 5.0.0
+set -eu
+if [ -d /run/systemd/system ]; then
+    for unit in netbranch-mesh.service netbranch-readers.service; do
+        if [ "$1" = upgrade ] && systemctl is-active --quiet "$unit"; then
+            echo "Stop and drain this member before upgrading" >&2
+            exit 1
+        fi
+        if [ "$1" = remove ]; then systemctl disable --now "$unit"; fi
+    done
+fi

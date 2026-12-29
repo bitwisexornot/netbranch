@@ -20,7 +20,8 @@ import (
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/exp/maps"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	rpservice "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/zones"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
@@ -28,7 +29,6 @@ import (
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 	"github.com/bitwisexornot/netbranch/management/server/types"
-	"github.com/bitwisexornot/netbranch/route"
 )
 
 // agentNetworkSynthesizer returns the account's synthesized (never-persisted)

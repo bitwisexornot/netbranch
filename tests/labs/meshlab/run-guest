@@ -1,0 +1,11 @@
+#!/bin/bash
+# run-guest|tests/labs/meshlab/run-guest|rev 5.0.0
+set -euo pipefail
+test "$EUID" = 0
+case "$(systemd-detect-virt --vm)" in qemu|kvm) ;; *) exit 1;; esac
+if [[ ! -e /run/netbranch-qemu-stage01 ]]; then
+    install -m0600 /dev/null /run/netbranch-qemu-stage01
+    trap 'rm -f /run/netbranch-qemu-stage01' EXIT
+fi
+for module in wireguard bridge veth; do modprobe "$module"; done
+unshare -mn --mount-proc /opt/devices/path.test -test.v -test.run '^TestNegotiatedTransport$' -test.timeout=90s

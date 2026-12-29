@@ -21,8 +21,10 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/bitwisexornot/netbranch/encryption"
-	"github.com/bitwisexornot/netbranch/formatter/hook"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
+	"github.com/bitwisexornot/netbranch/libraries/observability/formatter/hook"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/crypt"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/agentnetwork"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/accesslogs"
 	accesslogsmanager "github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/accesslogs/manager"
@@ -47,8 +49,6 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/ratelimit"
-	"github.com/bitwisexornot/netbranch/trustedproxy"
-	"github.com/bitwisexornot/netbranch/util/crypt"
 )
 
 const (

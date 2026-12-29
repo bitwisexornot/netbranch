@@ -40,10 +40,10 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/routeselector"
 	"github.com/bitwisexornot/netbranch/client/internal/statemanager"
 	nbnet "github.com/bitwisexornot/netbranch/client/net"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
-	"github.com/bitwisexornot/netbranch/route"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 // Manager is a route manager interface

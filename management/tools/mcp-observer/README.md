@@ -82,7 +82,7 @@ go build -trimpath -o mcp-observer ./management/tools/mcp-observer
 go test -c -trimpath -o mcpapi.test ./management/internals/modules/mcpapi
 ```
 
-Copy the executables, [guest test](../../../tests/integration/guest/mcp_certificate_service.sh), both unit templates and a file named `catalog.sha256` into one protected guest directory. The file contains only the 64 lowercase hexadecimal characters from the signed catalog review and a newline. Use a public PEM leaf from that guest. A private key is never an input to the test.
+Copy the executables, [guest test](../../../tests/labs/guest/mcp_certificate_service.sh), both unit templates and a file named `catalog.sha256` into one protected guest directory. The file contains only the 64 lowercase hexadecimal characters from the signed catalog review and a newline. Use a public PEM leaf from that guest. A private key is never an input to the test.
 
 ```sh
 bash mcp_certificate_service.sh ./mcp-observer ./mcpapi.test /etc/netbranch/tls.pem

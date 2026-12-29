@@ -20,7 +20,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/proto"
 	"github.com/bitwisexornot/netbranch/client/server"
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 func validateJSONSocketFlags(cmd *cobra.Command) error {

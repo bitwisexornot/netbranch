@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bitwisexornot/netbranch/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	"github.com/bitwisexornot/netbranch/shared/management/types"
 	"github.com/stretchr/testify/assert"

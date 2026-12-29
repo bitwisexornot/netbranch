@@ -13,7 +13,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/client"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/notifier"
 	"github.com/bitwisexornot/netbranch/client/internal/routeselector"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 func v6ExitRoute(netID, peer string) *route.Route {

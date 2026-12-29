@@ -18,7 +18,7 @@ go test -p 3 -mod=readonly -tags integration -c -o /absolute/staging/station.tes
 
 In the guest, install the matching package, verify its SHA-256 manifest
 and provision Unbound for `wavenet.lan` as described in
-[the endpoint guide](../../../infrastructure_files/native/mesh/ENDPOINTS.md).
+[the endpoint guide](../../../installers/native/mesh/ENDPOINTS.md).
 Start with no endpoint profiles or station state. Reserve loopback TCP
 54001 and 54002, UDP 55184, synthetic underlay 192.0.2.64/30, overlay
 100.123.0.0/16 and two /24 allocations numbered 1 and 2 in each of

@@ -18,7 +18,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/iface"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/refcounter"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager/util"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 )
 

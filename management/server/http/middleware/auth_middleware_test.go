@@ -4,11 +4,11 @@ package middleware
 import (
 	"context"
 	"errors"
-	"github.com/golang-jwt/jwt/v5"
+	"github.com/bitwisexornot/netbranch/libraries/network/trustedproxy"
 	"github.com/bitwisexornot/netbranch/management/server/auth"
 	"github.com/bitwisexornot/netbranch/management/server/types"
 	nbauth "github.com/bitwisexornot/netbranch/shared/auth"
-	"github.com/bitwisexornot/netbranch/trustedproxy"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"

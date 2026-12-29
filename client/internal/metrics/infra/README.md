@@ -1,4 +1,11 @@
+<!-- README.md|client/internal/metrics/infra/README.md|rev 1.0.0 -->
 # Client Metrics
+
+[ingest](ingest/) contains the standalone Go receiver and its tests.
+[influxdb](influxdb/) holds initialization scripts and [grafana](grafana/)
+holds provisioning files. See [observability examples](../../../../examples/observability/)
+for sample dashboards. These components are outside the native mesh packages.
+
 
 Internal documentation for the NetBird client metrics system.
 

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
-	"github.com/bitwisexornot/netbranch/route"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	auth "github.com/bitwisexornot/netbranch/shared/sessionauth"

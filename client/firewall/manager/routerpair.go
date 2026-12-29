@@ -3,7 +3,7 @@ package manager
 import (
 	"net/netip"
 
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type RouterPair struct {

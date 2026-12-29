@@ -10,6 +10,20 @@ identity, administrator roles, sessions and machine decisions. A full WAVE
 administrator from **any** trusted issuing site can change the whole network.
 Select the issuing authority and target site separately at approval.
 
+## Source map
+
+| Directory | Responsibility |
+| --- | --- |
+| `exchange/` | Private approval, issuance and machine decisions over the authenticated exchange. |
+| `feed/` | Stream readers, snapshot recovery and durable acknowledgments. |
+| `internal/txguard/` | Transaction cleanup shared by the coordinator and feed code. |
+| `site/` | Embedded Site Manager HTML, CSS and JavaScript. |
+| `maintenancepg/`, `testdata/` | Isolated maintenance fixtures and sample inputs. Keep these out of production stores. |
+
+The coordinator entry point is `management/tools/mesh`. The packaged units run
+the coordinator and readers as separate users. Use the role installer for a
+systemd deployment on Ubuntu 26.04 or Debian 13.
+
 ## Install a coordinator
 
 From the repository root build the binary with
@@ -312,7 +326,7 @@ rollback. No database schema or endpoint profile changes are needed.
 ### Register a signed endpoint
 
 1. Initialize the dedicated station or machine agent and retrieve its public
-   identity as described in the [endpoint installation guide](../../../infrastructure_files/native/mesh/ENDPOINTS.md).
+   identity as described in the [endpoint installation guide](../../../installers/native/mesh/ENDPOINTS.md).
    Use independent installation, peer and machine UUIDs. A station also has a
    gateway UUID for its arm. Assign each station an address inside the mesh
    overlay. Assign a standalone machine an unused host address inside the

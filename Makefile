@@ -1,4 +1,5 @@
-.PHONY: lint lint-all lint-install setup-hooks test-unit test-privileged
+# Makefile|Makefile|rev 5.0.1
+.PHONY: check-layout build-native lint lint-all lint-install setup-hooks test-unit test-privileged
 GOLANGCI_LINT := $(shell pwd)/bin/golangci-lint
 GOLANGCI_LINT_VERSION := v2.11.3
 QEMU_ACCEL ?= auto
@@ -28,12 +29,21 @@ setup-hooks:
 	@chmod +x .githooks/pre-push .githooks/commit-msg
 	@echo "✅ Git hooks configured! Pre-push runs 'make lint'; commit-msg refuses attribution trailers"
 
+# Static contracts, import boundaries, documentation links and guest plans.
+check-layout:
+	@python3 -IB tests/layout.py
+	@python3 -IB tests/integration/native/bindings.py
+
+build-native:
+	@test -n "$(OUTPUT)" || { echo "Specify OUTPUT=/absolute/new-build-directory"; exit 2; }
+	@bash installers/native/build.sh "$(OUTPUT)"
+
 # The selected topology and staged executables determine the guest test cases.
 test-unit test-privileged:
 	@test -n "$(QEMU_IMAGE)" && test -n "$(QEMU_IMAGE_SHA256)" && \
 		test -n "$(QEMU_TOPOLOGY)" && test -n "$(QEMU_ARTIFACTS)" && \
 		test -n "$(QEMU_OUTPUT)" || { echo "Set QEMU_IMAGE, QEMU_IMAGE_SHA256, QEMU_TOPOLOGY, QEMU_ARTIFACTS and QEMU_OUTPUT"; exit 2; }
-	@python3 tests/integration/qemu/run.py \
+	@python3 tests/labs/qemu/run.py \
 		--image "$(QEMU_IMAGE)" --image-sha256 "$(QEMU_IMAGE_SHA256)" \
 		--topology "$(QEMU_TOPOLOGY)" --artifacts "$(QEMU_ARTIFACTS)" \
 		--output "$(QEMU_OUTPUT)" --accel "$(QEMU_ACCEL)"

@@ -32,7 +32,7 @@ The restricted database login is still trusted to validate issuer signatures. Ro
 
 ## Configuration
 
-Copy the [paired issuer identifier](../../../docs/IDENTITY_TRUST.md) exactly from the approved deployment. The issuer, private feed endpoint and human login origin have separate duties. Use `netbranch-cli` or `netbranch-dashboard` for human readers. For an integrated resource, use the same suffix for `issuer-resource-<name>` and `netbranch-proxy-<name>`. A name starts with a lowercase ASCII letter followed by at most nine lowercase letters or digits.
+Copy the [paired issuer identifier](../../../docs/identity/IDENTITY_TRUST.md) exactly from the approved deployment. The issuer, private feed endpoint and human login origin have separate duties. Use `netbranch-cli` or `netbranch-dashboard` for human readers. For an integrated resource, use the same suffix for `issuer-resource-<name>` and `netbranch-proxy-<name>`. A name starts with a lowercase ASCII letter followed by at most nine lowercase letters or digits.
 
 This example describes the shape only. Replace every example identity, IP, endpoint, hash, label and expiry with approved values. These example pins intentionally do not verify.
 

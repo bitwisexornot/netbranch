@@ -5,7 +5,7 @@ package services
 import (
 	"context"
 
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // Version reports only the GUI's own version; the daemon version comes from

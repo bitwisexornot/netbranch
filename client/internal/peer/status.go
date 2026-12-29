@@ -21,7 +21,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/iface/configurer"
 	"github.com/bitwisexornot/netbranch/client/internal/relay"
 	"github.com/bitwisexornot/netbranch/client/proto"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/shared/management/domain"
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 )

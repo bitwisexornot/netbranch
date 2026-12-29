@@ -20,8 +20,8 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/debug"
 	"github.com/bitwisexornot/netbranch/client/internal/ipcauth"
 	"github.com/bitwisexornot/netbranch/client/proto"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 	mgmProto "github.com/bitwisexornot/netbranch/shared/management/proto"
-	"github.com/bitwisexornot/netbranch/version"
 )
 
 // DebugBundle creates a debug bundle and returns the location.

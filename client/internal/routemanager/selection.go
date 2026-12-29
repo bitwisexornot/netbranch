@@ -9,7 +9,7 @@ import (
 	"golang.org/x/exp/maps"
 
 	nberrors "github.com/bitwisexornot/netbranch/client/errors"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 // SelectRoutes selects the routes with the given network IDs and applies the

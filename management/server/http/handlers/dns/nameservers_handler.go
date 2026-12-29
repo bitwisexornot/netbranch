@@ -11,7 +11,7 @@ import (
 	"github.com/gorilla/mux"
 	log "github.com/sirupsen/logrus"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
 	"github.com/bitwisexornot/netbranch/management/server/account"
 	nbcontext "github.com/bitwisexornot/netbranch/management/server/context"
 	"github.com/bitwisexornot/netbranch/shared/management/http/api"

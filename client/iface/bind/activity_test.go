@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
 )
 
 func TestActivityRecorder_GetLastActivities(t *testing.T) {

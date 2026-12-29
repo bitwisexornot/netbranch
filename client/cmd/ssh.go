@@ -24,7 +24,7 @@ import (
 	"github.com/bitwisexornot/netbranch/client/ssh/detection"
 	sshproxy "github.com/bitwisexornot/netbranch/client/ssh/proxy"
 	sshserver "github.com/bitwisexornot/netbranch/client/ssh/server"
-	"github.com/bitwisexornot/netbranch/util"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 )
 
 const (

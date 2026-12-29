@@ -11,13 +11,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	nbdns "github.com/bitwisexornot/netbranch/dns"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 	"github.com/bitwisexornot/netbranch/management/internals/modules/reverseproxy/service"
 	resourceTypes "github.com/bitwisexornot/netbranch/management/server/networks/resources/types"
 	routerTypes "github.com/bitwisexornot/netbranch/management/server/networks/routers/types"
 	networkTypes "github.com/bitwisexornot/netbranch/management/server/networks/types"
 	nbpeer "github.com/bitwisexornot/netbranch/management/server/peer"
-	"github.com/bitwisexornot/netbranch/route"
 	"github.com/bitwisexornot/netbranch/shared/management/networkmap/nmdata"
 	"github.com/bitwisexornot/netbranch/shared/management/proto"
 )

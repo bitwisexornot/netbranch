@@ -20,7 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/bitwisexornot/netbranch/client/system"
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	mgm "github.com/bitwisexornot/netbranch/shared/management/client"
 	rpc "github.com/bitwisexornot/netbranch/shared/management/proto"
 )

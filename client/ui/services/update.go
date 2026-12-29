@@ -10,7 +10,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/proto"
 	"github.com/bitwisexornot/netbranch/client/ui/updater"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // UpdateResult mirrors TriggerUpdateResponse.

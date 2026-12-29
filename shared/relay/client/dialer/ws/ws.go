@@ -14,8 +14,8 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	nbnet "github.com/bitwisexornot/netbranch/client/net"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util/embeddedroots"
 	"github.com/bitwisexornot/netbranch/shared/relay"
-	"github.com/bitwisexornot/netbranch/util/embeddedroots"
 )
 
 type Dialer struct {

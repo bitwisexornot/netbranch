@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/bitwisexornot/netbranch/client/internal/listener"
-	"github.com/bitwisexornot/netbranch/route"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
 )
 
 type Notifier struct {

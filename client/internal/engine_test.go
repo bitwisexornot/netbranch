@@ -32,15 +32,15 @@ import (
 	"github.com/bitwisexornot/netbranch/client/internal/profilemanager"
 	"github.com/bitwisexornot/netbranch/client/internal/routemanager"
 	"github.com/bitwisexornot/netbranch/client/system"
-	nbdns "github.com/bitwisexornot/netbranch/dns"
-	"github.com/bitwisexornot/netbranch/monotime"
-	"github.com/bitwisexornot/netbranch/route"
+	nbdns "github.com/bitwisexornot/netbranch/libraries/network/dns"
+	"github.com/bitwisexornot/netbranch/libraries/network/route"
+	"github.com/bitwisexornot/netbranch/libraries/platform/monotime"
+	"github.com/bitwisexornot/netbranch/libraries/platform/util"
 	mgmt "github.com/bitwisexornot/netbranch/shared/management/client"
 	mgmtProto "github.com/bitwisexornot/netbranch/shared/management/proto"
 	"github.com/bitwisexornot/netbranch/shared/netiputil"
 	relayClient "github.com/bitwisexornot/netbranch/shared/relay/client"
 	signal "github.com/bitwisexornot/netbranch/shared/signal/client"
-	"github.com/bitwisexornot/netbranch/util"
 )
 
 type MockWGIface struct {

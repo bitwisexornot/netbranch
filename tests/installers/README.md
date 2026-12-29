@@ -1,0 +1,137 @@
+<!-- README.md|tests/installers/README.md|rev 5.0.1 -->
+# Native installer checks
+
+[guest.py](guest.py) runs as root in a **disposable full-system QEMU
+guest**. The [lab runner](../labs/qemu/run.py) creates a temporary disk
+overlay for each node. Start with the [commissioning guide](../../installers/README.md)
+and a verified Ubuntu 26.04 amd64 cloud image. Debian 13 is a separate run.
+Keep builds, module caches and signing keys off the guest.
+
+| Mode | Coverage |
+| --- | --- |
+| No arguments | Lists roles, checks all 32 plans, compares the selected topology with synthetic runtime fields, rejects role and network mismatches, unsafe paths and modes, overlapping DNS parents, an invalid manifest and bootstrap on B. |
+| `--packages` | Adds six package installs and payload checks, inactive coordinator and reader units, three endpoint identity initializations, CSR creation, duplicate refusal, CA pin rejection, leaf verification and local role configuration, activation, status and shutdown. |
+| `--packages --resolver` | Adds the live Unbound static guard for `lab.internal` on a dedicated guest. Keep this separate from any other resolver exercise. |
+| `--packages --apt` | Uses the target's configured APT sources during the installs. Use a signed, isolated lab mirror or a preprovisioned package cache. The default dependency mode is offline. |
+| `--packages --exclude-endpoints` | Explicitly skips endpoint installation when Unbound is unavailable. |
+| `--request-only` | Installs only the certificate request package, checks CSR creation, refusal of an incorrect CA and replay of a verified certificate. |
+
+The 32 plans combine six coordinator variants (single, HA A and HA B,
+each with mesh or control-only topology), six endpoint variants (station,
+human and machine with one or two origins) and four local roles with
+two dependency policies. The package run installs each shared binary once.
+The CSR fixture uses the OpenSSL 3 CLI to create a temporary test issuer.
+Use a new overlay for each policy. A pair of guests runs independent
+installations and checks its private link. It does not bootstrap shared
+production stores or issue a live grant.
+
+## Stage and run
+
+From the repository root, choose an empty directory outside the checkout
+for artifacts and another new path for the result. Verify the image
+against its authenticated release record. The image lock below selects
+one specific release. Use an independently authenticated digest for a
+different image.
+
+```sh
+set -eu
+stage=/srv/lab/installer-stage
+mkdir -m 0700 "$stage"
+cp installers/install tests/installers/guest.py "$stage/"
+pin=$(awk 'length($1) == 64 { print $1 }' tests/labs/qemu/ubuntu26-amd64.image.sha256)
+python3 -IB tests/labs/qemu/run.py \
+  --image /srv/lab/ubuntu-26.04-server-cloudimg-amd64.img \
+  --image-sha256 "$pin" --artifacts "$stage" \
+  --topology examples/labs/qemu/installer-plans.json \
+  --output /srv/lab/installer-results
+```
+
+For package checks first authenticate the build manifest off the guest.
+The guest calculates its fixture pin from that trusted staging input. A
+locally calculated pin alone does not establish publisher authenticity.
+Stage only the original manifest, matched installer and package files.
+Use an image with all OS dependencies installed, or provision them from
+a signed distribution mirror before invoking the test in the guest.
+
+```sh
+set -eu
+out=/srv/build/netbranch-5.0.0
+(cd "$out" && sha256sum --check --quiet SHA256SUMS)
+mkdir -m 0700 "$stage/packages"
+cp "$out/install" "$stage/install"
+cp "$out/SHA256SUMS" "$out"/*_5.0.0_amd64.deb "$stage/packages/"
+```
+
+Select [one package guest](../../examples/labs/qemu/installer-packages.json)
+or [two package guests](../../examples/labs/qemu/installer-packages-pair.json).
+A [two-guest plan](../../examples/labs/qemu/installer-plans-pair.json)
+is also available. For optional modes, copy the topology outside the
+checkout and append the selected switches to each guest's command array.
+Record the image digest, package manifest digest, mode, source revision,
+guest logs and failures together. Discard each overlay after collecting
+the results.
+
+## Offline Ubuntu prerequisites
+
+The [preload topology](../../examples/labs/qemu/installer-preload.json)
+runs [preload.py](preload.py) before the six package checks and the
+dedicated resolver exercise. Use this with the pinned Ubuntu 26.04 amd64
+cloud image. Its base system supplies `iproute2`, `nftables`, `kmod` and
+the core shared libraries. The [endpoint lock](ENDPOINTS.sha256) records
+Unbound, WireGuard tools, root DNS data and three additional libraries.
+These are distribution inputs. Keep the packages in the private lab stage.
+
+After staging the NetBranch packages above, on an Ubuntu 26.04 amd64
+build host with authenticated main and universe indices, run the following
+from the repository root. A matching signed archive snapshot can supply
+a version that has left the current mirror.
+
+```sh
+set -eu
+mkdir -m 0700 "$stage/ubuntu"
+cp tests/installers/preload.py "$stage/"
+cp tests/installers/ENDPOINTS.sha256 "$stage/ubuntu/"
+(
+  cd "$stage/ubuntu"
+  while read -r digest file; do
+    package=${file%%_*}
+    rest=${file#*_}
+    apt-get download "$package=${rest%_*}"
+  done < ENDPOINTS.sha256
+  sha256sum --check --strict ENDPOINTS.sha256
+)
+python3 -IB tests/labs/qemu/run.py \
+  --image /srv/lab/ubuntu-26.04-server-cloudimg-amd64.img \
+  --image-sha256 "$pin" --artifacts "$stage" \
+  --topology examples/labs/qemu/installer-preload.json \
+  --output /srv/lab/installer-preload-results
+```
+
+To exercise both policies on two new guests choose
+[installer-preload-pair.json](../../examples/labs/qemu/installer-preload-pair.json)
+and a new results directory. Each guest checks the six Ubuntu inputs
+and runs the plan and package suite with the live resolver. The first
+uses the APT dependency path with preloaded packages. The second uses
+offline mode. Two ping actions verify the private link. This checks APT
+with locally available prerequisites. Mirror access and downloading new
+dependencies need their own networked test.
+
+The helper checks the guest, the complete manifest and every package
+before invoking `dpkg` on root-owned copies. It rejects extra files,
+wrong versions and redirected package inputs. Discard the overlay on
+failure. Never edit a checksum to work around a mismatch. Refresh both
+the helper pin and lock after reviewing replacement distribution inputs.
+Use the regular package topology with matching Debian dependencies for
+Trixie.
+
+## Additional operational checks
+
+A successful package run establishes local behavior only. Review the
+[coordinator protocol](../../management/server/mesh/README.md) for the
+separate database owner, issuer, approval and failover work. Follow the
+[agent contract](../../client/internal/meshagent/README.md) for attestation,
+sign-in, withdrawal and applied-map checks. Verify real application access,
+the return path, both DNS transports and lease expiry before deployment.
+The local service tests create disposable verification inputs and exercise
+socket readiness. They do not authorize a device assignment or a fleet
+update.

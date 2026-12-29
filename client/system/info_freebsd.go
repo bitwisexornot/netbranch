@@ -15,7 +15,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/client/system/detect_cloud"
 	"github.com/bitwisexornot/netbranch/client/system/detect_platform"
-	"github.com/bitwisexornot/netbranch/version"
+	"github.com/bitwisexornot/netbranch/libraries/platform/version"
 )
 
 // UpdateStaticInfoAsync is a no-op on Android as there is no static info to update

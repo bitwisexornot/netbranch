@@ -38,7 +38,7 @@ import (
 	"github.com/bitwisexornot/netbranch/management/server/integrations/integrated_validator"
 	"github.com/bitwisexornot/netbranch/management/server/store"
 
-	"github.com/bitwisexornot/netbranch/encryption"
+	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/management/server/account"
 	"github.com/bitwisexornot/netbranch/management/server/activity"
 	"github.com/bitwisexornot/netbranch/management/server/auth"
