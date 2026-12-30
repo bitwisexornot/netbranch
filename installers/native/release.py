@@ -1,4 +1,4 @@
-# release.py|installers/native/release.py|rev 6.0.0
+# release.py|installers/native/release.py|rev 6.0.1
 """Reversible binary-only replacement of a staged, matching v6 source release."""
 import argparse
 import fcntl
@@ -306,23 +306,39 @@ def command(*args):
 def healthy(receipt, before):
     role = receipt['role']
     units = [p + '.service' for p in source.PROGRAMS[role]]
-    deadline = time.monotonic() + 90
+    # Only a replacement of an enrolled machine supplies a previous identity.
+    # A fresh serial requires a round trip, even when systemd is already ready.
+    deadline = time.monotonic() + (240 if before is not None else 90)
+    delay = 1
+    waiting = 'service readiness'
     while time.monotonic() < deadline:
         try:
+            if before is not None:
+                # Avoid repeatedly starting systemctl and the Go CLI while
+                # the agent is still waiting for its first post-restart map.
+                waiting = 'a fresh coordinator serial'
+                current = device_identity(receipt)
+                check(current[0] == before[0], 'private device identity changed')
+                if current[1] <= before[1]:
+                    raise BlockingIOError('awaiting post-restart map')
+            waiting = 'active systemd units'
             for unit in units:
                 command('systemctl', 'is-active', '--quiet', unit)
             if human(receipt):
+                waiting = 'the local console socket'
                 check_console()
             elif role == 'join':
+                waiting = 'an active enrolled interface'
                 command(str(source.LIB / 'netbranch-mesh-agent'), '-action', 'status-v6',
                         '-config', '/etc/netbranch/agent.toml')
                 after = device_identity(receipt)
                 check(not before or after[0] == before[0], 'private device identity changed')
                 if before and after[1] <= before[1]:
-                    time.sleep(1)
-                    continue
+                    waiting = 'a fresh coordinator serial'
+                    raise BlockingIOError('awaiting post-restart map')
             else:
                 for port, route in [(33080, '/readyz'), (33090, '/metrics'), (33091, '/metrics'), (33092, '/ready')]:
+                    waiting = f'local readiness on port {port}'
                     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=3)
                     try:
                         conn.request('GET', route)
@@ -332,8 +348,12 @@ def healthy(receipt, before):
                         conn.close()
             return
         except (subprocess.SubprocessError, OSError, http.client.HTTPException):
-            time.sleep(1)
-    raise ValueError('readiness deadline exceeded')
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(delay, remaining))
+                if before is not None:
+                    delay = min(5, delay * 2)
+    raise ValueError('readiness deadline exceeded waiting for ' + waiting)
 
 
 def replace_binary(src, dest, row, *, missing_ok=False):

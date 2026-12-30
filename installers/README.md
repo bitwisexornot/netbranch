@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 6.0.0 -->
+<!-- README.md|installers/README.md|rev 6.0.1 -->
 # NetBranch installation
 
 ## Source installer preview on Ubuntu 26.04 amd64
@@ -266,8 +266,14 @@ lease authority or unit is replaced.
    units and replaces the program files through verified same-directory
    temporary files and atomic renames. Existing notices must match.
 3. After restart, verify Management and transport HTTP readiness on a
-   central host. On an endpoint, require an active interface, the same
-   enrolled private identity and address, and a newer server serial.
+   central host. For an attended workstation, the system service and its
+   local console socket must be ready. The operator can sign in later.
+   An enrolled machine must reconnect with the same private identity
+   and address, an active interface and a newer server serial. During
+   replacement or repair, the installer allows four minutes for this
+   exchange. It checks the saved serial at intervals up to five seconds
+   before starting the status client. An unchanged serial cannot pass.
+   A timeout identifies which readiness check is still outstanding.
    Only a successful check promotes the new receipt and retains the
    preceding receipt in `previous.json`.
 4. A failed activation attempts to restore the original binaries and

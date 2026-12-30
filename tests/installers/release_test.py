@@ -1,4 +1,4 @@
-# release_test.py|tests/installers/release_test.py|rev 4.0.0
+# release_test.py|tests/installers/release_test.py|rev 6.0.1
 """Ubuntu guest tests for v6 binary-only replacement. Uses private temporary paths."""
 import hashlib
 import json
@@ -13,6 +13,54 @@ import uuid
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'installers/native'))
 import release as r
 import source
+
+
+class MachineReadiness(unittest.TestCase):
+    def setUp(self):
+        self.receipt = {'role': 'join'}
+        self.before = ('machine', 7)
+        self.elapsed = 0
+        def advance(seconds):
+            self.assertGreater(seconds, 0)
+            self.assertLessEqual(seconds, 5)
+            self.elapsed += seconds
+        for p in (patch.object(r.time, 'monotonic', lambda: self.elapsed),
+                  patch.object(r.time, 'sleep', advance), patch.object(r, 'human', return_value=False)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.command = self.enterContext(patch.object(r, 'command'))
+        self.identity = self.enterContext(patch.object(r, 'device_identity'))
+
+    def test_cold_restart_does_not_spawn_status_clients_for_a_stale_map(self):
+        self.identity.side_effect = lambda _: self.before if self.elapsed < 112 else ('machine', 8)
+        r.healthy(self.receipt, self.before)
+        self.assertGreaterEqual(self.elapsed, 112)
+        self.assertLessEqual(self.elapsed, 117)
+        self.assertEqual(self.command.call_count, 2)
+        self.assertIn('status-v6', self.command.call_args.args)
+
+    def test_serial_never_advances(self):
+        self.identity.return_value = self.before
+        with self.assertRaisesRegex(ValueError, 'fresh coordinator serial'):
+            r.healthy(self.receipt, self.before)
+        self.assertEqual(self.elapsed, 240)
+        self.command.assert_not_called()
+
+    def test_recheck_identity_after_checking_interface(self):
+        self.identity.side_effect = [('machine', 8), ('other', 9)]
+        with self.assertRaisesRegex(ValueError, 'identity changed'):
+            r.healthy(self.receipt, self.before)
+        self.assertEqual(self.elapsed, 0)
+
+    def test_active_unit_alone_is_insufficient(self):
+        self.identity.return_value = ('machine', 8)
+        def inactive(*args):
+            if 'status-v6' in args:
+                raise OSError('no link')
+        self.command.side_effect = inactive
+        with self.assertRaisesRegex(ValueError, 'active enrolled interface'):
+            r.healthy(self.receipt, self.before)
+        self.assertEqual(self.elapsed, 240)
 
 
 @unittest.skipUnless(os.geteuid()==0,'run as root inside a disposable Ubuntu guest')
