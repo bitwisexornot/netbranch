@@ -1,6 +1,8 @@
 <!-- README.md|tests/installers/README.md|rev 5.1.0 -->
 # Installer checks
 
+For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
+
 ## Source setup
 
 In a disposable Ubuntu 26.04 amd64 QEMU guest, copy the source checkout to
