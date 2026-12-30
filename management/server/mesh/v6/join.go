@@ -23,6 +23,7 @@ import (
 type Discovery struct {
 	Origin, Network, Challenge string
 	PublicKey                  wgtypes.Key
+	ExpiresAt                  time.Time
 }
 
 func (c *Coordinator) Discover(ctx context.Context) (Discovery, error) {
@@ -30,13 +31,14 @@ func (c *Coordinator) Discover(ctx context.Context) (Discovery, error) {
 	rand.Read(nonce[:])
 	value := base64.RawURLEncoding.EncodeToString(nonce[:])
 	digest := sha256.Sum256([]byte(value))
-	_, err := c.db.ExecContext(ctx, `WITH expired AS (DELETE FROM netbranch_v6.challenge WHERE digest IN (
+	var expiry time.Time
+	err := c.db.QueryRowContext(ctx, `WITH expired AS (DELETE FROM netbranch_v6.challenge WHERE digest IN (
         SELECT digest FROM netbranch_v6.challenge WHERE expires_at<=clock_timestamp() ORDER BY expires_at LIMIT 500))
-        INSERT INTO netbranch_v6.challenge(digest) VALUES($1)`, digest[:])
+        INSERT INTO netbranch_v6.challenge(digest) VALUES($1) RETURNING expires_at`, digest[:]).Scan(&expiry)
 	if err != nil {
 		return Discovery{}, ErrUnavailable
 	}
-	return Discovery{c.binding.Origin, c.networkID, value, c.key.PublicKey()}, nil
+	return Discovery{c.binding.Origin, c.networkID, value, c.key.PublicKey(), expiry}, nil
 }
 
 // Request is private to the encrypted coordinator core. An external transport

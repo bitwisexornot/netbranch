@@ -1,4 +1,4 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.0.0 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.0.1 -->
 # Central site installation contract
 
 The source installer targets Ubuntu 26.04. It stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
@@ -141,6 +141,27 @@ CA bundle readable by the `pdns` account.
    authorities before retiring the old addresses. Do not merge old and
    new address conventions in a running site.
 
+### Enroll the two fixed LANs
+
+On each central authority, set `site` in its private central recipe to the
+matching number 0 or 1. Prepare the LAN’s generated `hosts.json` and
+`tsig.key` in one dedicated root-owned directory with mode 0700. The key
+must be a root-owned regular file with mode 0600 or 0400. No allocation
+or branch request is necessary. For the first site, run the following
+from the repository root after schema initialization.
+
+```bash
+sudo ./installers/native/netbranch-install/netbranch-install enroll-central \
+  --config /root/central.toml --handoff /root/site-0
+```
+
+The native command and `./installers/install enroll-central` both check the
+site number against the returned inventory. Enrollment uses the same
+transaction and verified export as branches. The resulting
+`/root/site-0/hosts.tsv` carries the fixed names for this site only.
+On central B use that host’s recipe, its separate key and the site 1
+directory. Retain the original handoff on each site for idempotent replay.
+
 ## Reserve a branch
 
 The guided form keeps answers for retries. Start with no file or an incomplete
@@ -230,6 +251,18 @@ altered addresses, missing or added hosts or conflicting records stop the
 transaction. Review the original manifest and prepare an explicit migration
 for an intentional inventory change. Never delete an enrollment to make an
 unreviewed update succeed.
+
+[PowerDNS ignores disabled records](https://doc.powerdns.com/authoritative/backends/generic-sql.html#disabled-data).
+A disabled SOA takes its entire zone out of service. Initialization stops
+on disabled seed records. Reservation, enrollment and export each require
+one enabled, authoritative SOA in both parents (`wave.lan` and
+`16.172.in-addr.arpa`) and both site zones (`dhcpN.wave.lan` and
+`N.16.172.in-addr.arpa`). Enrollment and export also check that the site's
+static A, PTR and CNAME records are enabled and authoritative. The installer
+leaves administrative disables in place. Check the affected record on the
+writable primary, reconcile the operator's intent and verify the restored
+answers on both authorities before retrying. Previously distributed files
+remain local snapshots until each endpoint receives a reviewed update.
 
 After commit the installer reads a consistent writer snapshot. It compares
 the expected authoritative record set, validates the canonical names and

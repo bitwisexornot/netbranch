@@ -1,4 +1,4 @@
-# dns_postgresql_test.py|tests/installers/dns_postgresql_test.py|rev 4.0.0
+# dns_postgresql_test.py|tests/installers/dns_postgresql_test.py|rev 4.0.1
 """Exercise NetBranch DNS SQL in a fresh, private PostgreSQL 17 cluster as a non-root guest user.
 
 Requires OpenSSL, PostgreSQL server tools in --bindir, and /usr/bin/psql. The
@@ -35,7 +35,8 @@ FROM pg_stat_ssl WHERE pid=pg_backend_pid();
 REDUCED_SCHEMA = """
 CREATE TABLE domains(id serial PRIMARY KEY, name varchar(255) NOT NULL UNIQUE, type varchar(8) NOT NULL);
 CREATE TABLE records(id bigserial PRIMARY KEY, domain_id int REFERENCES domains(id), name varchar(255),
-                     type varchar(10), content varchar(65535), ttl int, auth boolean);
+                     type varchar(10), content varchar(65535), ttl int, auth boolean,
+                     disabled boolean DEFAULT false);
 CREATE INDEX records_zone ON records(domain_id);
 CREATE INDEX records_owner ON records(name,type);
 CREATE TABLE domainmetadata(id serial PRIMARY KEY, domain_id int REFERENCES domains(id), kind varchar(32), content text);
@@ -126,6 +127,25 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         else:
             raise AssertionError(f"unexpected SQL acceptance for {label}")
 
+    for name, rr in (("42.waveaudio.wave.lan", "A"),
+                     ("23.42.16.172.in-addr.arpa", "PTR"),
+                     ("42.unbound.wave.lan", "CNAME"),
+                     ("wave.lan", "SOA"), ("16.172.in-addr.arpa", "SOA"),
+                     ("dhcp42.wave.lan", "SOA"), ("42.16.172.in-addr.arpa", "SOA")):
+        match = f"WHERE name='{name}' AND type='{rr}'"
+        execute(f"UPDATE records SET disabled=true {match};")
+        assert not execute(dns.export_sql(42, 255))
+        reject(f"disabled {rr} {name}", update)
+        if name == "wave.lan":
+            reject("disabled parent at seed", seed)
+        execute(f"UPDATE records SET disabled=false {match};")
+    execute("UPDATE records SET auth=false WHERE name='42.waveaudio.wave.lan';")
+    assert not execute(dns.export_sql(42, 255))
+    reject("non-authoritative A", update)
+    execute("UPDATE records SET auth=true WHERE name='42.waveaudio.wave.lan';")
+    assert export(42) == text
+    print("PASS disabled A, PTR, CNAME and four SOAs, non-authoritative A and identical recovery", flush=True)
+
     other = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
     bad_site = inventory(42)
     bad_site["hosts"]["waveaudio"] = "172.16.42.24"
@@ -204,6 +224,10 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     keys = [base64.b64encode(secrets.token_bytes(32)).decode("ascii") for _ in range(3)]
     first = dns.reserve_sql("oak", keys[0], 255)
     second = dns.reserve_sql("pine", keys[1], 255)
+    execute("UPDATE records SET disabled=true WHERE name='dhcp2.wave.lan' AND type='SOA';")
+    reject("disabled branch authority", first)
+    execute("DO $$ BEGIN ASSERT NOT EXISTS(SELECT FROM netbranch_lan WHERE label='oak'); END $$;")
+    execute("UPDATE records SET disabled=false WHERE name='dhcp2.wave.lan' AND type='SOA';")
     assert execute(first) == "2"
     assert execute(first) == "2"
     assert execute(second) == "3"

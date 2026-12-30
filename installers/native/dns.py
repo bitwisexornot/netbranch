@@ -1,4 +1,4 @@
-# dns.py|installers/native/dns.py|rev 4.0.0
+# dns.py|installers/native/dns.py|rev 4.0.1
 """Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
 import argparse
 import base64
@@ -169,6 +169,10 @@ INSERT INTO desired VALUES """ + batch(rows) + """;
 DO $$ BEGIN
 IF EXISTS(SELECT 1 FROM domains d JOIN desired x ON x.zone=d.name WHERE d.type<>'NATIVE')
 THEN RAISE EXCEPTION 'unexpected zone kind'; END IF;
+IF EXISTS(SELECT FROM desired x JOIN domains d ON d.name=x.zone
+ JOIN records r ON r.domain_id=d.id AND r.name=x.owner AND r.type=x.rr
+ WHERE r.disabled IS NOT FALSE OR (x.rr IN ('SOA','A') AND r.auth IS NOT TRUE))
+THEN RAISE EXCEPTION 'disabled or non-authoritative seed record, reconcile before initialization'; END IF;
 END $$;
 INSERT INTO records(domain_id,name,type,content,ttl,auth)
 SELECT d.id,x.owner,x.rr,x.answer,60,true FROM desired x JOIN domains d ON d.name=x.zone
@@ -184,6 +188,16 @@ def key_digest(key):
     return hashlib.sha256(raw).hexdigest()
 
 
+def active_authority(site):
+    """A disabled SOA takes its entire zone out of PowerDNS service."""
+    check(type(site) is int or site == 'chosen', 'invalid zone selector')
+    return f"""(SELECT count(*)=4 FROM domains z
+ WHERE z.type='NATIVE' AND z.name IN ('wave.lan','16.172.in-addr.arpa',
+   'dhcp'||{site}||'.wave.lan',{site}||'.16.172.in-addr.arpa')
+ AND (SELECT count(*)=1 AND bool_and(r.disabled IS FALSE AND r.auth IS TRUE)
+      FROM records r WHERE r.domain_id=z.id AND r.name=z.name AND r.type='SOA'))"""
+
+
 def reserve_sql(label, key, count):
     """Reserve a branch once. Both HA members must execute on the same fenced writer."""
     check(isinstance(label, str) and re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
@@ -193,8 +207,8 @@ def reserve_sql(label, key, count):
 DO $$ DECLARE chosen smallint;
 BEGIN
  IF EXISTS(SELECT FROM netbranch_lan WHERE label='{label}') THEN
-    IF NOT EXISTS(SELECT FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}' AND site<{count})
-      THEN RAISE EXCEPTION 'existing label belongs to another key or range'; END IF;
+    SELECT site INTO chosen FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}' AND site<{count};
+    IF chosen IS NULL THEN RAISE EXCEPTION 'existing label belongs to another key or range'; END IF;
  ELSE
     SELECT n INTO chosen FROM generate_series(2,{count-1}) n
     WHERE NOT EXISTS(SELECT FROM netbranch_lan WHERE site=n)
@@ -205,6 +219,8 @@ BEGIN
     IF chosen IS NULL THEN RAISE EXCEPTION 'no unreserved branch LAN available'; END IF;
     INSERT INTO netbranch_lan(site,label,key_digest) VALUES(chosen,'{label}','{digest}');
  END IF;
+ IF NOT {active_authority('chosen')}
+ THEN RAISE EXCEPTION 'missing, duplicate or disabled site authority, reconcile before reservation'; END IF;
 END $$;
 SELECT site FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}';
 COMMIT;
@@ -338,8 +354,8 @@ IF EXISTS(SELECT FROM domainmetadata m JOIN domains d ON d.id=m.domain_id
 THEN RAISE EXCEPTION 'existing dynamic grant crosses site boundaries'; END IF;
 IF EXISTS(SELECT FROM tsigkeys WHERE name<>'{keyname}' AND secret='{key}')
 THEN RAISE EXCEPTION 'TSIG material is already in use'; END IF;
-IF (SELECT count(*) FROM domains WHERE type='NATIVE' AND name IN ('wave.lan','{forward}','{reverse}'))<>3
-THEN RAISE EXCEPTION 'initialize the site zones first'; END IF;
+IF NOT {active_authority(n)}
+THEN RAISE EXCEPTION 'missing, duplicate or disabled site authority, reconcile before enrollment'; END IF;
 IF EXISTS(SELECT 1 FROM tsigkeys WHERE name='{keyname}' AND
  (algorithm<>'hmac-sha256' OR secret<>'{key}'))
 THEN RAISE EXCEPTION 'refusing implicit TSIG rotation'; END IF;
@@ -373,8 +389,8 @@ INSERT INTO hosts VALUES {batch(rows)};
 DO $$ BEGIN
 IF EXISTS(SELECT 1 FROM hosts h JOIN domains d ON d.name=h.zone JOIN records r ON r.domain_id=d.id AND r.name=h.owner
 WHERE ((r.type='CNAME' OR h.rr='CNAME') AND r.type<>h.rr)
-   OR (r.type=h.rr AND r.content<>h.answer))
-THEN RAISE EXCEPTION 'conflicting record, reconcile before enrollment'; END IF;
+   OR (r.type=h.rr AND (r.content IS DISTINCT FROM h.answer OR r.disabled IS NOT FALSE OR r.auth IS NOT TRUE)))
+THEN RAISE EXCEPTION 'conflicting, disabled or non-authoritative record, reconcile before enrollment'; END IF;
 END $$;
 INSERT INTO records(domain_id,name,type,content,ttl,auth)
 SELECT d.id,h.owner,h.rr,h.answer,60,true FROM hosts h JOIN domains d ON d.name=h.zone
@@ -399,12 +415,13 @@ desired(zone,name,rr,answer) AS (
  LEFT JOIN records r ON r.domain_id=z.id AND r.name=d.name
  AND (r.type=d.rr OR r.type='CNAME' OR d.rr='CNAME')
  GROUP BY d.zone,d.name,d.rr,d.answer
- HAVING count(r.id)<>1 OR count(r.id) FILTER (WHERE r.type=d.rr AND r.content=d.answer)<>1
+ HAVING count(r.id)<>1 OR count(r.id) FILTER (WHERE r.type=d.rr AND r.content=d.answer
+   AND r.disabled IS FALSE AND r.auth IS TRUE)<>1
 )
 SELECT json_build_object('digest',s.hosts_sha256,'entries',json_agg(
   json_build_array(host(i.ipv4),i.fqdn,i.label,i.alias_fqdn,i.alias) ORDER BY i.ipv4))
 FROM inventory i JOIN netbranch_site_inventory s ON i.site=s.site
-WHERE NOT EXISTS(SELECT FROM inconsistent) GROUP BY s.hosts_sha256;
+WHERE {active_authority(site)} AND NOT EXISTS(SELECT FROM inconsistent) GROUP BY s.hosts_sha256;
 COMMIT;
 """
 
@@ -627,13 +644,36 @@ output = "{folder}"
         args.expected = expected
 
 
+def read_site_key(path):
+    check(path.is_absolute() and path.resolve(strict=True) == path, 'use a canonical private TSIG path')
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        check(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_nlink == 1
+              and stat.S_IMODE(info.st_mode) in (0o400, 0o600) and info.st_size <= 128,
+              'use a private, root-owned TSIG transfer')
+        return stream.read().decode('ascii').strip()
+
+
+def central_inputs(args, raw):
+    check('site' in raw, 'set the central site number in the recipe')
+    check(not any((args.request, args.hosts, args.tsig, args.output, args.root, args.label, args.interface)),
+          'enroll-central only needs --config and --handoff')
+    folder = args.handoff
+    check(folder.is_absolute() and folder.resolve(strict=True) == folder, 'use a canonical handoff directory')
+    info = folder.stat()
+    check(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o700,
+          'use a root-owned 0700 central handoff directory')
+    args.hosts, args.tsig = folder / 'hosts.json', folder / 'tsig.key'
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['render', 'install', 'reserve', 'enroll', 'export'])
+    parser.add_argument('action', choices=['render', 'install', 'reserve', 'enroll', 'enroll-central', 'export'])
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--root', type=Path)
     parser.add_argument('--request', type=Path)
+    parser.add_argument('--handoff', type=Path)
     parser.add_argument('--site', type=int)
     parser.add_argument('--non-interactive', action='store_true')
     parser.add_argument('--label')
@@ -649,7 +689,9 @@ def main():
         check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.geteuid()
               and stat.S_IMODE(info.st_mode) in (0o400, 0o600) and info.st_size <= 65536,
               'expected private owner-only installer TOML')
-        c = config(tomllib.load(stream))
+        raw = tomllib.load(stream)
+        c = config(raw)
+    check((args.action == 'enroll-central') == (args.handoff is not None), 'only enroll-central requires --handoff')
     check(c.get('role', 'central') == 'central' and c.get('dns_enabled', True) is True,
           'enable authoritative DNS in the central recipe')
     if args.action == 'render':
@@ -658,6 +700,8 @@ def main():
         return
     check(os.geteuid() == 0, 'use sudo for activation')
     check((args.action == 'export') == (args.site is not None), 'only export requires --site')
+    if args.handoff:
+        central_inputs(args, raw)
     if args.request:
         request_options(args)
     check(c['pg_password'], 'supply credentials for the existing shared database writer')
@@ -673,10 +717,12 @@ def main():
             reserve(c, tmp, args.output, args.label, args.interface)
         else:
             check(args.hosts and args.tsig, 'provide --hosts and --tsig')
-            check(args.tsig.stat().st_mode & 0o077 == 0, 'use mode 0600 on the TSIG transfer')
             doc = read_hosts(args.hosts)
             check(not args.request or doc['site'] == args.expected, 'returned site number changed')
-            sql = site_sql(doc, args.tsig.read_text().strip(), c['dns_site_count'])
+            if args.handoff:
+                check(isinstance(doc, dict) and type(doc.get('site')) is int and doc['site'] == c['site'],
+                      'handoff does not match the configured central site')
+            sql = site_sql(doc, read_site_key(args.tsig), c['dns_site_count'])
             psql(c, sql, tmp)
             export_hosts(c, tmp, doc['site'], args.hosts.parent / 'hosts.tsv')
 

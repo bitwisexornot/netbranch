@@ -1,0 +1,30 @@
+// netbranch_v6.proto|shared/management/proto/netbranch_v6.proto|rev 4.0.0
+syntax = "proto3";
+
+package netbranch.v6;
+
+import "management.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/bitwisexornot/netbranch/shared/management/proto/v6;netbranchv6";
+
+// Preview of the authenticated device enrollment service. GetServerKey is
+// public metadata and requires an authenticated HTTPS transport at the edge.
+// Every other request and every successful response is encrypted end-to-end.
+service Management {
+  rpc GetServerKey(management.Empty) returns (ServerKey);
+  rpc BeginJoin(management.EncryptedMessage) returns (management.EncryptedMessage);
+  rpc FinishJoin(management.EncryptedMessage) returns (management.EncryptedMessage);
+  // The first frame is a full snapshot. Clients must handle clean EOF even
+  // before continuous updates are supported.
+  rpc Sync(management.EncryptedMessage) returns (stream management.EncryptedMessage);
+}
+
+message ServerKey {
+  int32 version = 1;
+  string origin = 2;
+  string network_id = 3;
+  string wg_pub_key = 4;
+  string challenge = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}

@@ -152,6 +152,23 @@ the guarded source deployment. An activation refusal is expected on this revisio
 Use these operations on a provisioned central authority with its database
 schema initialized. They write to the shared site inventory.
 
+**Central sites 0 and 1.** The LAN installer generates `hosts.json` and
+`tsig.key`. Keep them in a root-owned 0700 directory per site. Use a
+regular root-owned key with mode 0600. Set the matching `site` in the
+existing central recipe. Use this command on each authority with its own
+directory. The central site never consumes a branch reservation.
+
+```bash
+sudo ./netbranch-install enroll-central --config /root/central.toml --handoff /root/site-0
+```
+
+A successful transaction writes `hosts.tsv` beside the inputs. Transfer
+only that site's verified export for fixed host resolution. Repeat with
+the same inputs for recovery. Never reuse the other authority's key.
+
+**Branch sites 2 through 254.** Reserve the next free number using a
+stable label and one dedicated branch interface.
+
 ```bash
 sudo ./netbranch-install reserve-site --config /root/central.toml --request /root/cedar.toml
 ```

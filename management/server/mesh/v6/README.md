@@ -21,7 +21,9 @@ safeguard explicitly stops before installing application files.
 | [registration.go](registration.go) | Durable credentials before registration, recovery through authenticated connection lookup and transactional creation of Private. |
 | [join.go](join.go) | One-use challenge, authenticated device envelope, same-tab callback, grant storage and revocation. |
 | [lease.go](lease.go) | Transactional peer allocation and encrypted map checkout with bounded lifetime. |
-| [integration_test.go](integration_test.go) | Real PostgreSQL and authenticated device envelopes with a test-only authorization service. |
+| [rpc.go](rpc.go) | Bind four generated gRPC methods to the coordinator with scoped deadlines and bounded errors. |
+| [rpc_test.go](rpc_test.go) | IPv4 loopback device client, authenticated replies, method mismatch, replay and stream completion. |
+| [integration_test.go](integration_test.go) | Real PostgreSQL and gRPC with a test-only authorization service. |
 | [profile_test.go](profile_test.go) | Local file modes, listener scope, origins and schema checks. |
 
 ## Inspection
@@ -61,6 +63,47 @@ exit unsuccessfully. Keep this behavior until all release dependencies work.
    Private network, peer suffix and bidirectional All group policy.
    Pass the recipe's explicit `all_to_all` value. Restart preserves policy.
 
+## Device RPC preview
+
+The [wire contract](../../../../shared/management/proto/netbranch_v6.proto)
+defines `netbranch.v6.Management`. Calling `Coordinator.RPC()` returns a
+typed Go implementation. The library opens no socket. Only the fixture
+registers this implementation on an ephemeral IPv4 loopback h2c server.
+A production caller must authenticate the public HTTPS origin, apply
+rate limits and limit incoming messages before decoding them. The fixture
+sets an 8 KiB receive limit and the core accepts at most 4 KiB of ciphertext.
+
+| RPC | Input | Success |
+| --- | --- | --- |
+| `GetServerKey` | Existing `management.Empty` | Public origin, version 6, network UUID, Management public key, challenge and exact PostgreSQL expiry timestamp. |
+| `BeginJoin` | Sealed operation, installation and device label | Pending join ID. |
+| `FinishJoin` | Sealed join ID for the original device | Initial encrypted lease after approval. |
+| `Sync` | Sealed join ID for an active device | One encrypted snapshot on a server stream and clean EOF. Reconnect with a fresh challenge for another checkout. |
+
+The last three RPCs reuse `management.EncryptedMessage` in both directions.
+Set `version=6`, `wgPubKey` to the canonical sender public key and `body`
+to a sealed JSON [Request or Reply](join.go) using the existing NetBranch
+encryption library. Each handler selects the expected method. The core
+matches it against the authenticated method and consumes the challenge
+only after envelope verification. Clients must verify the response sender,
+challenge and operation. Each database exchange has a 30-second upper
+bound and honors a shorter caller deadline. Pending approval returns
+`FailedPrecondition`, denial `PermissionDenied`, conflict `Aborted` and
+unavailability `Unavailable`. Internal errors and tokens stay private.
+
+To reproduce the [generated Go client and server](../../../../shared/management/proto/v6/)
+on Linux amd64, use the offline bindings kit with protoc 33.1,
+protoc-gen-go 1.36.6 and protoc-gen-go-grpc 1.6.1 built with Go 1.26.12.
+The script checks exact binary and imported Google schema digests. It
+maps the original Management import without regenerating v5 files.
+
+```bash
+shared/management/proto/generate-v6.sh /absolute/offline-bindings --check
+# Only after modifying the contract
+shared/management/proto/generate-v6.sh /absolute/offline-bindings --write
+shared/management/proto/generate-v6.sh /absolute/offline-bindings --check
+```
+
 ## Device flow
 
 1. `Discover` returns the public coordinator identity and a 30-second
@@ -95,11 +138,11 @@ exit unsuccessfully. Keep this behavior until all release dependencies work.
 
 The request structs are internal to this library. Before enabling service,
 wire the existing browser and device continuations to the public issuer,
-generate the stable v6 gRPC contract, enforce rate limits and replay
+complete and stabilize the preview RPCs, enforce rate limits and replay
 handling at ingress and implement installation of the database and key
 inputs. Add route conflict preflight, peer reauthentication, machine
-invitations, background refresh, administrative policy mutation, stream
-delivery, acknowledgments, agent application and local deadline withdrawal.
+invitations, background refresh, administrative policy mutation, continuous
+stream updates, acknowledgments, agent application and local deadline withdrawal.
 Validate live HA failover and key recovery. A successful encrypted checkout
 in the test process does not demonstrate packet forwarding or these services.
 

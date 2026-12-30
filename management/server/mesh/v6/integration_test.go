@@ -7,8 +7,6 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/base64"
-	"encoding/json"
-	"errors"
 	"flag"
 	"net/http"
 	"os"
@@ -17,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/management/server/mesh/browser"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	"github.com/jackc/pgx/v5"
@@ -147,34 +144,9 @@ func TestCoordinator(t *testing.T) {
 		t.Fatal("accepted wrong storage key")
 	}
 	t.Log("PASS durable credentials, lost registration reply, one network, no policy reset")
-	// Observe both admission and delivery through the existing authenticated
-	// encryption envelope. The test-only issuer replaces remote WAVE HTTP.
-	call := func(req Request, client wgtypes.Key) (Reply, error) {
-		var out Reply
-		hello, err := c.Discover(ctx)
-		if err != nil {
-			return out, err
-		}
-		req.Challenge = hello.Challenge
-		req.Network = hello.Network
-		raw, _ := json.Marshal(req)
-		sealed, err := encryption.Encrypt(raw, hello.PublicKey, client)
-		if err != nil {
-			return out, err
-		}
-		result, err := c.Exchange(ctx, req.Method, client.PublicKey(), sealed)
-		if err != nil {
-			return out, err
-		}
-		if _, err = c.Exchange(ctx, req.Method, client.PublicKey(), sealed); err != ErrDenied {
-			return out, errors.New("challenge replay")
-		}
-		data, err := encryption.Decrypt(result, hello.PublicKey, client)
-		if err != nil || json.Unmarshal(data, &out) != nil || out.Challenge != req.Challenge || out.Operation != req.Operation {
-			return out, ErrDenied
-		}
-		return out, nil
-	}
+	device := loopbackRPC(t, c)
+	device.rejectMismatches(t)
+	call := device.call
 	newDevice := func() (Request, wgtypes.Key) {
 		key, err := wgtypes.GeneratePrivateKey()
 		if err != nil {

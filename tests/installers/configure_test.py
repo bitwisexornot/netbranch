@@ -77,6 +77,24 @@ class Configure(unittest.TestCase):
         return subprocess.run([*COMMAND, *self.command(role), '--non-interactive'],
                               text=True, capture_output=True, timeout=30)
 
+    def test_enroll_central_refuses_foreign_or_unsafe_handoff(self):
+        self.path.write_text('schema = 1\nrole = "central"\nsite = 1\npg_password = "synthetic"\n')
+        self.path.chmod(0o600)
+        inventory = self.base / 'hosts.json'
+        key = self.base / 'tsig.key'
+        key.symlink_to(self.path)
+        argv = [*COMMAND, 'enroll-central', '--config', str(self.path),
+                '--handoff', str(self.base), '--non-interactive']
+        for site, message in [(0, 'configured central site'), (2, 'configured central site'),
+                              (1, 'canonical private TSIG path')]:
+            inventory.write_text(json.dumps(dict(site=site, hosts={})))
+            inventory.chmod(0o600)
+            result = subprocess.run(argv, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+            self.assertNotIn('synthetic', result.stderr)
+        self.assertFalse((self.base / 'hosts.tsv').exists())
+
     def test_missing_report(self):
         result = self.unattended('central')
         self.assertEqual(result.returncode, 2)

@@ -291,12 +291,12 @@ int helper(const std::string& file,Args args,bool quiet=false){
 
 struct Options {
     std::string action, role, site_number;
-    fs::path config,output,request;
+    fs::path config,output,request,handoff;
     bool interactive=isatty(STDIN_FILENO),json=false;
 
     Options(int argc,char** argv): action(argv[1]) {
         const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
-            "source-status","reserve-site","enroll-site","export-hosts"};
+            "source-status","reserve-site","enroll-site","enroll-central","export-hosts"};
         require(actions.contains(action),"unknown action, see --help");
         std::set<std::string> seen;
         for(int i=2;i<argc;i++){
@@ -310,6 +310,7 @@ struct Options {
             else if(key=="--role")role=value;
             else if(key=="--output")output=value;
             else if(key=="--request")request=value;
+            else if(key=="--handoff")handoff=value;
             else if(key=="--site")site_number=value;
             else throw std::invalid_argument("unknown argument");
         }
@@ -321,11 +322,13 @@ struct Options {
         require(exporting==!site_number.empty(),"export-hosts requires --site 0 through 254");
         require((action=="render"||exporting)==!output.empty(),"render and export-hosts require --output");
         if(!output.empty())require(output.is_absolute(),"use an absolute destination");
-        require((site()&&!exporting)==!request.empty(),"reserve-site and enroll-site require --request");
+        require((action=="enroll-central")==!handoff.empty(),"enroll-central requires --handoff");
+        require((action=="reserve-site"||action=="enroll-site")==!request.empty(),"reserve-site and enroll-site require --request");
         if(site()){
             require(role.empty()||role=="central","site commands require a central recipe");
             role="central";
-            if(!exporting)verify_path(request,true);
+            if(!request.empty())verify_path(request,true);
+            if(!handoff.empty())verify_path(handoff/"hosts.json",true);
             require(!json,"site administration returns a human-readable receipt");
         }
         require((action!="source-status")==!config.empty(),"choose --config /absolute/file.toml for this action");
@@ -333,7 +336,7 @@ struct Options {
         if(action!="plan"&&action!="render")require(geteuid()==0,"use sudo for this operation");
     }
 
-    bool site()const{return action=="reserve-site"||action=="enroll-site"||action=="export-hosts";}
+    bool site()const{return action=="reserve-site"||action=="enroll-site"||action=="enroll-central"||action=="export-hosts";}
 };
 
 int run(const Options& opts) {
@@ -350,6 +353,10 @@ int run(const Options& opts) {
     require(exists||configuring||opts.interactive,"configuration is missing, use configure-source first");
     auto original=exists?read_private(dest):""s;
     auto settings=nb::parse(original,opts.role);
+    if(opts.action=="enroll-central"&&!settings.at("site").supplied){
+        require(opts.interactive,"set the central site number in the recipe");
+        ask(settings,"site","Central site number, 0 for A or 1 for B");
+    }
     if(opts.interactive) guide(settings,opts.site());
 
     Scratch scratch(configuring?dest.parent_path()/("."+dest.stem().string()+".inputs"):
@@ -360,6 +367,9 @@ int run(const Options& opts) {
     write_private(recipe,settings.serialize());
 
     if(opts.site()){
+        if(opts.action=="enroll-central"){
+            return helper("dns.py",{"enroll-central","--config",recipe.string(),"--handoff",opts.handoff.string()});
+        }
         if(opts.action=="export-hosts"){
             require(opts.output!=dest,"keep the central recipe and host export separate");
             return helper("dns.py",{"export","--config",recipe.string(),"--site",opts.site_number,
@@ -411,6 +421,7 @@ int main(int argc,char** argv) {
             "  configure-source --role central|join --config /root/recipe.toml\n"
             "  plan|stage|central|join --config /root/recipe.toml\n"
             "  render --config /root/recipe.toml --output /root/new-directory\n"
+            "  enroll-central --config /root/central.toml --handoff /root/site-0\n"
             "  export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv\n"
             "  reserve-site|enroll-site --config /root/central.toml --request /root/cedar.toml\n"
             "  source-status\n"
