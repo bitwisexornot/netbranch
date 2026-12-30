@@ -266,23 +266,18 @@ func TestGenerateIPs(t *testing.T) {
 	}
 }
 
-func TestNewNetworkHasIPv6(t *testing.T) {
+func TestNewNetworkIPv4Only(t *testing.T) {
 	network := NewNetwork()
-
-	assert.NotNil(t, network.NetV6.IP, "v6 subnet should be allocated")
-	assert.True(t, network.NetV6.IP.To4() == nil, "v6 subnet should be IPv6")
-	assert.Equal(t, byte(0xfd), network.NetV6.IP[0], "v6 subnet should be ULA (fd prefix)")
-
-	ones, bits := network.NetV6.Mask.Size()
-	assert.Equal(t, 64, ones, "v6 subnet should be /64")
-	assert.Equal(t, 128, bits)
+	require.NotNil(t, network.Net.IP.To4())
+	require.Empty(t, network.NetV6.IP)
+	require.Empty(t, network.NetV6.Mask)
 }
 
 func TestAllocateIPv6SubnetUniqueness(t *testing.T) {
 	seen := make(map[string]struct{})
 	for i := 0; i < 100; i++ {
-		network := NewNetwork()
-		key := network.NetV6.IP.String()
+		legacy := AllocateIPv6Subnet()
+		key := legacy.IP.String()
 		_, duplicate := seen[key]
 		assert.False(t, duplicate, "duplicate v6 subnet: %s", key)
 		seen[key] = struct{}{}

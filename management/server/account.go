@@ -2279,10 +2279,6 @@ func newAccountWithId(ctx context.Context, accountID, userID, domain, email, nam
 		log.WithContext(ctx).Errorf("error adding all group to account %s: %v", acc.Id, err)
 	}
 
-	if allGroup, err := acc.GetGroupAll(); err == nil {
-		acc.Settings.IPv6EnabledGroups = []string{allGroup.ID}
-	}
-
 	return acc
 }
 
@@ -2387,10 +2383,6 @@ func (am *DefaultAccountManager) GetOrCreateAccountByPrivateDomain(ctx context.C
 
 		if err := newAccount.AddAllGroup(am.disableDefaultPolicy); err != nil {
 			return nil, false, status.Errorf(status.Internal, "failed to add all group to new account by private domain")
-		}
-
-		if allGroup, err := newAccount.GetGroupAll(); err == nil {
-			newAccount.Settings.IPv6EnabledGroups = []string{allGroup.ID}
 		}
 
 		if err := am.Store.SaveAccount(ctx, newAccount); err != nil {

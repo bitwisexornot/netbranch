@@ -46,7 +46,6 @@ func NewNetwork() *Network {
 	return &Network{
 		Identifier: xid.New().String(),
 		Net:        net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(NetSize, 32)},
-		NetV6:      AllocateIPv6Subnet(),
 		Dns:        "",
 		Serial:     0,
 	}

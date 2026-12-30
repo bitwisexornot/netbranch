@@ -322,7 +322,6 @@ func (a account) seed(db *gorm.DB) error {
 		all = id
 		g.AccountID = a.ID
 		acc.GroupsG = append(acc.GroupsG, g)
-		acc.Settings.IPv6EnabledGroups = []string{id}
 	}
 	host := xid.New().String()
 	acc.GroupsG = append(acc.GroupsG, &types.Group{ID: host, AccountID: a.ID, Name: "host-admin", Issued: "jwt"})
