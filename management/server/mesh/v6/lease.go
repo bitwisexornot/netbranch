@@ -133,6 +133,14 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 		}
 		lease.RefreshSeconds = seconds
 	}
+	// Keep direct-only older v6 clients working during a rolling upgrade.
+	// An opted-in Sync must receive its own authenticated transport ticket
+	// on every frame. A signing failure rolls back the serial and receipt.
+	if len(req.TransportKey) != 0 {
+		if err := c.authorizeTransport(req, &lease); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO netbranch_v6.delivery (admission,generation,serial) VALUES($1,$2,$3)
         ON CONFLICT(admission) DO UPDATE SET generation=excluded.generation,serial=excluded.serial,applied=NULL,reported_at=NULL`,
 		req.Join, lease.Generation, lease.Serial); err != nil {

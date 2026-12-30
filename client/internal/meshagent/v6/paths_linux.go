@@ -230,26 +230,15 @@ func (t *paths) inspectPaths() {
 			continue
 		}
 		kernelDirect := !peer.Endpoint.IP.IsLoopback()
-		if p.received != peer.ReceiveBytes {
-			if kernelDirect {
+		if mode := p.observed(peer); mode != "" {
+			if mode == "direct" {
 				p.direct = now
-			}
-			mode := "direct"
-			if !kernelDirect {
-				p.mu.Lock()
-				if p.ice != nil {
-					mode = "ice4"
-				} else {
-					mode = "relay"
-				}
-				p.mu.Unlock()
 			}
 			if mode != p.mode {
 				log.Printf("Authenticated WireGuard receive peer=%s path=%s", p.peer.Address, mode)
 				p.mode = mode
 			}
 		}
-		p.received = peer.ReceiveBytes
 		if kernelDirect && ((!p.direct.IsZero() && now.Sub(p.direct) < stalePath) || now.Sub(p.created) < directProbe) {
 			continue
 		}
@@ -281,9 +270,35 @@ type peerPath struct {
 	received        int64
 	mode            string
 
-	mu           sync.Mutex
-	kernel       *net.UDPConn
-	ice, relayed net.Conn
+	mu               sync.Mutex
+	kernel           *net.UDPConn
+	ice, relayed     net.Conn
+	viaICE, viaRelay bool
+}
+
+// Correlate a kernel-verified packet with the carrier that delivered it.
+// An ICE candidate alone or a live WebSocket is not evidence of delivery.
+// Omit ambiguous samples during a changeover. The monitor samples again.
+func (p *peerPath) observed(peer wgtypes.Peer) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	old := p.received
+	p.received = peer.ReceiveBytes
+	ice, relay := p.viaICE, p.viaRelay
+	p.viaICE, p.viaRelay = false, false
+	if p.received <= old || peer.Endpoint == nil {
+		return ""
+	}
+	if !peer.Endpoint.IP.IsLoopback() {
+		return "direct"
+	}
+	if p.kernel == nil || !sameAddr(peer.Endpoint, p.kernel.LocalAddr().(*net.UDPAddr)) || ice == relay {
+		return ""
+	}
+	if ice {
+		return "ice4"
+	}
+	return "relay"
 }
 
 func (p *peerPath) enable() {
@@ -404,9 +419,19 @@ func (p *peerPath) forward(conn net.Conn, direct bool) {
 			return
 		}
 		if n > 0 && n < len(buf) && p.ctx.Err() == nil {
-			if _, err := sock.Write(buf[:n]); errors.Is(err, net.ErrClosed) {
-				return
+			if _, err := sock.Write(buf[:n]); err != nil {
+				if errors.Is(err, net.ErrClosed) {
+					return
+				}
+				continue
 			}
+			p.mu.Lock()
+			if direct {
+				p.viaICE = true
+			} else {
+				p.viaRelay = true
+			}
+			p.mu.Unlock()
 		}
 	}
 }

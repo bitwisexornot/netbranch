@@ -5,7 +5,6 @@ package v6
 
 import (
 	"flag"
-	"github.com/vishvananda/netlink"
 	"net"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
 	"github.com/pelletier/go-toml/v2"
+	"github.com/vishvananda/netlink"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
@@ -42,6 +42,19 @@ func TestProtectedState(t *testing.T) {
 	back, err := c.load(false)
 	if err != nil || s.Secret != back.Secret || s.Operation != back.Operation {
 		t.Fatal("replaced durable identity", err)
+	}
+	otherID, _ := network.NewID()
+	for _, change := range []func(*config){
+		func(other *config) { other.Origin = "https://another.example.org" },
+		func(other *config) { other.Installation = otherID },
+		func(other *config) { other.Role = "machine" },
+		func(other *config) { other.Label = "unrelated" },
+	} {
+		other := c
+		change(&other)
+		if _, err = other.load(false); err == nil {
+			t.Fatal("enrollment accepted by another tenant, installation, role or label")
+		}
 	}
 	c.Endpoint = "10.77.0.12:51821"
 	if _, err := c.load(false); err == nil {
@@ -176,6 +189,7 @@ func TestKernel(t *testing.T) {
 	}
 	t.Log("PASS real kernel WireGuard, timed peer guard, active UID egress, gateway withdrawal and route replacement")
 	exerciseDNS(t, c)
+	exercisePolicyTable(t, c)
 }
 
 func TestSiteOwnership(t *testing.T) {
@@ -209,4 +223,35 @@ func TestSiteOwnership(t *testing.T) {
 	if _, err := c.planSites(&l, nil, 0); err == nil {
 		t.Fatal("recursive endpoint")
 	}
+}
+
+func exercisePolicyTable(t *testing.T, c config) {
+	t.Helper()
+	lan := &netlink.Dummy{LinkAttrs: netlink.LinkAttrs{Name: "existing-vpn"}}
+	if err := netlink.LinkAdd(lan); err != nil {
+		t.Fatal(err)
+	}
+	defer netlink.LinkDel(lan)
+	if err := netlink.LinkSetUp(lan); err != nil {
+		t.Fatal(err)
+	}
+	_, prefix, _ := net.ParseCIDR("100.120.3.0/24")
+	r := &netlink.Route{LinkIndex: lan.Index, Dst: prefix, Scope: netlink.SCOPE_LINK, Table: 4827}
+	if err := netlink.RouteAdd(r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.checkRoutes(nil); err == nil || !strings.Contains(err.Error(), "100.120.3.0/24 on existing-vpn (table 4827)") {
+		t.Fatal("missing explicit VPN conflict", err)
+	}
+	if err := netlink.RouteDel(r); err != nil {
+		t.Fatal("changed unrelated route", err)
+	}
+	_, r.Dst, _ = net.ParseCIDR("0.0.0.0/0")
+	if err := netlink.RouteAdd(r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.checkRoutes(nil); err != nil {
+		t.Fatal("ordinary default conflicts", err)
+	}
+	t.Log("PASS policy-table conflict identifies the exact interface, CIDR and table while preserving the default")
 }

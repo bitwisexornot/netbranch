@@ -295,6 +295,7 @@ func exerciseMachines(t *testing.T, c *Coordinator, d deviceFixture, db *sql.DB)
 		t.Fatal("reconnect", err)
 	}
 	req.Method = "Sync"
+	verifyTransport := bindTestTransport(t, c, &req)
 	in, err := d.prepare(ctx, &req, key)
 	if err != nil {
 		t.Fatal(err)
@@ -313,6 +314,7 @@ func exerciseMachines(t *testing.T, c *Coordinator, d deviceFixture, db *sql.DB)
 		if err != nil || out.Lease == nil {
 			t.Fatal("lease", err)
 		}
+		verifyTransport(out.Lease)
 		return out.Lease
 	}
 	acknowledge := func(lease *Lease) {
@@ -337,6 +339,7 @@ func exerciseMachines(t *testing.T, c *Coordinator, d deviceFixture, db *sql.DB)
 		t.Fatal("stale stream frame")
 	}
 	acknowledge(second)
+	req.TransportKey = nil
 	req.Method = "Logout"
 	if _, err := d.call(req, key); err != nil {
 		t.Fatal("withdraw", err)

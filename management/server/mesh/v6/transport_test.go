@@ -130,3 +130,34 @@ func exerciseSharedInvitation(t *testing.T, c *Coordinator, d deviceFixture, db 
 	}
 	t.Log("PASS single invitation race, durable identity after invitation expiry, logout replay and retirement")
 }
+
+// The production loader supplies the signer before serving. The disposable
+// coordinator fixture has no filesystem profile, so supply a fresh test key.
+func bindTestTransport(t *testing.T, c *Coordinator, req *Request) func(*Lease) {
+	t.Helper()
+	verification, signer, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.transport = signer
+	proof, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.TransportKey = proof
+	keys, err := peerauth.NewEd25519Keys([]ed25519.PublicKey{verification})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(l *Lease) {
+		t.Helper()
+		if l.Transport == nil || l.Transport.Signal != c.binding.Origin || l.Session != req.Operation || l.MTU != 1380 ||
+			!bytes.Equal(l.Transport.VerificationKey, verification) {
+			t.Fatal("stream did not supply its authenticated transport")
+		}
+		token, err := peerauth.VerifyToken(l.Transport.Ticket, keys, time.Now())
+		if err != nil || token.WGPub != l.Self.Key || !bytes.Equal(token.AuthPub, proof) || token.Expiry.Unix() != l.Expires.Unix() {
+			t.Fatal("stream ticket was not bound to both keys and the cutoff", err)
+		}
+	}
+}

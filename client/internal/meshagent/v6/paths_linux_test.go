@@ -213,3 +213,34 @@ func TestProxyCancellation(t *testing.T) {
 		t.Fatal("retained withdrawn carrier")
 	}
 }
+
+// During fallback a live ICE session can still overlap a relayed packet.
+// Report only a matching carrier and a kernel-authenticated receive.
+func TestTransportEvidence(t *testing.T) {
+	k, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	p := peerPath{kernel: k}
+	peer := wgtypes.Peer{Endpoint: k.LocalAddr().(*net.UDPAddr)}
+	p.viaICE = true
+	if p.observed(peer) != "" {
+		t.Fatal("carrier activity without kernel receive")
+	}
+	peer.ReceiveBytes += 128
+	p.viaICE, p.viaRelay = true, true
+	if p.observed(peer) != "" {
+		t.Fatal("ambiguous observation")
+	}
+	for _, path := range []string{"relay", "ice4", "direct"} {
+		peer.ReceiveBytes += 128
+		p.viaRelay, p.viaICE = path == "relay", path == "ice4"
+		if path == "direct" {
+			peer.Endpoint = &net.UDPAddr{IP: net.IPv4(10, 77, 0, 12), Port: 51820}
+		}
+		if p.observed(peer) != path {
+			t.Fatal(path)
+		}
+	}
+}

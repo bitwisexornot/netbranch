@@ -7,13 +7,13 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	v6 "github.com/bitwisexornot/netbranch/client/internal/meshagent/v6"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 
 	"github.com/bitwisexornot/netbranch/client/internal/meshagent"
+	v6 "github.com/bitwisexornot/netbranch/client/internal/meshagent/v6"
 )
 
 func main() {
@@ -25,8 +25,8 @@ func main() {
 		}
 		return
 	}
-	config := flag.String("config", "", "absolute path to station-agent.toml, human-client.toml or machine-client.toml")
-	action := flag.String("action", "run", "init, public, attest, run, status, pins, login, renew, connect, recover, disconnect or logout")
+	config := flag.String("config", "", "absolute path to agent.toml or a legacy profile")
+	action := flag.String("action", "run", "check-v6, run-v6, status-v6, withdraw-v6, logout-v6 or a legacy action")
 	confirm := flag.String("confirm", "", "exact SHA-256 selection printed by -action pins for attended login, renewal, reconnect or logout")
 	expected := flag.String("if-grant", "", "require this current grant SHA-256 for a confirmed renewal, reconnect or logout")
 	flag.Parse()
