@@ -5,6 +5,7 @@ import base64
 import hashlib
 import ipaddress
 import secrets
+import shutil
 import json
 import os
 from pathlib import Path
@@ -299,22 +300,50 @@ def psql(c, text, tmp):
         input=text, text=True, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}).strip()
 
 
-def install(c, tmp):
-    check('VERSION_ID="26.04"' in Path('/etc/os-release').read_text() and
-          'ID=ubuntu' in Path('/etc/os-release').read_text(), 'requires Ubuntu 26.04')
-    stage(tmp, c)
-    if not Path('/usr/bin/curl').is_file():
-        run('apt-get', 'update')
-        run('apt-get', 'install', '-y', 'curl', 'ca-certificates')
+def verify_packages():
+    """Require the same 5.1 release for both components before using the bundled schema."""
+    versions = []
+    for package in ('pdns-server', 'pdns-backend-pgsql'):
+        status = subprocess.check_output(['dpkg-query', '-W', '-f=${db:Status-Status} ${Version}',
+                                          package], text=True).strip()
+        check(re.fullmatch(r'installed (?:[0-9]+:)?5\.1\.[0-9][^ ]*', status),
+              'install PowerDNS Authoritative 5.1 and its matching PostgreSQL backend')
+        versions.append(status)
+    check(versions[0] == versions[1], 'PowerDNS server and backend versions differ')
+    check(shutil.which('psql') is not None, 'install the PostgreSQL client')
+    run('psql', '--version', stdout=subprocess.DEVNULL)
+
+
+def acquire_packages(tmp):
+    apt = ('apt-get', '-o', 'Acquire::ForceIPv4=true')
+    if not (shutil.which('wget') or shutil.which('curl')) or not Path('/etc/ssl/certs/ca-certificates.crt').is_file():
+        run(*apt, 'update')
+        run(*apt, 'install', '-y', 'wget', 'ca-certificates')
     key = tmp / 'key.asc'
-    run('curl', '-4', '--proto', '=https', '--proto-redir', '=https', '-fsSL', KEY, '-o', key)
-    check(key.read_bytes().startswith(b'-----BEGIN PGP PUBLIC KEY BLOCK-----'), 'bad key response')
+    if shutil.which('wget'):
+        run('wget', '-4', '--https-only', '-O', key, KEY)
+    else:
+        run('curl', '-4', '--proto', '=https', '--proto-redir', '=https', '-fsSL', KEY, '-o', key)
+    check(hashlib.sha256(key.read_bytes()).hexdigest() ==
+          'efeb5b1451c76de1dac8eefaddba5af5549e8fd93484728744ea7b4923decae8',
+          'PowerDNS key changed, review the official FD380FBB signing key before proceeding')
     run('install', '-d', '-m', '0755', '/etc/apt/keyrings')
     run('install', '-m', '0644', key, '/etc/apt/keyrings/auth-51-pub.asc')
     for f in ('etc/apt/sources.list.d/pdns.list', 'etc/apt/preferences.d/auth-51'):
         run('install', '-D', '-m', '0644', tmp / f, '/' + f)
-    run('apt-get', 'update')
-    run('apt-get', 'install', '-y', 'pdns-server', 'pdns-backend-pgsql', 'postgresql-client')
+    run(*apt, 'update')
+    run(*apt, 'install', '-y', 'pdns-server', 'pdns-backend-pgsql', 'postgresql-client')
+
+
+def install(c, tmp):
+    check('VERSION_ID="26.04"' in Path('/etc/os-release').read_text() and
+          'ID=ubuntu' in Path('/etc/os-release').read_text(), 'requires Ubuntu 26.04')
+    check(c.get('dependencies', 'apt') in ('apt', 'offline'), 'invalid dependency mode')
+    check(Path(c['pg_ca']).is_file(), 'configure a readable CA for the PostgreSQL writer')
+    stage(tmp, c)
+    if c.get('dependencies', 'apt') == 'apt':
+        acquire_packages(tmp)
+    verify_packages()
     # Install the version-matched distribution schema only in an empty, dedicated database.
     paths = subprocess.check_output(['dpkg-query', '-L', 'pdns-backend-pgsql'], text=True).splitlines()
     schema = next((Path(p) for p in paths if p.endswith(('/schema.pgsql.sql', '/schema.pgsql.sql.gz'))), None)
@@ -408,7 +437,16 @@ def main():
     parser.add_argument('--hosts', type=Path)
     parser.add_argument('--tsig', type=Path)
     args = parser.parse_args()
-    c = config(tomllib.loads(args.config.read_text()))
+    check(args.config.is_absolute() and args.config.resolve(strict=True) == args.config,
+          'use a canonical absolute path for the central recipe')
+    with os.fdopen(os.open(args.config, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.geteuid()
+              and stat.S_IMODE(info.st_mode) in (0o400, 0o600) and info.st_size <= 65536,
+              'expected private owner-only installer TOML')
+        c = config(tomllib.load(stream))
+    check(c.get('role', 'central') == 'central' and c.get('dns_enabled', True) is True,
+          'enable authoritative DNS in the central recipe')
     if args.action == 'render':
         check(args.root and args.root.is_absolute() and args.root != Path('/'), 'require an absolute staging root')
         stage(args.root, c)

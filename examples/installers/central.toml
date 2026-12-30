@@ -17,9 +17,16 @@ source_cache = ""           # Optional absolute Go file proxy root. Sets offline
 
 # The Caddy renderer consumes these fields. A running external ingress can own HTTPS instead.
 https_mode = "auto"         # auto for the managed listener, existing for an external proxy.
+# Optional absolute path to caddy-2.11.9.zip. The installer verifies the source digest.
+# Empty uses third_party/caddy first and then wget in online mode.
+caddy_source_zip = ""
 email = "ops@example.org"   # Account contact for automatic ZeroSSL certificate renewal.
-zerossl_eab_kid = ""        # External Account Binding key ID when supplied by ZeroSSL.
-zerossl_eab_hmac = ""       # Matching EAB HMAC. Supply both fields together or leave both blank.
+# Replace this synthetic ID with the ZeroSSL ACME external account binding ID.
+# Required only for managed HTTPS. Do not enter the dashboard login password.
+zerossl_eab_kid = "example-eab-id"
+# Matching unpadded base64url MAC key from the ZeroSSL ACME credentials page.
+# The sample is accepted for rendering only. Keep the actual recipe mode 0600.
+zerossl_eab_hmac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
 # Both central nodes point to the same PostgreSQL writer endpoint.
 dns_enabled = true          # Include central authoritative DNS configuration in this deployment.

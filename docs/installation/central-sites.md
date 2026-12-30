@@ -31,7 +31,12 @@ would allocate duplicate sites.
 PowerDNS Authoritative 5.1 listens on TCP and UDP 53 on the two central
 addresses. Bind recursive resolvers separately. The Ubuntu package installation
 uses the signed `resolute-auth-51` repository, priority 600 and the gpgsql
-backend. Seed the distribution schema once. The installer generates native
+backend. It uses IPv4 wget or curl to obtain the repository key. When neither
+is available the bootstrap installs wget and CA roots. A change in the reviewed
+key digest stops the installation. With `dependencies = "offline"`, preinstall
+the same 5.1 release of pdns-server and pdns-backend-pgsql and a working
+PostgreSQL client. The offline path checks both versions and skips all
+repository and package operations. Seed the distribution schema once. The installer generates native
 forward and reverse zones for each site and two parents. The 255-site
 profile yields 512 zones. Widening the default overlay peer policy never
 grants permission to modify those zones.

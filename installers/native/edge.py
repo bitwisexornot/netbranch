@@ -1,6 +1,8 @@
 # edge.py|installers/native/edge.py|rev 4.0.0
 """Render the central proxy or build and activate the pinned Caddy distribution."""
 import argparse
+import base64
+import stat
 import hashlib
 import os
 import pwd
@@ -28,10 +30,10 @@ Wants=network-online.target
 User=netbranch-caddy
 Group=netbranch-caddy
 ExecStart=/usr/local/libexec/netbranch/caddy run --adapter caddyfile --config /etc/caddy/netbranch.Caddyfile
-ExecReload=/usr/local/libexec/netbranch/caddy reload --adapter caddyfile --config /etc/caddy/netbranch.Caddyfile --address 127.0.0.1:2029
 Restart=on-failure
 RestartSec=10
 StateDirectory=netbranch-caddy
+StateDirectoryMode=0700
 WorkingDirectory=/var/lib/netbranch-caddy
 UMask=0077
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -51,7 +53,7 @@ def render(cfg):
     label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
     if not re.fullmatch(label + r'(?:\.' + label + ')+', host) or len(host) > 253 or cfg['public_url'] != 'https://' + host:
         raise ValueError('public_url must be a canonical HTTPS origin without a path or port')
-    if host.rsplit('.', 1)[1].isdigit():
+    if host.rsplit('.', 1)[1].isdigit() or host.rsplit('.', 1)[1] in ('lan', 'invalid', 'local', 'localhost', 'test'):
         raise ValueError('public_url requires a DNS name')
     routes = """    bind 0.0.0.0
     reverse_proxy /netbranch.v6.Management/* h2c://127.0.0.1:33073
@@ -68,10 +70,15 @@ def render(cfg):
     if not re.fullmatch(r'[a-zA-Z0-9_.+-]+@[A-Za-z0-9.-]+\.[a-zA-Z]{2,}', email):
         raise ValueError('provide an ACME contact email')
     kid, secret = (cfg.get(k, '') for k in ('zerossl_eab_kid', 'zerossl_eab_hmac'))
-    if (kid or secret) and not all(re.fullmatch(r'[A-Za-z0-9_-]+', x) for x in (kid, secret)):
-        raise ValueError('EAB requires both key ID and unpadded base64url MAC key')
-    eab = f'            eab {kid} {secret}\n' if kid else ''
-    return header + '{\n    admin 127.0.0.1:2029\n}\n' + host + ' {\n' + (
+    if not (isinstance(kid, str) and isinstance(secret, str) and
+            re.fullmatch(r'[A-Za-z0-9_.-]{1,256}', kid) and
+            re.fullmatch(r'[A-Za-z0-9_-]{16,512}', secret) and len(secret) % 4 != 1):
+        raise ValueError('ZeroSSL requires an EAB key ID and unpadded base64url MAC key')
+    binary = base64.urlsafe_b64decode(secret + '=' * (-len(secret) % 4))
+    if base64.urlsafe_b64encode(binary).decode().rstrip('=') != secret:
+        raise ValueError('invalid ZeroSSL EAB encoding')
+    eab = f'            eab {kid} {secret}\n'
+    return header + '{\n    admin off\n    default_bind 0.0.0.0\n    servers {\n        protocols h1 h2\n    }\n}\n' + host + ' {\n' + (
         '    tls {\n        issuer acme {\n            dir https://acme.zerossl.com/v2/DV90\n'
         f'            email {email}\n' + eab + '        }\n    }\n') + routes + '}\n'
 
@@ -103,6 +110,12 @@ def run(*args, **kw):
 def install(cfg, archive):
     if os.geteuid() or cfg.get('https_mode', 'auto') != 'auto':
         raise ValueError('installation requires sudo and automatic HTTPS mode')
+    render(cfg)
+    if cfg['zerossl_eab_kid'] == 'example-eab-id' or cfg['zerossl_eab_hmac'] == 'A' * 43:
+        raise ValueError('replace the example ZeroSSL credentials before activation')
+    host = urlsplit(cfg['public_url']).hostname
+    if any(host == x or host.endswith('.' + x) for x in ('example.org', 'example.net', 'example.com')):
+        raise ValueError('replace the example DNS name before activation')
     account = 'netbranch-caddy'
     try:
         uid = pwd.getpwnam(account)
@@ -116,15 +129,15 @@ def install(cfg, archive):
         root = Path(tmp)
         stage(root, cfg)
         src = root / LOCK['archive']
-        archive = archive or SOURCE / LOCK['archive']
+        archive = archive or (Path(cfg['caddy_source_zip']) if cfg.get('caddy_source_zip') else SOURCE / LOCK['archive'])
         if archive.is_file():
             shutil.copyfile(archive, src)
         elif cfg.get('dependencies') == 'offline':
             raise ValueError('provide Caddy ZIP with --archive for offline installation')
         else:
             if not shutil.which('wget'):
-                run('apt-get', 'update')
-                run('apt-get', 'install', '-y', 'wget', 'ca-certificates')
+                run('apt-get', '-o', 'Acquire::ForceIPv4=true', 'update')
+                run('apt-get', '-o', 'Acquire::ForceIPv4=true', 'install', '-y', 'wget', 'ca-certificates')
             run('wget', '-4', '--https-only', '-O', src, LOCK['url'])
         verify(src)
         project = root / ('caddy-' + LOCK['version'])
@@ -176,7 +189,14 @@ def main():
     if a.action == 'verify':
         verify(a.archive or SOURCE / LOCK['archive'])
         return
-    cfg = tomllib.loads(a.config.read_text())
+    if not a.config or not a.config.is_absolute() or a.config.resolve(strict=True) != a.config:
+        parser.error('provide the canonical absolute path to installer TOML')
+    with os.fdopen(os.open(a.config, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as src:
+        info = os.fstat(src.fileno())
+        if not (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid() and info.st_nlink == 1
+                and stat.S_IMODE(info.st_mode) in (0o400, 0o600) and info.st_size <= 65536):
+            parser.error('expected a private owner-only installer TOML')
+        cfg = tomllib.load(src)
     if a.action == 'render':
         if not a.root or not a.root.is_absolute() or a.root == Path('/'):
             parser.error('select an absolute staging root')

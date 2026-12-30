@@ -18,6 +18,13 @@ requires empty stores, new identities, contract `netbranch-5.0` and schema
 
 Review [central sites](docs/installation/central-sites.md), the [installer](installers/README.md) and [commented examples](examples/installers/README.md). The source path supports configuration preview and checks for the new runtime before deployment. Full enrollment and service activation are pending qualification. The operating procedures below describe the existing 5.0 release.
 
+From the repository root, compile the [NetBranch C++20 installer](installers/native/netbranch-install/README.md) as an ordinary user. Run configuration and deployment commands with sudo. The private TOML recipe retains answers between runs.
+
+```bash
+make -C installers/native/netbranch-install -j2
+./installers/native/netbranch-install/netbranch-install --help
+```
+
 **New account defaults change connectivity.** Each freshly commissioned account gets the entire `100.64.0.0/10` shared block, IPv4 only. The All policy allows bidirectional traffic between every enrolled peer in the same account. Set `disableDefaultPolicy` in the account commissioning input, or `all_to_all = false` in the new central recipe, for a restricted deployment. Existing stored policies are unchanged. LAN exports remain separate.
 
 ## Start here
