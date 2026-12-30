@@ -175,7 +175,14 @@ def install(cfg, archive):
         if any(path.read_bytes() != data for path, data in locks.items()):
             raise ValueError('Caddy module inputs differ from the verified source')
         target = Path(BINARY)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        # A restrictive installer umask must never hide a root-owned ancestor
+        # from the unprivileged proxy. Preserve existing shared directories.
+        for parent in (target.parent.parent, target.parent, Path('/etc/caddy')):
+            if not parent.exists():
+                run('install', '-d', '-m', '0755', parent)
+            if parent.is_symlink() or not parent.is_dir():
+                raise ValueError('invalid proxy installation directory')
+            run('/usr/bin/test', '-x', parent, user=uid.pw_uid, group=uid.pw_gid, extra_groups=[])
         run('install', '-m', '0755', project / 'caddy', str(target) + '.new')
         run('install', '-D', '-m', '0644', project / 'LICENSE', '/usr/local/share/doc/netbranch/caddy/LICENSE')
         run('install', '-d', '-o', account, '-g', account, '-m', '0700', uid.pw_dir)
