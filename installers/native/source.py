@@ -739,7 +739,9 @@ def trusted_dir(path, mode=0o755):
 
 
 def git(*args):
-    return subprocess.check_output(['git', '-c', f'safe.directory={REPO}', '-C', REPO, *args],
+    # The root installer inspects the operator's checkout. A normal git status
+    # may refresh its index under root's umask and lock out the owner.
+    return subprocess.check_output(['git', '--no-optional-locks', '-c', f'safe.directory={REPO}', '-C', REPO, *args],
                                    text=True).strip()
 
 

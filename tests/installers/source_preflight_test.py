@@ -16,6 +16,24 @@ spec.loader.exec_module(source)
 
 @unittest.skipUnless(os.geteuid() == 0, 'use a disposable guest as root')
 class Preflight(unittest.TestCase):
+    def test_git_status_does_not_publish_a_root_index(self):
+        with tempfile.TemporaryDirectory(dir='/root') as tmp:
+            repo = Path(tmp)
+            subprocess.run(['git', 'init', '-q', '-b', 'main', repo], check=True)
+            path = repo / 'tracked'
+            path.write_bytes(b'unchanged')
+            subprocess.run(['git', '-C', repo, 'add', 'tracked'], check=True)
+            index = repo / '.git/index'
+            before = index.stat()
+            # Changed timestamp, identical content. Git can refresh the stat cache.
+            os.utime(path, (1234567890, 1234567890))
+            with patch.object(source, 'REPO', repo):
+                self.assertIn('tracked', source.git('status', '--porcelain'))
+                self.assertEqual(index.stat().st_ino, before.st_ino)
+                self.assertEqual(index.stat().st_mtime_ns, before.st_mtime_ns)
+                path.write_bytes(b'changed')
+                self.assertEqual(source.git('diff', '--name-only'), 'tracked')
+
     def test_legacy_agent_cannot_deploy(self):
         with tempfile.TemporaryDirectory(dir='/root') as tmp:
             work = Path(tmp)
