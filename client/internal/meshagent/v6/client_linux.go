@@ -136,7 +136,7 @@ func (d *device) call(ctx context.Context, req wire.Request) (wire.Reply, error)
 func (d *device) enroll(ctx context.Context) error {
 	s := d.state
 	if s.Join == "" {
-		req := wire.Request{Method: "BeginJoin", Operation: s.Operation, Label: d.Label, Endpoint: d.Endpoint}
+		req := wire.Request{Method: "BeginJoin", Operation: s.Operation, Label: d.Label, Endpoint: d.Endpoint, GatewaySite: d.GatewaySite}
 		if d.Role == "machine" {
 			// A lost successful response is recovered with the original key,
 			// installation and operation. Never redeem an invitation twice.
@@ -272,6 +272,11 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 	c, err := readConfig(path)
 	if err != nil {
 		return err
+	}
+	if c.GatewaySite != nil && (action == "check-v6" || action == "run-v6") {
+		if _, err := c.localSite(); err != nil {
+			return err
+		}
 	}
 	if action == "check-v6" {
 		if c.Role == "machine" {

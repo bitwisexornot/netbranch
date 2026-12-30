@@ -35,7 +35,7 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 	var suffix, label string
 	var all bool
 	err = tx.QueryRowContext(ctx, `SELECT n.generation,n.suffix,p.bidirectional_allow_all FROM netbranch_v6.network n
-        JOIN netbranch_v6.policy p ON p.network=n.id WHERE n.id=$1 AND n.enabled AND n.revision=$2 FOR UPDATE OF n`,
+        JOIN netbranch_v6.policy p ON p.network=n.id WHERE n.id=$1 AND n.enabled AND n.revision=$2 FOR NO KEY UPDATE OF n`,
 		c.networkID, c.binding.Revision).Scan(&lease.Generation, &suffix, &all)
 	if err != nil {
 		return nil, ErrDenied
@@ -82,7 +82,7 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 		return nil, ErrUnavailable
 	}
 	lease.Expires = lease.Issued.Add(600 * time.Second)
-	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,host(p.address),p.label,a.endpoint,p.device_key,p.admission=$1,
+	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,host(p.address),p.label,a.endpoint,p.device_key,p.admission=$1,m.gateway_site,
         least(a.grant_expires,coalesce(m.checked_at,a.checked_at)+interval '600 seconds')
         FROM netbranch_v6.peer p JOIN netbranch_v6.admission a ON p.admission=a.id LEFT JOIN netbranch_v6.machine m ON m.admission=a.id
         WHERE a.network=$2 AND NOT a.revoked AND ($3::boolean OR p.admission=$1)
@@ -97,7 +97,7 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 		var raw []byte
 		var self bool
 		var limit time.Time
-		if rows.Scan(&p.ID, &p.Address, &p.Name, &p.Endpoint, &raw, &self, &limit) != nil || len(raw) != len(p.Key) {
+		if rows.Scan(&p.ID, &p.Address, &p.Name, &p.Endpoint, &raw, &self, &p.GatewaySite, &limit) != nil || len(raw) != len(p.Key) {
 			return nil, ErrUnavailable
 		}
 		copy(p.Key[:], raw)

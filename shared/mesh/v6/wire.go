@@ -16,6 +16,7 @@ type Request struct {
 	Method, Network, Installation, Operation, Challenge string
 	Join, Label, Endpoint, Invitation                   string
 	Receipt                                             *Receipt
+	GatewaySite                                         *int `json:",omitempty"`
 }
 
 type Receipt struct {
@@ -32,6 +33,7 @@ type Reply struct {
 type Peer struct {
 	ID, Address, Name, Endpoint string
 	Key                         wgtypes.Key
+	GatewaySite                 *int `json:",omitempty"`
 }
 
 type Lease struct {
@@ -43,6 +45,15 @@ type Lease struct {
 	Peers              []Peer
 }
 
+// A nil site means an ordinary endpoint. Never accept a peer-supplied prefix.
+func ValidSite(site *int) bool { return site == nil || (*site >= 0 && *site < 255) }
+func SameSite(a, b *int) bool  { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+func SiteNetwork(site int) netip.Prefix {
+	if site < 0 || site >= 255 {
+		return netip.Prefix{}
+	}
+	return netip.PrefixFrom(netip.AddrFrom4([4]byte{172, 16, byte(site), 0}), 24)
+}
 func ValidEndpoint(value string) bool {
 	addr, err := netip.ParseAddrPort(value)
 	return err == nil && addr.Port() > 0 && addr.Addr().Is4() && addr.Addr().IsGlobalUnicast() &&

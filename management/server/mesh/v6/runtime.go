@@ -85,6 +85,7 @@ func (in Inputs) start(ctx context.Context) (*Coordinator, func(), error) {
 	var provisioned bool
 	if err = db.QueryRowContext(ctx, `SELECT has_table_privilege(current_user,'netbranch_v6.delivery','INSERT')
         AND has_table_privilege(current_user,'netbranch_v6.web_session','SELECT')
+        AND has_column_privilege(current_user,'netbranch_v6.machine','gateway_site','UPDATE')
         AND has_table_privilege(current_user,'netbranch_v6.invitation','SELECT')`).Scan(&provisioned); err != nil || !provisioned {
 		db.Close()
 		return nil, nil, errMigration
@@ -100,6 +101,10 @@ func (in Inputs) start(ctx context.Context) (*Coordinator, func(), error) {
 }
 
 func (in Inputs) InviteFile(ctx context.Context, path string) error {
+	return in.InviteGatewayFile(ctx, path, nil)
+}
+
+func (in Inputs) InviteGatewayFile(ctx context.Context, path string, site *int) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return ErrProfile
 	}
@@ -112,7 +117,7 @@ func (in Inputs) InviteFile(ctx context.Context, path string) error {
 	if err != nil {
 		return errors.New("invitation requires a new protected file")
 	}
-	token, err := c.Invite(ctx)
+	token, err := c.invite(ctx, site)
 	if err == nil {
 		_, err = fmt.Fprintln(out, token)
 	}

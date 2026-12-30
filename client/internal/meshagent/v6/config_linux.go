@@ -41,6 +41,7 @@ type config struct {
 	CA           string `toml:"ca_file"`
 	Endpoint     string `toml:"endpoint"`
 	Label        string `toml:"label"`
+	GatewaySite  *int   `toml:"gateway_site,omitempty"`
 	roots        *x509.CertPool
 }
 
@@ -83,7 +84,7 @@ func readConfig(path string) (config, error) {
 		c.Schema != 1 || !network.ValidOrigin(c.Origin) || strings.Contains(strings.TrimPrefix(c.Origin, "https://"), ":") ||
 		!network.ValidID(c.Installation) || !network.ValidSlug(c.Label) || !wire.ValidEndpoint(c.Endpoint) ||
 		!filepath.IsAbs(c.Directory) || filepath.Clean(c.Directory) != c.Directory || c.Directory == "/" ||
-		c.Role != "machine" && c.Role != "human" || c.Role == "human" && c.Invitation != "" {
+		!wire.ValidSite(c.GatewaySite) || c.GatewaySite != nil && c.Role != "machine" || c.Role != "machine" && c.Role != "human" || c.Role == "human" && c.Invitation != "" {
 		return config{}, errConfig
 	}
 	if c.CA != "" {

@@ -75,6 +75,45 @@ The stop action leaves the private identity available for reconnection.
 A successful logout changes server state and cannot be undone by restoring
 a previous local file. Require a fresh invitation for a replacement machine.
 
+## Connect a site LAN
+
+A remote workstation uses an ordinary human or machine enrollment. Its
+agent receives authorized numbered sites from Management. Keep
+`gateway_site = -1` in the installer recipe on every ordinary endpoint.
+The generated runtime file omits this key. A site gateway is the only
+machine that should specify an integer from 0 through 254.
+
+1. Check the central host's verified site export and assign the
+   corresponding `172.16.N.254/24` to the dedicated LAN interface.
+   Use a separate, reachable IPv4 interface for the WireGuard endpoint.
+2. Obtain a [site-bound invitation](../../../../management/server/mesh/v6/#assign-an-enrolled-lan-to-a-gateway).
+   Assign the matching number in the private gateway recipe. The runtime
+   probes the local interface and the coordinator verifies the invitation.
+3. Start the agent. Check that an ordinary endpoint receives a route via
+   `netbranch6` and can contact an approved service on that site.
+   On a workstation already physically attached, a directly connected
+   kernel /24 route takes precedence. Other overlaps and routes covering
+   a VPN endpoint stop application of the map.
+
+```bash
+# On a remote workstation, substitute an actual enrolled service address.
+sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml
+ip -4 route get 172.16.42.6
+# On the gateway, inspect the time-limited access sets and translation rule.
+sudo nft list table ip netbranch_lease
+```
+
+The gateway allows only overlay-initiated transit to its dedicated LAN
+and tracked replies. Source translation to `.254` supports LAN machines
+without a route back to the overlay. Local LAN services see that gateway
+address, so retain application-level authentication. The agent writes
+no global forwarding setting. If it enables per-interface forwarding on
+the selected LAN, it blocks unrelated transit and records ownership in
+its private directory for restoration on withdrawal. Existing
+administrator-enabled forwarding stays enabled. It leaves LAN DHCP,
+site DNS, external interfaces and default routes under their existing
+owners. Use the workstation kit's host mappings for private WAVE names.
+
 ## Failure handling and code map
 
 | File | Responsibility |
@@ -82,6 +121,7 @@ a previous local file. Require a fresh invitation for a replacement machine.
 | [config_linux.go](config_linux.go) | Strict TOML, secret file checks, exclusive state owner, atomic private identity and receipt persistence. |
 | [client_linux.go](client_linux.go) | IPv4 HTTPS, pinned discovery, protected requests, browser or invitation enrollment, reconnect, stream and acknowledgement. |
 | [wireguard_linux.go](wireguard_linux.go) | Validate network, serial, generation, address, endpoint and time limits. Manage one kernel interface, peer /32 routes and timed firewall membership. |
+| [site_linux.go](site_linux.go) | Derive authorized numbered IPv4 LANs, preserve connected local routes and restore forwarding on withdrawal. |
 | [Wire messages](../../../../shared/mesh/v6/wire.go) | Shared authenticated device request, receipt, peer and lease schemas. |
 
 The client acknowledges a full snapshot only after applying and saving it.
@@ -89,12 +129,12 @@ An application error removes the interface and reports failure. Loss of
 the management stream triggers withdrawal and a fresh login with jittered
 backoff. A stale or refused identity cannot keep forwarding. The dedicated
 IPv4 nftables table accepts current peer addresses only until the map
-expires. It blocks forwarding on this interface even while the service is
-healthy. A systemd post-stop cleanup can delete the interface after a crash.
+expires. Transit is denied unless an explicit gateway grant and the
+local site setting match. A systemd post-stop cleanup can delete the interface after a crash.
 The agent leaves unrelated interfaces, default routes and tables alone.
 
-Only direct peer IPv4 traffic is in scope. There is no automatic subnet
-publication, default route, IPv6, NAT discovery or relay fallback in this
+The client accepts only direct IPv4 peers and approved numbered WAVE LANs.
+There is no default route, IPv6, NAT discovery or relay fallback in this
 agent. A successful coordinator status and map ACK do not prove that the
 UDP path between any particular pair is usable. Verify a peer address in
 each direction after installation.

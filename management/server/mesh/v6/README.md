@@ -9,7 +9,7 @@ database and administrative policies keep their existing contracts.
 **Deployment scope.** Use this opt-in runtime for direct IPv4 WireGuard
 connections between Linux endpoints. Each endpoint needs a stable, locally
 assigned, mutually reachable UDP address. Support for NAT traversal, relay
-tickets, subnet routing and mobile applications still requires additional
+tickets, arbitrary subnet routing and mobile applications still requires additional
 integration. Keep v5 profiles and databases isolated. Administrators should
 validate the intended topology, withdrawal and recovery before cutover.
 
@@ -22,6 +22,7 @@ validate the intended topology, withdrawal and recovery before cutover.
 | [002_runtime.sql](002_runtime.sql) | Restricted grants to an existing service role. Schema changes stay with the migration owner. |
 | [003_devices.sql](003_devices.sql) | Invitation digests, machine entitlement checkpoints, endpoint metadata and latest delivery state. |
 | [004_web.sql](004_web.sql) | Browser sessions and administrator policy audit trail. |
+| [005_sites.sql](005_sites.sql) | Bind each optional numbered LAN grant to a gateway-specific invitation. Enforce one gateway per site. |
 | [database.go](database.go) | PostgreSQL role and TLS checks, schema installation and migration replay. |
 | [runtime.go](runtime.go) | Protected inputs, service startup, RPC limits and health endpoints. |
 | [machine.go](machine.go) | Single-use invitations, transactional admission, operation receipts, application ACK and retirement. |
@@ -77,7 +78,7 @@ lease refresh. Apply the public proxy's connection limits as well.
    optional `hostaddr` (fixed IPv4), `port`, `database`, `user`, `password`
    and absolute `ca_file`. Keep them mode 0600. The migration command
    locks the writer and applies [pending](../browser/001_pending.sql),
-   then SQL files 001 through 004 in one transaction. Replays verify
+   then SQL files 001 through 005 in one transaction. Replays verify
    service grants. The runtime never creates a schema. Preserve the new
    database and keys on rollback.
 3. Supply a verified TLS database pool under the restricted service role
@@ -201,6 +202,36 @@ terminates on a superseding delivery, rejected application or authority
 failure. Existing maps cannot survive the cryptographic and local time
 bounds. See the [Linux endpoint guide](../../../../client/internal/meshagent/v6/)
 for outage behavior, reconnection and local withdrawal.
+
+## Assign an enrolled LAN to a gateway
+
+First verify the site's enrolled inventory and the physical gateway. For
+site 42 the inventory must map `42.gateway.wave.lan` to `172.16.42.254`.
+Management and PowerDNS have separate databases. The administrator selects
+the enrolled number. The coordinator never derives a grant from the device
+label, DHCP identity or an untrusted network prefix.
+
+Run this on a central host with the current schema and service keys.
+
+```bash
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
+  --config /etc/netbranch/central.toml --output /root/site42.invite --site 42
+```
+
+Deliver the one-use file privately to this site's dedicated Linux gateway.
+Set `gateway_site = 42` in its join recipe. The standard Site Manager
+invitation creates a regular endpoint and cannot authorize any LAN.
+The request carries the expected number inside the encrypted BeginJoin
+payload. A mismatch rolls back the whole transaction. Site ownership
+is unique. A matching lease carries `GatewaySite` on the gateway peer,
+so consumers can derive exactly `172.16.42.0/24`. The ordinary opt-out
+policy removes these peer routes too.
+
+Use `logout-v6` on the retiring gateway before issuing a replacement.
+Stopping a service alone preserves its private identity and assignment.
+After logout the next generation removes the peer and releases the slot.
+Keep old gateways out of service until other machines receive withdrawal
+or their leases expire. See the [route and forwarding checks](../../../../client/internal/meshagent/v6/#connect-a-site-lan).
 
 ## Qualification
 

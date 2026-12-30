@@ -84,7 +84,7 @@ func (c *Coordinator) receive(ctx context.Context, method string, key wgtypes.Ke
 func (c *Coordinator) respond(ctx context.Context, key wgtypes.Key, in *Request) ([]byte, error) {
 	req := *in
 	var err error
-	if req.Method != "BeginJoin" && (req.Invitation != "" || req.Label != "" || req.Endpoint != "") || req.Method != "Acknowledge" && req.Receipt != nil {
+	if !wire.ValidSite(req.GatewaySite) || req.GatewaySite != nil && req.Invitation == "" || req.Method != "BeginJoin" && (req.Invitation != "" || req.Label != "" || req.Endpoint != "") || req.Method != "Acknowledge" && req.Receipt != nil {
 		return nil, ErrDenied
 	}
 	reply := Reply{Challenge: req.Challenge, Operation: req.Operation, Join: req.Join}

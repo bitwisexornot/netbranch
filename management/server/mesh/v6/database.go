@@ -36,6 +36,9 @@ var devices string
 //go:embed 004_web.sql
 var webSchema string
 
+//go:embed 005_sites.sql
+var siteSchema string
+
 var errDatabase = errors.New("v6 requires a dedicated PostgreSQL 17.11+ writer, verified TLS and the correct database role")
 var errMigration = errors.New("v6 schema migration failed, verify owner rights, existing schemas and mesh_v6_runtime")
 
@@ -152,9 +155,10 @@ func Migrate(ctx context.Context, path string) error {
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(86733073)`); err != nil {
 		return errMigration
 	}
-	var pending, base, complete, web bool
+	var pending, base, complete, web, sites bool
 	if err = tx.QueryRowContext(ctx, `SELECT to_regclass('netbranch_browser.pending') IS NOT NULL,
-        to_regclass('netbranch_v6.peer') IS NOT NULL,to_regclass('netbranch_v6.delivery') IS NOT NULL,to_regclass('netbranch_v6.web_session') IS NOT NULL`).Scan(&pending, &base, &complete, &web); err != nil || pending != base || complete && !base {
+        to_regclass('netbranch_v6.peer') IS NOT NULL,to_regclass('netbranch_v6.delivery') IS NOT NULL,to_regclass('netbranch_v6.web_session') IS NOT NULL,
+        to_regclass('netbranch_v6.gateway_by_site') IS NOT NULL`).Scan(&pending, &base, &complete, &web, &sites); err != nil || pending != base || complete && !base || web && !complete || sites && !web {
 		return errMigration
 	}
 	scripts := []string{}
@@ -166,6 +170,9 @@ func Migrate(ctx context.Context, path string) error {
 	}
 	if !web {
 		scripts = append(scripts, webSchema)
+	}
+	if !sites {
+		scripts = append(scripts, siteSchema)
 	}
 	for _, script := range scripts {
 		_, body, ok := strings.Cut(script, "BEGIN;")
@@ -182,6 +189,7 @@ func Migrate(ctx context.Context, path string) error {
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.invitation','INSERT')
         AND has_table_privilege('mesh_v6_runtime','netbranch_browser.pending','INSERT')
         AND has_column_privilege('mesh_v6_runtime','netbranch_v6.machine','checked_at','UPDATE')
+        AND has_column_privilege('mesh_v6_runtime','netbranch_v6.machine','gateway_site','UPDATE')
         AND NOT has_table_privilege('mesh_v6_runtime','netbranch_v6.network','DELETE')`).Scan(&valid); err != nil || !valid {
 		return errMigration
 	}

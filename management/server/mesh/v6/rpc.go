@@ -119,7 +119,7 @@ func (s *rpcServer) Sync(in *envelope.EncryptedMessage, stream grpc.ServerStream
 	if err != nil {
 		return rpcError(ctx, err)
 	}
-	if !network.ValidID(req.Join) || req.Receipt != nil || req.Invitation != "" || req.Endpoint != "" || req.Label != "" {
+	if !network.ValidID(req.Join) || req.Receipt != nil || req.GatewaySite != nil || req.Invitation != "" || req.Endpoint != "" || req.Label != "" {
 		return rpcError(ctx, ErrDenied)
 	}
 	tick := time.NewTicker(2 * time.Second)

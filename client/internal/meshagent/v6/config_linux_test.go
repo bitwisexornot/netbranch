@@ -139,3 +139,36 @@ func TestKernel(t *testing.T) {
 	}
 	t.Log("PASS real kernel WireGuard, timed peer guard, replacement, route and interface withdrawal")
 }
+
+func TestSiteOwnership(t *testing.T) {
+	site := 42
+	invalid := 255
+	for n, expected := range map[int]string{0: "172.16.0.0/24", 42: "172.16.42.0/24", 254: "172.16.254.0/24"} {
+		if wire.SiteNetwork(n).String() != expected {
+			t.Fatal(n)
+		}
+	}
+	if wire.ValidSite(&invalid) || wire.SiteNetwork(-1).IsValid() {
+		t.Fatal("reserved site")
+	}
+	c := config{Role: "human", Endpoint: "192.0.2.6:51820"}
+	l := wire.Lease{Self: wire.Peer{Endpoint: c.Endpoint}, Peers: []wire.Peer{{ID: "gateway", GatewaySite: &site, Endpoint: "192.0.2.9:51820"}}}
+	g, err := c.planSites(&l, nil, 0)
+	if err != nil || g.routes["gateway"].String() != "172.16.42.0/24" {
+		t.Fatal(g, err)
+	}
+	_, subnet, _ := net.ParseCIDR("172.16.42.0/24")
+	local := netlink.Route{LinkIndex: 2, Dst: subnet, Scope: netlink.SCOPE_LINK, Protocol: 2}
+	g, err = c.planSites(&l, []netlink.Route{local}, 0)
+	if err != nil || len(g.routes) != 0 {
+		t.Fatal("local site should stay local", err)
+	}
+	local.Gw = net.ParseIP("192.0.2.1")
+	if _, err := c.planSites(&l, []netlink.Route{local}, 0); err == nil {
+		t.Fatal("route conflict")
+	}
+	l.Peers[0].Endpoint = "172.16.42.3:51820"
+	if _, err := c.planSites(&l, nil, 0); err == nil {
+		t.Fatal("recursive endpoint")
+	}
+}

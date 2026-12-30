@@ -96,7 +96,7 @@ func TestCoordinator(t *testing.T) {
 	if db.QueryRowContext(ctx, `SELECT ssl AND inet_client_addr()='127.0.0.1'::inet FROM pg_stat_ssl WHERE pid=pg_backend_pid()`).Scan(&tls) != nil || !tls {
 		t.Fatal("TLS fixture required")
 	}
-	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema} {
+	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema, siteSchema} {
 		if _, err = db.ExecContext(ctx, ddl); err != nil {
 			t.Fatal(err)
 		}
@@ -238,6 +238,8 @@ func TestCoordinator(t *testing.T) {
 	}
 	t.Log("PASS opt-out, shorter grant deadline, outage, denial and durable withdrawal")
 	exerciseMachines(t, c, device, db)
+	exerciseSites(t, c, device, db)
+	exerciseParallelAdmissions(t, c, device)
 	exec("UPDATE netbranch_v6.network SET next_address=4194301")
 	last, finalKey := newDevice()
 	final, err := call(last, finalKey)
@@ -345,4 +347,119 @@ func exerciseMachines(t *testing.T, c *Coordinator, d deviceFixture, db *sql.DB)
 		t.Fatal("retired machine reconnected")
 	}
 	t.Log("PASS single-use machine enrollment, receipt recovery, continuous maps, duplicate ACK, withdrawal")
+}
+
+func exerciseSites(t *testing.T, c *Coordinator, d deviceFixture, db *sql.DB) {
+	t.Helper()
+	ctx := t.Context()
+	site, other, bad := 42, 43, 255
+	if _, err := c.invite(ctx, &bad); err != ErrDenied {
+		t.Fatal("reserved site")
+	}
+	token, err := c.invite(ctx, &site)
+	if err != nil {
+		t.Fatal("gateway invite", err)
+	}
+	duplicate, err := c.invite(ctx, &site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ordinary, err := c.Invite(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, _ := wgtypes.GeneratePrivateKey()
+	req := Request{Method: "BeginJoin", Installation: id(t), Operation: id(t), Label: "site", Endpoint: "10.77.0.12:51820", GatewaySite: &site}
+	for _, change := range []func(*Request){
+		func(r *Request) {}, // unapproved human-device request
+		func(r *Request) { r.Invitation = ordinary },
+		func(r *Request) { r.Invitation = token; r.GatewaySite = &other },
+		func(r *Request) { r.Invitation = token; r.GatewaySite = nil },
+	} {
+		wrong := req
+		change(&wrong)
+		if _, e := d.call(wrong, key); e != ErrDenied {
+			t.Fatal("mismatch accepted", e)
+		}
+	}
+	req.Invitation = token
+	gatewayID := req.Installation
+	joined, err := d.call(req, key)
+	if err != nil || joined.Lease == nil || joined.Lease.Self.GatewaySite == nil || *joined.Lease.Self.GatewaySite != site {
+		t.Fatal("gateway enrolment", err)
+	}
+	second, _ := wgtypes.GeneratePrivateKey()
+	req.Installation, req.Operation, req.Invitation = id(t), id(t), duplicate
+	if _, e := d.call(req, second); e != ErrConflict {
+		t.Fatal("published twice", e)
+	}
+	req.GatewaySite, req.Invitation, req.Label, req.Endpoint = nil, ordinary, "client", "10.77.0.13:51820"
+	follower, err := d.call(req, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func(l *Lease) bool {
+		for _, p := range l.Peers {
+			if p.GatewaySite != nil && *p.GatewaySite == site {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(follower.Lease) {
+		t.Fatal("missing site")
+	}
+	view := Request{Method: "Login", Join: follower.Join, Installation: req.Installation, Operation: id(t)}
+	for _, enabled := range []bool{false, true} {
+		if _, e := db.ExecContext(ctx, "UPDATE netbranch_v6.policy SET bidirectional_allow_all=$1", enabled); e != nil {
+			t.Fatal(e)
+		}
+		result, e := d.call(view, second)
+		if e != nil || has(result.Lease) != enabled {
+			t.Fatal("site visibility", e)
+		}
+	}
+	if _, e := d.call(Request{Method: "Logout", Join: joined.Join, Operation: id(t), Installation: gatewayID}, key); e != nil {
+		t.Fatal(e)
+	}
+	result, e := d.call(view, second)
+	if e != nil || has(result.Lease) {
+		t.Fatal("gateway withdrawal", e)
+	}
+	if _, e = c.invite(ctx, &site); e != nil {
+		t.Fatal("site remained allocated", e)
+	}
+	t.Log("PASS gateway invitations, exclusive site ownership, authorized delivery and logout withdrawal")
+}
+
+// Exercise two independent invitations, in addition to same-receipt races.
+func exerciseParallelAdmissions(t *testing.T, c *Coordinator, d deviceFixture) {
+	t.Helper()
+	ctx := t.Context()
+	const total = 4
+	start := make(chan struct{})
+	results := make(chan error, total)
+	for i := range total {
+		token, e := c.Invite(ctx)
+		if e != nil {
+			t.Fatal(e)
+		}
+		key, e := wgtypes.GeneratePrivateKey()
+		if e != nil {
+			t.Fatal(e)
+		}
+		req := Request{Method: "BeginJoin", Installation: id(t), Operation: id(t), Label: []string{"first", "second", "third", "fourth"}[i], Invitation: token, Endpoint: "10.77.0.12:51820"}
+		go func() {
+			<-start
+			_, e := d.call(req, key)
+			results <- e
+		}()
+	}
+	close(start)
+	for range total {
+		if e := <-results; e != nil {
+			t.Fatal("concurrent registrations failed", e)
+		}
+	}
+	t.Log("PASS four simultaneous machine invitations")
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -17,13 +18,20 @@ import (
 )
 
 func run(ctx context.Context, args []string) error {
-	if len(args) == 5 && args[0] == "invite-v6" && args[1] == "--config" && args[3] == "--output" {
+	if (len(args) == 5 || len(args) == 7) && args[0] == "invite-v6" && args[1] == "--config" && args[3] == "--output" {
 		input, err := v6.Check(args[2])
 		if err != nil {
 			return err
 		}
 		child, cancel := context.WithTimeout(ctx, 90*time.Second)
 		defer cancel()
+		if len(args) == 7 {
+			site, e := strconv.Atoi(args[6])
+			if args[5] != "--site" || e != nil || site < 0 || site > 254 || strconv.Itoa(site) != args[6] {
+				return v6.ErrProfile
+			}
+			return input.InviteGatewayFile(child, args[4], &site)
+		}
 		return input.InviteFile(child, args[4])
 	}
 	if len(args) == 3 && args[1] == "--config" {

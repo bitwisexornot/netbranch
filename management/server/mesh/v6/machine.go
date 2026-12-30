@@ -23,8 +23,10 @@ func reviewCode(join string) string {
 
 // Invite is for a preauthorized site administrator. Return the plaintext
 // once only. The durable invitation names just this site's Private network.
-func (c *Coordinator) Invite(ctx context.Context) (string, error) {
-	if !c.binding.AllowMachines {
+func (c *Coordinator) Invite(ctx context.Context) (string, error) { return c.invite(ctx, nil) }
+
+func (c *Coordinator) invite(ctx context.Context, site *int) (string, error) {
+	if !wire.ValidSite(site) || !c.binding.AllowMachines {
 		return "", ErrDenied
 	}
 	if err := c.current(ctx); err != nil {
@@ -34,8 +36,9 @@ func (c *Coordinator) Invite(ctx context.Context) (string, error) {
 	rand.Read(b[:])
 	token := "NBI1." + base64.RawURLEncoding.EncodeToString([]byte(c.binding.Origin)) + "." + base64.RawURLEncoding.EncodeToString(b[:])
 	hash := sha256.Sum256([]byte(token))
-	r, err := c.db.ExecContext(ctx, `INSERT INTO netbranch_v6.invitation(digest,network)
-        SELECT $1,id FROM netbranch_v6.network WHERE id=$2 AND enabled AND revision=$3`, hash[:], c.networkID, c.binding.Revision)
+	r, err := c.db.ExecContext(ctx, `INSERT INTO netbranch_v6.invitation(digest,network,gateway_site)
+        SELECT $1,id,$4 FROM netbranch_v6.network WHERE id=$2 AND enabled AND revision=$3
+         AND NOT EXISTS (SELECT FROM netbranch_v6.machine WHERE gateway_site=$4)`, hash[:], c.networkID, c.binding.Revision, site)
 	if err != nil {
 		return "", ErrUnavailable
 	}
@@ -60,10 +63,23 @@ func (c *Coordinator) redeem(ctx context.Context, key wgtypes.Key, req Request) 
 		return "", nil, ErrUnavailable
 	}
 	defer tx.Rollback()
+	// Serialize at the network before inserting an admission. Otherwise
+	// concurrent foreign-key checks obtain KEY SHARE first and deadlock
+	// when each transaction promotes its lock for address allocation.
+	var generation int64
+	err = tx.QueryRowContext(ctx, `SELECT generation FROM netbranch_v6.network
+        WHERE id=$1 AND enabled AND revision=$2 FOR NO KEY UPDATE`, c.networkID, c.binding.Revision).Scan(&generation)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil, ErrDenied
+	}
+	if err != nil {
+		return "", nil, ErrUnavailable
+	}
 	hash := sha256.Sum256([]byte(req.Invitation))
 	var usable bool
 	if err = tx.QueryRowContext(ctx, `SELECT consumed_by IS NULL AND NOT cancelled AND expires_at>clock_timestamp()
-        FROM netbranch_v6.invitation WHERE digest=$1 AND network=$2 FOR UPDATE`, hash[:], c.networkID).Scan(&usable); err != nil || !usable {
+        FROM netbranch_v6.invitation WHERE digest=$1 AND network=$2 AND gateway_site IS NOT DISTINCT FROM $3::smallint
+        FOR UPDATE`, hash[:], c.networkID, req.GatewaySite).Scan(&usable); err != nil || !usable {
 		return "", nil, ErrDenied
 	}
 	id, err := network.NewID()
@@ -75,8 +91,12 @@ func (c *Coordinator) redeem(ctx context.Context, key wgtypes.Key, req Request) 
 	if err != nil {
 		return "", nil, ErrConflict
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO netbranch_v6.machine(admission) VALUES($1)`, id); err != nil {
+	r, err := tx.ExecContext(ctx, `INSERT INTO netbranch_v6.machine(admission,gateway_site) VALUES($1,$2) ON CONFLICT DO NOTHING`, id, req.GatewaySite)
+	if err != nil {
 		return "", nil, ErrUnavailable
+	}
+	if n, _ := r.RowsAffected(); n != 1 {
+		return "", nil, ErrConflict
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE netbranch_v6.invitation SET consumed_by=$1 WHERE digest=$2`, id, hash[:]); err != nil {
 		return "", nil, ErrUnavailable
@@ -175,6 +195,9 @@ func (c *Coordinator) logout(ctx context.Context, key wgtypes.Key, req Request) 
 		return nil
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE netbranch_v6.admission SET revoked=true,encrypted_grant=NULL WHERE id=$1`, req.Join); err != nil {
+		return ErrUnavailable
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE netbranch_v6.machine SET gateway_site=NULL WHERE admission=$1`, req.Join); err != nil {
 		return ErrUnavailable
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE netbranch_v6.network SET generation=generation+1 WHERE id=$1`, c.networkID); err != nil {
