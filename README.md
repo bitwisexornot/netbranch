@@ -50,7 +50,10 @@ its `172.16.N.0/24` subnet and a scoped DNS update key. Reserve .252 for
 PostgreSQL, .253 for Unbound and .254 for the site gateway. Dynamic DHCP
 uses .100 through .199. An enrolled service uses a fixed name such as
 `2.waveaudio.wave.lan`. Dynamic hostnames are scoped to `dhcp2.wave.lan`.
-The gateway role is opt-in. Ordinary workstations and servers keep
+Only the assigned gateway may own .254. At sites 0 and 1, that address
+already belongs to the central DNS host. A second machine must never claim
+it. Keep a reviewed central return route when the central host is not a
+gateway agent. The gateway role is opt-in. Ordinary workstations and servers keep
 `gateway_site = -1` in the recipe. Ensure the authority can receive DNS
 updates over the intended route before enabling DHCP.
 
@@ -225,9 +228,28 @@ ip -4 route show dev netbranch6
 See the [source migration guide](docs/development/LAYOUT.md) for stable
 module roots and changes to Go import paths.
 
+## Release history
+
+Dates follow GitHub merge records in UTC. See the [source comparison](retired/releases/ALTERATIONS.md) for file-level changes from the upstream baseline. Earlier entries describe their own releases. Use the installation and recovery sections above for the current tree.
+
+| Date | Pull requests | Changes |
+| --- | --- | --- |
+| 2026-12-13 | [#1](https://github.com/bitwisexornot/netbranch/pull/1) · [#2](https://github.com/bitwisexornot/netbranch/pull/2) · [#3](https://github.com/bitwisexornot/netbranch/pull/3) · [#4](https://github.com/bitwisexornot/netbranch/pull/4) | Established the native QEMU lab, imported NetBird v0.85.1, isolated client DNS and integrated the native installer and dependencies. |
+| 2026-12-13 | [#5](https://github.com/bitwisexornot/netbranch/pull/5) · [#6](https://github.com/bitwisexornot/netbranch/pull/6) · [#7](https://github.com/bitwisexornot/netbranch/pull/7) | Added Signal leases in Redis and exercised Management availability, the edge, TURN and Dashboard. |
+| 2026-12-13 | [#8](https://github.com/bitwisexornot/netbranch/pull/8) · [#9](https://github.com/bitwisexornot/netbranch/pull/9) | Repaired startup, activation and recovery during upgrades. Qualified the native HA baseline. |
+| 2026-12-14 | [#10](https://github.com/bitwisexornot/netbranch/pull/10) · [#11](https://github.com/bitwisexornot/netbranch/pull/11) | Refined installer behavior and notices. Qualified Ubuntu setup and TLS to a remote PostgreSQL writer. |
+| 2026-12-15 | [#12](https://github.com/bitwisexornot/netbranch/pull/12) · [#13](https://github.com/bitwisexornot/netbranch/pull/13) · [#14](https://github.com/bitwisexornot/netbranch/pull/14) | Introduced bounded user leases, signed issuer decisions, site observations and reproducible protobuf bindings. |
+| 2026-12-16 | [#15](https://github.com/bitwisexornot/netbranch/pull/15) · [#16](https://github.com/bitwisexornot/netbranch/pull/16) | 3.0.0 added scoped private reads and withdrawal. 4.0.0 bound sessions to peers and narrowed HA withdrawal. |
+| 2026-12-16 | [#17](https://github.com/bitwisexornot/netbranch/pull/17) | 4.1.0 added policy-based Linux host access. |
+| 2026-12-17 | [#18](https://github.com/bitwisexornot/netbranch/pull/18) | 4.2.0 recorded the qualified source release, including management, client, proxy and infrastructure changes. |
+| 2026-12-26 | [#19](https://github.com/bitwisexornot/netbranch/pull/19) | 4.3.0 added external identity integration and machine enrollment. |
+| 2026-12-27 | [#20](https://github.com/bitwisexornot/netbranch/pull/20) | 5.0.0 introduced site networking and delegated authorization under the version 5 protocol. |
+| 2026-12-29 | [#21](https://github.com/bitwisexornot/netbranch/pull/21) | Grouped domain sources and centralized Ubuntu 26.04 installation materials. |
+| In development | [#22](https://github.com/bitwisexornot/netbranch/pull/22) | 6.0.0 adds source installation, numbered networks, browser approval, one-use server invitations and live IPv4 map delivery. |
+
 ## Source and licenses
 
-NetBranch is a fork of NetBird v0.85.1. See the [change history](retired/releases/ALTERATIONS.md),
+NetBranch is a fork of NetBird v0.85.1. See the
 [upstream authors](AUTHORS) and [license and asset inventory](docs/governance/licenses-v0.85.1.md).
 The [root license](LICENSE) credits NetBird GmbH and contributors and applies
 BSD 3-Clause by default. [Management](management/LICENSE), [Signal](services/transport/signal/LICENSE),

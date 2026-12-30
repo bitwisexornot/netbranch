@@ -1,0 +1,12 @@
+# workstation.toml|/etc/netbranch/agent.toml|rev 6.0.0
+schema = 1                     # Linux endpoint daemon input version.
+coordinator = "https://connect.example.org" # One canonical origin.
+role = "human"                 # Present a confirmation URL and code during initial enrollment.
+installation_id = "dca32a7b-66ab-4999-b927-fc68567f22ea" # Generated once for this workstation.
+state_dir = "/var/lib/netbranch/agent" # Private local state, retained across service restarts.
+# Replace this documentation address with an assigned and directly reachable IPv4 endpoint.
+endpoint = "192.0.2.51:51820"
+# The coordinator displays this stable device label to reviewers.
+label = "analytics"
+# Empty selects the system trust roots for the HTTPS coordinator.
+ca_file = ""

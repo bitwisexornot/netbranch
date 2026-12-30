@@ -7,3 +7,15 @@ invitation_file = "/root/build.invite" # One-use NBI1 text. The coordinator is e
 dependencies = "apt"       # Use offline when all system dependencies are pre-installed.
 go_bin = "/usr/local/go/bin/go" # Pinned Go 1.26.10 or 1.26.12.
 source_cache = ""          # Optional absolute Go file proxy root. Example /srv/go/cache/download.
+
+# Management and verified endpoint settings
+# Reachable local IPv4 address and UDP port, e.g. 192.0.2.11:51820. Blank selects the single default route source.
+endpoint = ""
+# DNS label shown during enrollment. Blank selects the local short hostname.
+label = ""
+# Optional PEM trust bundle for a private coordinator. Leave blank for system trust.
+ca_file = ""
+# Keep -1 on workstations and ordinary servers. A dedicated WAVE gateway
+# may publish 172.16.N.0/24 only if its NBI1 invitation explicitly authorizes N
+# and its dedicated LAN interface owns 172.16.N.254/24. Valid sites are 0–254.
+gateway_site = -1

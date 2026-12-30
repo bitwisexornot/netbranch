@@ -1,4 +1,4 @@
-<!-- README.md|examples/installers/README.md|rev 4.0.0 -->
+<!-- README.md|examples/installers/README.md|rev 6.0.0 -->
 # Source installer examples
 
 Use this directory with [the source installer](../../installers/README.md).
@@ -9,15 +9,17 @@ one-use enrollment values in the issuing service. Never commit populated files.
 | --- | --- | --- |
 | [central.toml](central.toml) and [wave.link](wave.link) | Central administrator | Public DNS name, issuer, site 0 or 1, ACME and the PostgreSQL writer. |
 | [join.toml](join.toml) | Workstation operator | The public coordinator origin. No per-person host file. |
-| [server.toml](server.toml) and [build.invite](build.invite) | Server administrator | The invitation identifies the coordinator. The issuer controls its expiry and group. |
+| [server.toml](server.toml) and [build.invite](build.invite) | Server administrator | The invitation identifies the coordinator. Leave `gateway_site = -1` for a regular machine. |
+| [server.toml](server.toml) and a site invitation | LAN gateway operator | Supply the assigned site number and its matching invitation. The gateway must own `172.16.N.254/24`. See the [rendered profile](generated/gateway.toml). |
 | [site-request.toml](site-request.toml) | Central administrator | Branch label, dedicated destination interface and output directory for reservation and enrollment. |
-| [generated/](generated/) | Reviewers and maintainers | Illustrative daemon TOML, systemd unit, release manifest and receipt. JSON file lists are excerpts. All IDs and digests are examples. |
+| [generated/](generated/) | Reviewers and maintainers | Illustrative daemon TOML, systemd unit, release manifest and receipt. All IDs and digests are examples. |
 
 The [configuration inventory](../../installers/native/netbranch-install/CONFIGURATION.md)
 describes the build cache, Go provisioning, Caddy source ZIP and PowerDNS
 dependencies. Automatic HTTPS requires the ZeroSSL ACME email, EAB ID and
-matching unpadded base64url key. The example credentials are inert and
-must be replaced for activation.
+matching MAC key. Paste both provider values exactly as issued. The
+installer handles the representation required by Caddy. Replace the
+synthetic values before activation.
 
 ## Address syntax
 
@@ -31,7 +33,9 @@ the origin. Internal names under `wave.lan` are reserved for site services.
 | `wave.link` | `https://login.example.org` | `aHR0cHM6Ly9sb2dpbi5leGFtcGxlLm9yZw` |
 | `build.invite` | `https://connect.example.org` | `aHR0cHM6Ly9jb25uZWN0LmV4YW1wbGUub3Jn` |
 
-Each file is one ASCII line, optionally ending in LF. The first field is
+Paste the complete supplied line. Do not encode or decode any field by
+hand. The table documents how to recognize the expected host in a test
+fixture. Each file contains one ASCII line, optionally ending in LF. The first field is
 `WAV1` or `NBI1`. The next two fields contain the encoded origin and
 32 random bytes, each encoded independently using unpadded base64url.
 The fixtures use the predictable byte sequence 00 through 1f in hex.
@@ -41,19 +45,24 @@ consumption and binding to the intended deployment.
 
 ## Generate the files
 
-On Ubuntu 26.04 with Python 3.11 or later and OpenSSL, run guided setup
-from a verified checkout. Supply a missing or partially populated file in
-a private root-owned directory. Keep its contents private.
+On Ubuntu 26.04, run the [native installer](../../installers/native/netbranch-install/README.md)
+from a reviewed checkout. Supply a missing or partial recipe in a private
+root-owned directory. The coordinator also needs an existing PostgreSQL
+writer and distinct credentials for Management and DNS. Protect the recipe
+and the private directory created beside it.
 
 ```bash
-sudo ./installers/install configure-source --role central --config /root/central.toml
-sudo ./installers/install plan --config /root/central.toml --non-interactive --json
-sudo ./installers/install render --config /root/central.toml --output /root/central-preview
+bash installers/native/netbranch-install/bootstrap.sh
+installer=./installers/native/netbranch-install/netbranch-install
+sudo "$installer" configure-source --role central --config /root/central.toml
+sudo "$installer" plan --config /root/central.toml --non-interactive --json
+sudo "$installer" render --config /root/central.toml --output /root/central-preview
 ```
 
 For a workstation use `--role join` and enter the coordinator origin. For
 a server leave the coordinator prompt blank and paste the invitation at the
-hidden prompt. Setup prompts for missing settings and keeps explicit
+hidden prompt. A LAN gateway requires a site-specific machine invitation.
+An ordinary machine receives no LAN publication rights. Setup prompts for missing settings and keeps explicit
 values. The wizard generates a commented installer TOML and stores pasted
 values in a private file beside it, such as `/root/.central.inputs-XXXX/wave.link`.
 It never redeems enrollment material. Stage and install render fresh outputs
@@ -66,13 +75,14 @@ same permissions on external enrollment files. Symlinks, hard links,
 multiple lines in an enrollment string and unknown TOML keys are rejected.
 
 ```bash
-sudo ./installers/install configure-source --role join --config /root/join.toml
-sudo ./installers/install render --config /root/join.toml --output /root/join-preview
-sudo ./installers/install plan --config /root/join.toml --json
+installer=./installers/native/netbranch-install/netbranch-install
+sudo "$installer" configure-source --role join --config /root/join.toml
+sudo "$installer" render --config /root/join.toml --output /root/join-preview
+sudo "$installer" plan --config /root/join.toml --json
 ```
 
 Pass `--non-interactive` to suppress prompts and list missing inputs. Read the
-[activation boundary](../../installers/README.md) before installing.
+[deployment checks](../../installers/README.md#4-check-activation-and-ownership) before installing.
 Keep all preview and staging directories private. Delete obsolete previews
 when no installer still references a link or invitation inside them.
 
@@ -81,6 +91,5 @@ when no installer still references a link or invitation inside them.
 `coordinator.toml`, `station-agent.toml`, `human-client.toml`,
 `machine-client.toml`, `station-csr.toml`, `mobile-client.toml`,
 `device-manager.toml` and `fleet-updater.toml` are the existing v5
-commissioning templates. Pass them only to the positional v5 commands.
-The new source installer has a separate schema and never migrates an
-existing installation implicitly.
+commissioning templates. Keep these files with their existing installations.
+The v6 source installer uses a separate schema and does not convert them.

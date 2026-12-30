@@ -9,6 +9,7 @@ import grp
 import hashlib
 import importlib.util
 import json
+import ipaddress
 import os
 from pathlib import Path
 import platform
@@ -37,8 +38,9 @@ CENTRAL = dict(public_url='', issuer='', site=0, email='', pairing_file='',
                zerossl_eab_kid='', zerossl_eab_hmac='', caddy_source_zip='', dns_enabled=True,
                pg_host='pg-writer.internal', pg_port=5432, pg_database='netbranch_dns',
                pg_user='netbranch_dns', pg_password='', pg_ca='/etc/ssl/certs/ca-certificates.crt',
-               dns_site_count=255)
-JOIN = dict(coordinator='', invitation_file='')
+               dns_site_count=255,
+               mesh_database='netbranch_mesh', mesh_user='netbranch_mesh', mesh_password='', mesh_owner='', mesh_owner_password='', pg_hostaddr='', issuer_ca_file='', ha_seed_directory='')
+JOIN = dict(coordinator='', invitation_file='', endpoint='', label='', ca_file='', gateway_site=-1)
 # Published examples are deliberately inert. Interactive runs ask for real site settings.
 EXAMPLES = dict(public_url='https://connect.example.org', issuer='https://login.example.org',
                 coordinator='https://connect.example.org', email='ops@example.org',
@@ -139,7 +141,7 @@ def guide(raw, cfg, central):
             cfg[key] = answer in ('y', 'yes')
         elif isinstance(default, int):
             answer = prompt(label, default)
-            check(answer.isdecimal(), f'enter a number for {key}')
+            check(answer.isdecimal() or (key == 'gateway_site' and answer == '-1'), f'enter a number for {key}')
             cfg[key] = int(answer)
         else:
             cfg[key] = prompt(label, default)
@@ -166,8 +168,34 @@ def guide(raw, cfg, central):
             ask('pg_ca', 'Absolute path to the PostgreSQL CA bundle')
             if not cfg['pg_password']:
                 cfg['pg_password'] = getpass.getpass('PowerDNS PostgreSQL password: ')
-    elif not cfg['coordinator'] and not cfg['invitation_file']:
-        cfg['coordinator'] = prompt('Coordinator HTTPS origin, blank for a server invitation')
+        else:
+            ask('pg_host', 'PostgreSQL writer name on the certificate')
+            ask('pg_port', 'PostgreSQL TCP port')
+            ask('pg_ca', 'Absolute path to the PostgreSQL CA bundle')
+        ask('mesh_database', 'Coordinator database')
+        ask('mesh_user', 'Coordinator runtime login')
+        if not cfg['mesh_password']:
+            cfg['mesh_password'] = getpass.getpass('Coordinator runtime password: ')
+        if 'mesh_owner' not in raw:
+            ask('mesh_owner', 'Migration login, blank if the schema is current')
+        if cfg['mesh_owner'] and not cfg['mesh_owner_password']:
+            cfg['mesh_owner_password'] = getpass.getpass('Migration login password: ')
+        if 'pg_hostaddr' not in raw:
+            ask('pg_hostaddr', 'Writer IPv4, blank for DNS')
+        if 'issuer_ca_file' not in raw:
+            ask('issuer_ca_file', 'Issuer CA file, blank for system trust')
+        if cfg['site'] == 1:
+            ask('ha_seed_directory', "Private directory with A's shared mesh keys")
+    else:
+        for key, label in [('endpoint', 'Local IPv4:UDP port, blank for automatic selection'),
+                           ('label', 'Device label, blank for hostname'),
+                           ('ca_file', 'Coordinator CA file, blank for system trust')]:
+            if key not in raw:
+                ask(key, label)
+        if not cfg['coordinator'] and not cfg['invitation_file']:
+            cfg['coordinator'] = prompt('Coordinator HTTPS origin, blank for a server invitation')
+        if cfg['invitation_file'] or not cfg['coordinator']:
+            ask('gateway_site', 'Gateway site number, -1 for ordinary server or 0 through 254 with a site invitation')
     if not cfg['source_cache']:
         ask('dependencies', 'System prerequisites, apt or offline')
     ask('go_bin', 'Absolute path to Go 1.26.10 or 1.26.12')
@@ -198,6 +226,20 @@ def inputs(raw, role, interactive, *, complete=False):
         required = ['public_url']
         if cfg['https_mode'] == 'auto':
             required.extend(['email', 'zerossl_eab_kid', 'zerossl_eab_hmac'])
+        if complete:
+            required.extend(['pg_host','pg_ca','mesh_database','mesh_user','mesh_password'])
+            if cfg['site'] == 1:
+                required.append('ha_seed_directory')
+        check(bool(cfg['mesh_owner']) == bool(cfg['mesh_owner_password']), 'provide both migration settings together')
+        check(cfg['mesh_user'] != cfg['mesh_owner'], 'use a restricted runtime login')
+        check(not cfg['dns_enabled'] or cfg['mesh_database'] != cfg['pg_database'], 'use a separate coordinator database')
+        if cfg['pg_hostaddr']:
+            ipaddress.IPv4Address(cfg['pg_hostaddr'])
+        if cfg['issuer_ca_file']:
+            absolute(cfg['issuer_ca_file'])
+        if cfg['ha_seed_directory']:
+            check(cfg['site'] == 1, 'only site B imports shared identity')
+            absolute(cfg['ha_seed_directory'])
         if cfg['dns_enabled'] and complete:
             required.extend(['pg_host', 'pg_database', 'pg_user', 'pg_ca', 'pg_password'])
         missing.extend(key for key in required if not cfg[key])
@@ -240,6 +282,14 @@ def inputs(raw, role, interactive, *, complete=False):
             integration('dns').config(cfg)
     else:
         origin(cfg['coordinator'])
+        check(cfg['gateway_site'] == -1 or (value and 0 <= cfg['gateway_site'] <= 254),
+              'gateway_site requires a site invitation and a number between 0 and 254, or -1 to disable')
+        if cfg['ca_file']:
+            absolute(cfg['ca_file'])
+        if cfg['endpoint']:
+            validate_endpoint(cfg['endpoint'])
+        if cfg['label']:
+            check(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', cfg['label']), 'invalid device label')
     return cfg, value
 
 
@@ -256,6 +306,20 @@ def toml(fields):
 
 def runtime_toml(name, settings):
     notes = {
+        'database_file': 'Protected PostgreSQL connection profile.',
+        'wrapping_key_file': 'Shared credential encryption key. Preserve on upgrade.',
+        'management_key_file': 'Shared management identity. Preserve on upgrade.',
+        'issuer_ca_file': 'Trust roots for the issuer HTTPS endpoint.',
+        'host': 'Writer certificate name.',
+        'hostaddr': 'Optional IPv4 destination. Never changes the verified certificate name.',
+        'port': 'Writer TCP port.',
+        'database': 'Private coordinator database.',
+        'user': 'Dedicated PostgreSQL login.',
+        'password': 'Database login secret.',
+        'ca_file': 'PEM trust roots for this connection.',
+        'gateway_site': 'Explicitly publish the matching WAVE site LAN. Requires its dedicated machine invitation and .254/24.',
+        'endpoint': 'Local direct WireGuard endpoint, IPv4 and UDP port.',
+        'label': 'Device name displayed to the approving user.',
         'schema': 'Version of this generated runtime profile.',
         'public_url': 'Public entry point. Relay uses the secure WebSocket path.',
         'issuer': 'Authorization origin decoded from the approved pairing.',
@@ -277,7 +341,9 @@ def runtime_toml(name, settings):
         'state_dir': 'Persistent private endpoint state managed by systemd.',
         'invitation_file': 'Private NBI1 input for the initial machine enrollment.',
     }
-    lines = [f'# {name}.toml|/etc/netbranch/{name}.toml|rev 4.0.0']
+    location = {'database': '/etc/netbranch/secrets/mesh/database.toml',
+                'owner': 'transaction/owner.toml'}.get(name, f'/etc/netbranch/{name}.toml')
+    lines = [f'# {name}.toml|{location}|rev 4.0.0']
     for key, value in settings.items():
         lines.extend(('# ' + notes[key], toml({key: value}).rstrip()))
     return '\n'.join(lines) + '\n'
@@ -402,9 +468,10 @@ def configure(path, previous, cfg, token):
             shutil.rmtree(owned)
 
 
-def signing_key(etc):
+def signing_key(etc, seed=None):
     # This is the PKCS#8 form expected by shared/peerauth.LoadSigningKeyFile.
-    private = subprocess.check_output(['openssl', 'genpkey', '-algorithm', 'ed25519'])
+    private = (read_file(seed / 'transport.pem').encode() if seed else
+               subprocess.check_output(['openssl', 'genpkey', '-algorithm', 'ed25519']))
     der = subprocess.check_output(['openssl', 'pkey', '-pubout', '-outform', 'DER'], input=private)
     # RFC 8410 section 10.1. Only accept the canonical Ed25519 SubjectPublicKeyInfo.
     check(len(der) == 44 and der[:-32] == bytes.fromhex('302a300506032b6570032100'),
@@ -431,6 +498,8 @@ def unit(binary, etc):
     user = ACCOUNTS[binary]
     role = 'agent' if binary == 'netbranch-mesh-agent' else binary.removeprefix('netbranch-')
     args = UNIT_ARGS[binary] if binary in UNIT_ARGS else transport_args(etc, role)
+    cleanup = (f'ExecStopPost=-{LIB}/{binary} -action withdraw-v6 -config /etc/netbranch/agent.toml'
+               if role == 'agent' else '')
     return f"""# {binary}.service|/usr/local/lib/systemd/system/{binary}.service|rev 4.0.0
 [Unit]
 Description=NetBranch {role}
@@ -442,6 +511,7 @@ Type=exec
 User={user}
 Group={user}
 ExecStart={LIB}/{binary} {args}
+{cleanup}
 StateDirectory=netbranch/{role}
 StateDirectoryMode=0700
 Restart=on-failure
@@ -455,6 +525,40 @@ WantedBy=multi-user.target
 """
 
 
+def validate_endpoint(endpoint):
+    addr, sep, port = endpoint.partition(':')
+    ip = ipaddress.IPv4Address(addr)
+    check(sep and port.isascii() and port.isdecimal() and 0 < int(port) <= 65535 and
+          str(int(port)) == port and not (ip.is_loopback or ip.is_multicast or ip.is_unspecified or
+          ip.is_link_local or ip in ipaddress.ip_network('100.64.0.0/10')),
+          'use an IPv4 address outside the overlay and an explicit UDP port')
+    return endpoint
+
+
+def local_endpoint():
+    # Routing lookup only. No DNS request or packet leaves the host.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(('192.0.2.1', 9))
+        except OSError as exc:
+            raise ValueError('No default IPv4 route. Set endpoint to the reachable local IPv4:UDP port.') from exc
+        return validate_endpoint(s.getsockname()[0] + ':51820')
+
+
+def mesh_database(cfg, owner=False):
+    return dict(schema=1, host=cfg['pg_host'], hostaddr=cfg['pg_hostaddr'], port=cfg['pg_port'],
+                database=cfg['mesh_database'], user=cfg['mesh_owner' if owner else 'mesh_user'],
+                password=cfg['mesh_owner_password' if owner else 'mesh_password'], ca_file=cfg['pg_ca'])
+
+
+def migrate(cfg, binary, transaction):
+    if cfg.get('mesh_owner'):
+        with tempfile.TemporaryDirectory(dir=transaction) as tmp:
+            path = Path(tmp) / 'owner.toml'
+            write(path, runtime_toml('owner', mesh_database(cfg, True)))
+            subprocess.run([binary, 'migrate-v6', '--config', path], check=True, timeout=180)
+
+
 def render(root, cfg, token, *, installation=None):
     """Only write into a newly created, private root. Never contact a remote service."""
     etc = root / 'etc/netbranch'
@@ -466,7 +570,16 @@ def render(root, cfg, token, *, installation=None):
                        web_listen='127.0.0.1:33080', grpc_listen='127.0.0.1:33073',
                        pairing_file='/etc/netbranch/secrets/mesh/wave.link',
                        transport_key_file='/etc/netbranch/secrets/mesh/transport.pem')
-        public_key = signing_key(etc)
+        seed = absolute(cfg['ha_seed_directory']) if cfg['ha_seed_directory'] else None
+        public_key = signing_key(etc, seed)
+        runtime.update(database_file='/etc/netbranch/secrets/mesh/database.toml',
+                       wrapping_key_file='/etc/netbranch/secrets/mesh/wrapping.key',
+                       management_key_file='/etc/netbranch/secrets/mesh/management.key',
+                       issuer_ca_file=cfg['issuer_ca_file'])
+        for name in ('wrapping.key', 'management.key'):
+            encoded = read_file(seed / name) if seed else base64.b64encode(os.urandom(32)).decode() + '\n'
+            write(etc / 'secrets/mesh' / name, encoded, 0o400)
+        write(etc / 'secrets/mesh/database.toml', runtime_toml('database', mesh_database(cfg)), 0o400)
         write(etc / 'central.toml', runtime_toml('central', runtime), 0o640)
         write(etc / 'secrets/mesh/wave.link', token + '\n', 0o400)
         write(etc / 'signal.toml', runtime_toml('signal', dict(schema=1, public_url=cfg['public_url'],
@@ -487,7 +600,11 @@ def render(root, cfg, token, *, installation=None):
     else:
         runtime = dict(schema=1, coordinator=cfg['coordinator'], role='machine' if token else 'human',
                        installation_id=installation or str(uuid.uuid4()), state_dir='/var/lib/netbranch/agent')
+        runtime.update(endpoint=cfg['endpoint'] or local_endpoint(), ca_file=cfg['ca_file'],
+                       label=cfg['label'] or socket.gethostname().lower().split('.')[0])
         if token:
+            if cfg['gateway_site'] >= 0:
+                runtime['gateway_site'] = cfg['gateway_site']
             runtime['invitation_file'] = '/etc/netbranch/secrets/agent/build.invite'
             write(etc / 'secrets/agent/build.invite', token + '\n')
         write(etc / 'agent.toml', runtime_toml('agent', runtime))
@@ -758,7 +875,7 @@ def own_configs(root, role):
         mesh = pwd.getpwnam('netbranch-mesh')
         os.chown(etc / 'secrets/mesh', 0, mesh.pw_gid)
         (etc / 'secrets/mesh').chmod(0o750)
-        for name in ('wave.link', 'transport.pem'):
+        for name in ('wave.link', 'transport.pem', 'wrapping.key', 'management.key', 'database.toml'):
             os.chown(etc / 'secrets/mesh' / name, mesh.pw_uid, mesh.pw_gid)
         # Traversal only. Secret file read access is restricted to the owning role.
         (etc / 'secrets').chmod(0o711)
@@ -851,7 +968,8 @@ def check_runtime(release, root, role):
         folder = Path(tmp)
         os.chown(folder, 0, account.pw_gid)
         folder.chmod(0o710)
-        for key in ('pairing_file', 'invitation_file', 'transport_key_file'):
+        for key in ('pairing_file', 'invitation_file', 'transport_key_file', 'database_file',
+                    'wrapping_key_file', 'management_key_file'):
             if key in cfg:
                 path = absolute(cfg[key])
                 target = folder / path.name
@@ -864,7 +982,10 @@ def check_runtime(release, root, role):
         write(candidate, toml(cfg), 0o640)
         os.chown(candidate, 0, account.pw_gid)
         args = ['check-v6', '--config'] if central else ['-action', 'check-v6', '-config']
-        proc = subprocess.run([binary, *args, candidate], cwd=folder, user=account.pw_uid,
+        probe = folder / program
+        write(probe, binary.read_bytes(), 0o550)
+        os.chown(probe, 0, account.pw_gid)
+        proc = subprocess.run([probe, *args, candidate], cwd=folder, user=account.pw_uid,
                               group=account.pw_gid, extra_groups=[], timeout=30,
                               env={'PATH': '/usr/bin:/bin'}, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -978,6 +1099,7 @@ def install_sources(cfg, token, stage_only):
             fw = integration('firewall')
             fw.preflight((root / fw.RULES.relative_to('/')).read_text())
             fw.check_services(cfg)
+        migrate(cfg, release_dir / 'rootfs' / LIB.relative_to('/') / 'netbranch-mesh', tx)
         receipt = deploy(release_dir, root, role, deployment, revision)
     except BaseException:
         # This transaction was created exclusively by this run.

@@ -21,7 +21,7 @@ registers with an HTTPS issuer and serves encrypted leases. The [Linux
 agent](../client/internal/meshagent/v6/) uses a direct, routable IPv4 UDP
 endpoint, kernel WireGuard, host routes and nftables deadlines. Select
 `join` for either an interactive device or an unattended server. Automatic
-NAT discovery, relay fallback, LAN publication and v5 profile conversion
+NAT discovery, relay fallback, arbitrary LAN publication and v5 profile conversion
 remain outside the v6 path. Install each role on a dedicated host.
 The installer validates the staged binary using `check-v6` before it copies
 any application file to the host. A failed runtime check leaves no live
@@ -113,6 +113,14 @@ peers can communicate with each other by default. This setting does not
 export a site's LAN. Central LAN addresses are `172.16.0.254` and
 `172.16.1.254`. Reserve the overlay on every participant and check for
 a collision with carrier address space before deployment.
+
+An **explicit gateway enrollment** allows a remote endpoint to reach
+an enrolled site. On the coordinator, issue a [numbered gateway invitation](../management/server/mesh/v6/#assign-an-enrolled-lan-to-a-gateway).
+On the dedicated server, select that same number for `gateway_site`.
+The generated agent profile binds the advertised /24 to its actual `.254`
+address. Keep the default `-1` on other machines. See the
+[Linux route checks](../client/internal/meshagent/v6/#connect-a-site-lan)
+for client, forwarding, translation and withdrawal behavior.
 
 ### 3. Stage
 

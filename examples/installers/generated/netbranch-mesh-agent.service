@@ -9,6 +9,7 @@ Type=exec
 User=root
 Group=root
 ExecStart=/usr/local/libexec/netbranch/netbranch-mesh-agent -action run-v6 -config /etc/netbranch/agent.toml
+ExecStopPost=-/usr/local/libexec/netbranch/netbranch-mesh-agent -action withdraw-v6 -config /etc/netbranch/agent.toml
 StateDirectory=netbranch/agent
 StateDirectoryMode=0700
 Restart=on-failure

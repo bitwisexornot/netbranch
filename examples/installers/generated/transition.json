@@ -1,0 +1,92 @@
+{
+  "old": {
+    "schema": 1,
+    "revision": "1111111111111111111111111111111111111111",
+    "installation_id": "99be38ce-ade1-4e41-83bc-951e5876dcff",
+    "role": "join",
+    "state": "services-active",
+    "files": [
+      {
+        "path": "usr/local/libexec/netbranch/netbranch-mesh-agent",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o755",
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      {
+        "path": "usr/local/share/doc/netbranch/LICENSE",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o644",
+        "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      {
+        "path": "etc/netbranch/agent.toml",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o600",
+        "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      {
+        "path": "etc/netbranch/secrets/agent/build.invite",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o600",
+        "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      {
+        "path": "usr/local/lib/systemd/system/netbranch-mesh-agent.service",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o644",
+        "sha256": "8888888888888888888888888888888888888888888888888888888888888888"
+      }
+    ],
+    "release": "c79e7512-a8a0-4d46-9544-c91f469ef741"
+  },
+  "new": {
+    "schema": 1,
+    "revision": "3333333333333333333333333333333333333333",
+    "installation_id": "99be38ce-ade1-4e41-83bc-951e5876dcff",
+    "role": "join",
+    "state": "services-active",
+    "files": [
+      {
+        "path": "usr/local/libexec/netbranch/netbranch-mesh-agent",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o755",
+        "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "path": "usr/local/share/doc/netbranch/LICENSE",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o644",
+        "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      {
+        "path": "etc/netbranch/agent.toml",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o600",
+        "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      {
+        "path": "etc/netbranch/secrets/agent/build.invite",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o600",
+        "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      {
+        "path": "usr/local/lib/systemd/system/netbranch-mesh-agent.service",
+        "uid": 0,
+        "gid": 0,
+        "mode": "0o644",
+        "sha256": "8888888888888888888888888888888888888888888888888888888888888888"
+      }
+    ],
+    "release": "01234567-89ab-4cde-8fab-0123456789ab"
+  }
+}

@@ -23,7 +23,8 @@ DNS = {SYSTEMD + 'pdns' + ORDER, 'etc/apt/sources.list.d/pdns.list', 'etc/apt/pr
        'etc/powerdns/pdns-netbranch.conf', 'etc/systemd/system/pdns.service.d/90-netbranch.conf',
        'usr/local/share/netbranch/dns/zones.sql'}
 HTTPS = {UNITS + 'caddy' + ORDER, 'etc/caddy/netbranch.Caddyfile', 'etc/systemd/system/netbranch-caddy.service'}
-CENTRAL = {'etc/netbranch/secrets/mesh/wave.link', 'etc/netbranch/secrets/mesh/transport.pem',
+CENTRAL = {'etc/netbranch/secrets/mesh/management.key', 'etc/netbranch/secrets/mesh/database.toml',
+           'etc/netbranch/secrets/mesh/wrapping.key', 'etc/netbranch/secrets/mesh/wave.link', 'etc/netbranch/secrets/mesh/transport.pem',
            'etc/netbranch/central.toml', 'etc/netbranch/signal.toml', 'etc/netbranch/relay.toml',
            UNITS + 'mesh.service', UNITS + 'signal.service', UNITS + 'relay.service'}
 AGENT = {'etc/netbranch/agent.toml', UNITS + 'mesh-agent.service'}
@@ -83,6 +84,9 @@ class FileMatrix(unittest.TestCase):
                 self.assertNotIn('flush', rules)
                 active = tomllib.loads((dest / 'etc/netbranch/central.toml').read_text())
                 self.assertEqual(active['issuer'], 'https://login.example.org')
+                for key in ('database_file', 'management_key_file', 'wrapping_key_file'):
+                    self.assertTrue((dest / active[key].lstrip('/')).is_file())
+                self.assertNotIn('mesh_password', active)
                 self.assertEqual(active['site'], site)
                 self.assertEqual(active['all_to_all'], peers)
                 self.assertEqual(active['network'], '100.64.0.0/10')
@@ -96,7 +100,7 @@ class FileMatrix(unittest.TestCase):
         for machine, offline in product((False, True), repeat=2):
             with self.subTest(machine=machine, offline=offline), tempfile.TemporaryDirectory() as tmp:
                 wd = Path(tmp)
-                cfg = dict(role='join')
+                cfg = dict(role='join', endpoint='192.0.2.147:51820', label='test-agent')
                 files = set(AGENT)
                 if machine:
                     path = wd / 'build.invite'
@@ -110,6 +114,8 @@ class FileMatrix(unittest.TestCase):
                     cfg.update(dependencies='offline', source_cache='/srv/offline/proxy')
                 dest = self.render(wd, cfg, files)
                 agent = tomllib.loads((dest / 'etc/netbranch/agent.toml').read_text())
+                self.assertEqual(agent['endpoint'], cfg['endpoint'])
+                self.assertEqual(agent['label'], cfg['label'])
                 self.assertEqual(agent['role'], 'machine' if machine else 'human')
                 self.assertEqual(agent['coordinator'], 'https://connect.example.org')
 

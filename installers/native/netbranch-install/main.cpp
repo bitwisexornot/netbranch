@@ -171,10 +171,28 @@ void guide(nb::Settings& s,bool site_action) {
             ask(s,"pg_password","PowerDNS PostgreSQL password",true);
         }
         if(site_action) return;
+        if(!s.flag("dns_enabled")){
+            ask(s,"pg_host","PostgreSQL writer name on the certificate");
+            ask(s,"pg_port","PostgreSQL TCP port");
+            ask(s,"pg_ca","Absolute path to the PostgreSQL CA bundle");
+        }
+        ask(s,"mesh_database","Coordinator database");
+        ask(s,"mesh_user","Coordinator runtime login");
+        ask(s,"mesh_password","Coordinator runtime password",true);
+        ask(s,"mesh_owner","Migration login, blank if the schema is current",false,true);
+        if(!s.text("mesh_owner").empty()) ask(s,"mesh_owner_password","Migration login password",true);
+        ask(s,"pg_hostaddr","Writer IPv4, blank for DNS",false,true);
+        ask(s,"issuer_ca_file","Issuer CA file, blank for system trust",false,true);
+        if(s.number("site")==1) ask(s,"ha_seed_directory","Private directory with A's shared mesh keys");
     } else {
         replace("coordinator","https://connect.example.org");
+        ask(s,"endpoint","Local IPv4:UDP port, blank for automatic selection",false,true);
+        ask(s,"label","Device label, blank for hostname",false,true);
+        ask(s,"ca_file","Coordinator CA file, blank for system trust",false,true);
         if(s.text("coordinator").empty() && s.text("invitation_file").empty())
             ask(s,"coordinator","Coordinator HTTPS origin, blank for a server invitation");
+        if(!s.text("invitation_file").empty()||s.text("coordinator").empty())
+            ask(s,"gateway_site","Gateway site number, -1 for ordinary server or 0 through 254 with a site invitation");
     }
     if(s.text("source_cache").empty()) ask(s,"dependencies","System prerequisites, apt or offline");
     ask(s,"go_bin","Absolute path to Go 1.26.10 or 1.26.12");
@@ -241,6 +259,11 @@ void validate(nb::Settings& s,bool complete,bool site_action) {
     }
     if(s.text("role")=="central"){
         if(!site_action){
+            if(complete){
+                for(const auto* key:{"pg_host","pg_ca","mesh_database","mesh_user","mesh_password"}) need(key);
+                if(!s.text("mesh_owner").empty()) need("mesh_owner_password");
+                if(s.number("site")==1) need("ha_seed_directory");
+            }
             need("pairing_file");
             need("public_url");
             if(s.text("https_mode")=="auto"){
@@ -255,7 +278,12 @@ void validate(nb::Settings& s,bool complete,bool site_action) {
         if(complete&&s.flag("dns_enabled")){
             for(const auto* key:{"pg_host","pg_database","pg_user","pg_ca","pg_password"}) need(key);
         }
-    } else if(s.text("coordinator").empty()) missing.emplace_back("coordinator or invitation_file");
+    } else {
+        if(s.text("coordinator").empty()) missing.emplace_back("coordinator or invitation_file");
+        auto site=s.number("gateway_site");
+        require(site==-1 || (site>=0 && site<=254 && !s.text("invitation_file").empty()),
+                "gateway_site requires a matching machine invitation and a site from 0 to 254");
+    }
     if(!missing.empty()){
         std::string message="missing required inputs: ";
         for(const auto& key:missing) message+=key+", ";
@@ -291,12 +319,12 @@ int helper(const std::string& file,Args args,bool quiet=false){
 
 struct Options {
     std::string action, role, site_number;
-    fs::path config,output,request,handoff;
+    fs::path config,output,request,handoff,release;
     bool interactive=isatty(STDIN_FILENO),json=false;
 
     Options(int argc,char** argv): action(argv[1]) {
         const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
-            "source-status","reserve-site","enroll-site","enroll-central","export-hosts"};
+            "source-status","upgrade","rollback","reserve-site","enroll-site","enroll-central","export-hosts"};
         require(actions.contains(action),"unknown action, see --help");
         std::set<std::string> seen;
         for(int i=2;i<argc;i++){
@@ -307,6 +335,7 @@ struct Options {
             require(i+1<argc,"missing argument value");
             const char* value=argv[++i];
             if(key=="--config")config=value;
+            else if(key=="--release")release=value;
             else if(key=="--role")role=value;
             else if(key=="--output")output=value;
             else if(key=="--request")request=value;
@@ -331,7 +360,11 @@ struct Options {
             if(!handoff.empty())verify_path(handoff/"hosts.json",true);
             require(!json,"site administration returns a human-readable receipt");
         }
-        require((action!="source-status")==!config.empty(),"choose --config /absolute/file.toml for this action");
+        const bool lifecycle=action=="upgrade"||action=="rollback";
+        require((action=="upgrade")==!release.empty() && (release.empty() || release.is_absolute()),
+                "upgrade requires an absolute --release directory");
+        require(!lifecycle || role.empty(),"the installed receipt selects the role");
+        require((action!="source-status"&&!lifecycle)==!config.empty(),"choose --config /absolute/file.toml for this action");
         if(action=="configure-source")require(!role.empty(),"configure-source requires --role central or join");
         if(action!="plan"&&action!="render")require(geteuid()==0,"use sudo for this operation");
     }
@@ -341,6 +374,12 @@ struct Options {
 
 int run(const Options& opts) {
     const bool configuring=opts.action=="configure-source";
+    if(opts.action=="upgrade"||opts.action=="rollback"){
+        Args args{opts.action};
+        if(opts.action=="upgrade") args.insert(args.end(),{"--release",opts.release.string()});
+        if(opts.json) args.emplace_back("--json");
+        return helper("release.py",args);
+    }
     if(opts.action=="source-status"){
         Args args{opts.action};
         if(opts.json)args.emplace_back("--json");
@@ -424,6 +463,8 @@ int main(int argc,char** argv) {
             "  enroll-central --config /root/central.toml --handoff /root/site-0\n"
             "  export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv\n"
             "  reserve-site|enroll-site --config /root/central.toml --request /root/cedar.toml\n"
+            "  upgrade --release /netbranch-build/releases/<uuid>\n"
+            "  rollback\n"
             "  source-status\n"
             "Use --non-interactive to require file inputs. --json applies to source commands.\n";
         return argc<2?2:0;

@@ -210,6 +210,12 @@ shows the resulting settings. Use a separate local UDP endpoint outside
 the published subnet. A second live gateway for the same site is refused.
 Ordinary server invitations confer no site routing rights.
 
+**Central address ownership matters.** Sites 0 and 1 may already have
+PowerDNS on `.254`. Do not place that address on a second host. The
+source installer supports one role per installation. Keep the existing
+routes for centrally owned LANs when commissioning separate branch
+gateways. The protocol's 0–254 range does not permit duplicate addresses.
+
 The gateway enables forwarding on the selected devices. It translates
 traffic from permitted peers to the gateway's LAN address, so services at
 site 2 see `172.16.2.254` as the source. Only replies to established or

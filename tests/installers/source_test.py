@@ -29,6 +29,8 @@ class SourceInstaller(unittest.TestCase):
         for name in ('wave.link', 'build.invite', 'central.toml', 'join.toml', 'server.toml'):
             file = self.base / name
             file.write_text((EXAMPLES / name).read_text().replace('/root/', str(self.base) + '/'))
+            if name in ('join.toml', 'server.toml'):
+                file.write_text(file.read_text().replace('endpoint = ""', 'endpoint = "192.0.2.55:51820"'))
             file.chmod(0o600)
 
     def execute(self, name, action='render', *, code=0):

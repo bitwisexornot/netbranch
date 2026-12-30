@@ -46,6 +46,14 @@ Settings parse(const std::string& input, const std::string& requested) {
         add("caddy_source_zip", ""s, "Optional absolute path to caddy-2.11.9.zip. Default uses the pinned local cache or HTTPS.");
         add("dns_enabled", true, "Install the authoritative PowerDNS profile on the central server.");
         add("dns_site_count", std::int64_t{255}, "Number of LANs including sites 0 and 1. Default site numbers are 0 through 254.");
+        add("mesh_database", "netbranch_mesh"s, "Separate PostgreSQL database for the coordinator. Host, port and CA are shared with DNS.");
+        add("mesh_user", "netbranch_mesh"s, "Restricted SQL login inheriting mesh_v6_runtime. Never use the owner login here.");
+        add("mesh_password", ""s, "Password for this coordinator login. Enter it directly, without encoding.");
+        add("mesh_owner", ""s, "Optional schema owner for initial migration. Leave both owner entries empty on a provisioned writer.");
+        add("mesh_owner_password", ""s, "Migration password. Used only during setup, excluded from service configuration.");
+        add("pg_hostaddr", ""s, "Optional IPv4 of the writer when internal DNS is unavailable. TLS still verifies pg_host.");
+        add("issuer_ca_file", ""s, "Optional PEM trust bundle for a private issuer. Leave blank for system trust.");
+        add("ha_seed_directory", ""s, "Site B only. Protected copy of A’s mesh key directory, including transport.pem, wrapping.key and management.key.");
         add("pg_host", "pg-writer.internal"s, "Writable PostgreSQL endpoint named in the database certificate.");
         add("pg_port", std::int64_t{5432}, "TCP port of the shared PostgreSQL writer.");
         add("pg_database", "netbranch_dns"s, "Dedicated gpgsql database shared by both central nodes.");
@@ -53,6 +61,10 @@ Settings parse(const std::string& input, const std::string& requested) {
         add("pg_password", ""s, "Credential for that database role. Keep this configuration root-only.");
         add("pg_ca", "/etc/ssl/certs/ca-certificates.crt"s, "Absolute path to the PostgreSQL verification CA bundle.");
     } else {
+        add("gateway_site", std::int64_t{-1}, "Leave -1 unless this machine owns 172.16.N.254/24 and holds a site-specific NBI1 invitation. Use N=0 through 254 to publish that LAN.");
+        add("endpoint", ""s, "Reachable local IPv4 address and UDP port, e.g. 192.0.2.11:51820. Blank selects the single default route source.");
+        add("label", ""s, "DNS label shown during enrollment. Blank selects the local short hostname.");
+        add("ca_file", ""s, "Optional PEM trust bundle for a private coordinator. Leave blank for system trust.");
         add("coordinator", ""s, "Public HTTPS origin shared by the central site, or derived from build.invite.");
         add("invitation_file", ""s, "Private one-use NBI1 file for servers. Blank for interactive browser sign-in.");
     }

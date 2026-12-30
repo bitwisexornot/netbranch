@@ -37,3 +37,21 @@ pg_database = "netbranch_dns" # PowerDNS database, separate from Management and 
 pg_user = "netbranch_dns"   # Restricted gpgsql service identity.
 pg_password = ""            # Supply the shared DNS database credential for an existing writer.
 pg_ca = "/etc/ssl/certs/ca-certificates.crt" # Trusted CA file on this host.
+
+# Management and verified endpoint settings
+# Separate PostgreSQL database for the coordinator. Host, port and CA are shared with DNS.
+mesh_database = "netbranch_mesh"
+# Restricted SQL login inheriting mesh_v6_runtime. Never use the owner login here.
+mesh_user = "netbranch_mesh"
+# Password for this coordinator login. Enter it directly, without encoding.
+mesh_password = ""
+# Optional schema owner for initial migration. Leave both owner entries empty on a provisioned writer.
+mesh_owner = ""
+# Migration password. Used only during setup, excluded from service configuration.
+mesh_owner_password = ""
+# Optional IPv4 of the writer when internal DNS is unavailable. TLS still verifies pg_host.
+pg_hostaddr = ""
+# Optional PEM trust bundle for a private issuer. Leave blank for system trust.
+issuer_ca_file = ""
+# Site B only. Protected copy of A’s mesh key directory, including transport.pem, wrapping.key and management.key.
+ha_seed_directory = ""

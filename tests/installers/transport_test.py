@@ -65,7 +65,7 @@ def ready():
     print('PASS Signal and Relay listeners, HTTP metrics, Relay /ready and IPv4 STUN response', flush=True)
 
 
-def exercise(tmp, bindir):
+def exercise(tmp, bindir, preflight_only):
     source.BUILD = tmp
     tmp.chmod(0o755)
     (tmp / 'work').mkdir(mode=0o755)
@@ -91,18 +91,21 @@ def exercise(tmp, bindir):
         if role == 'central':
             link = tmp / 'wave.link'
             source.write(link, (EXAMPLES / 'wave.link').read_bytes())
-            raw['pairing_file'] = str(link)
+            cert = tmp / 'test-ca.crt'
+            subprocess.run(['openssl', 'req', '-x509', '-nodes', '-newkey', 'ec',
+                            '-pkeyopt', 'ec_paramgen_curve:P-256', '-days', '1', '-subj', '/CN=fixture',
+                            '-keyout', tmp / 'test-ca.key', '-out', cert], check=True)
+            cert.chmod(0o644)
+            raw.update(pairing_file=str(link), pg_ca=str(cert), mesh_password=secrets.token_urlsafe(24))
+        else:
+            raw.update(endpoint='10.77.0.12:51820', label='qa')
         cfg, token = source.inputs(raw, role, False)
         source.render(root, cfg, token)
         source.own_configs(root, role)
-        try:
-            source.check_runtime(release, root, role)
-        except ValueError as exc:
-            if 'rejected check-v6' not in str(exc):
-                raise
-            print('PASS', role, 'v5 executable rejects staged v6 contract before deployment', flush=True)
-        else:
-            raise RuntimeError('v6 now supported, replace the expected v5 rejection test')
+        source.check_runtime(release, root, role)
+        print('PASS', role, 'v6 staged binary accepts generated protected inputs', flush=True)
+    if preflight_only:
+        return
     source.trusted_dir(source.UNITS)
     units = [name + '.service' for name in SERVICES]
     targets = [(binaries / name, source.LIB / name, 0o755) for name in SERVICES]
@@ -151,13 +154,15 @@ def exercise(tmp, bindir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bindir', type=Path, required=True)
+    parser.add_argument('--preflight-only', action='store_true',
+                        help='check real staged v6 binaries without installing or starting transport units')
     args = parser.parse_args()
     if os.geteuid() or not __debug__ or not Path('/run/paired-lab').is_file() or not args.bindir.is_absolute():
         parser.error('requires a disposable paired QEMU guest, root and absolute binary directory')
     os.umask(0o077)
     source.trusted_dir(source.LIB)
     with tempfile.TemporaryDirectory(prefix='nb-transport-', dir=source.LIB) as tmp:
-        exercise(Path(tmp), args.bindir)
+        exercise(Path(tmp), args.bindir, args.preflight_only)
 
 
 if __name__ == '__main__':
