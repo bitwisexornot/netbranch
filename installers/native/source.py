@@ -1,0 +1,641 @@
+# source.py|installers/native/source.py|rev 4.0.0
+"""Root-owned source installation and independently testable configuration renderer."""
+import argparse
+import base64
+import binascii
+import fcntl
+import getpass
+import grp
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import platform
+import pwd
+import re
+import socket
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import tomllib
+from urllib.parse import urlsplit
+import uuid
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+BUILD = Path('/netbranch-build')
+RECEIPT = Path('/var/lib/netbranch/install/receipt.json')
+LIB = Path('/usr/local/libexec/netbranch')
+UNITS = Path('/usr/local/lib/systemd/system')
+ETC = Path('/etc/netbranch')
+COMMON = dict(schema=1, dependencies='apt', go_bin='/usr/local/go/bin/go', source_cache='')
+CENTRAL = dict(public_url='', issuer='', site=0, email='', pairing_file='',
+               network='100.64.0.0/10', all_to_all=True, https_mode='auto',
+               zerossl_eab_kid='', zerossl_eab_hmac='', dns_enabled=True,
+               pg_host='pg-writer.internal', pg_port=5432, pg_database='netbranch_dns',
+               pg_user='netbranch_dns', pg_password='', pg_ca='/etc/ssl/certs/ca-certificates.crt',
+               dns_site_count=255)
+JOIN = dict(coordinator='', invitation_file='')
+PROGRAMS = {
+    'central': {'netbranch-mesh': './management/tools/mesh',
+                'netbranch-signal': './services/transport/signal',
+                'netbranch-relay': './services/transport/relay'},
+    'join': {'netbranch-mesh-agent': './client/cmd/mesh-agent'},
+}
+ACCOUNTS = {'netbranch-mesh-agent': 'root', 'netbranch-mesh': 'netbranch-mesh',
+            'netbranch-signal': 'netbranch-signal', 'netbranch-relay': 'netbranch-relay'}
+UNIT_ARGS = {'netbranch-mesh': 'serve-v6 --config /etc/netbranch/central.toml',
+             'netbranch-mesh-agent': '-action run-v6 -config /etc/netbranch/agent.toml'}
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def absolute(s):
+    check(type(s) is str and re.fullmatch(r'/[A-Za-z0-9_.+/-]+', s)
+          and str(Path(s)) == s and not s.startswith('//') and '..' not in Path(s).parts,
+          'expected a canonical absolute file path')
+    return Path(s)
+
+
+def origin(s):
+    check(isinstance(s, str) and s.isascii() and re.fullmatch(
+        r'https://[a-z0-9.-]+(?::[1-9][0-9]{0,4})?', s), 'use https://fully.qualified.name[:port] without path')
+    url = urlsplit(s)
+    host = url.hostname
+    check(host and len(host) <= 253 and '.' in host and all(re.fullmatch(
+        r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', x) for x in host.split('.'))
+        and not host.split('.')[-1].isdigit(), 'invalid HTTPS hostname')
+    check(url.port != 443, 'omit the default HTTPS port')
+    return s
+
+
+def read_file(path):
+    # A privileged run may read files supplied by its invoking user or root only.
+    ids = {os.geteuid(), int(os.environ.get('SUDO_UID', os.geteuid()))}
+    for folder in path.parents:
+        st = folder.lstat()
+        check(stat.S_ISDIR(st.st_mode) and st.st_uid in ids | {0}
+              and (not st.st_mode & 0o022 or st.st_mode & stat.S_ISVTX),
+              f'unsafe input parent {folder}')
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as f:
+        st = os.fstat(fd)
+        check(stat.S_ISREG(st.st_mode) and st.st_uid in ids and st.st_nlink == 1
+              and stat.S_IMODE(st.st_mode) in (0o400, 0o600) and st.st_size < 65536,
+              f'use a regular 0400 or 0600 input under 64 KiB: {path}')
+        return f.read(65536).decode('utf-8')
+
+
+def b64(s):
+    return base64.urlsafe_b64encode(s).decode('ascii').rstrip('=')
+
+
+def parse_token(value, prefix):
+    value = value.removesuffix('\n')
+    check(re.fullmatch(prefix + r'\.[A-Za-z0-9_-]{1,380}\.[A-Za-z0-9_-]{43}', value),
+          f'invalid {prefix} enrollment file')
+    _, address, secret = value.split('.')
+    def decode(x):
+        raw = base64.urlsafe_b64decode(x + '=' * (-len(x) % 4))
+        check(b64(raw) == x, 'noncanonical enrollment encoding')
+        return raw
+    check(len(decode(secret)) == 32, 'invalid enrollment secret length')
+    return origin(decode(address).decode('ascii')), value
+
+
+def inputs(raw, role, interactive):
+    check(role in ('central', 'join') and raw.get('role', role) == role, 'expected role central or join')
+    central = role == 'central'
+    cfg = dict(COMMON, role=role, **(CENTRAL if central else JOIN))
+    for key, value in raw.items():
+        check(key in cfg and type(value) == type(cfg[key]), f'unknown or incorrectly typed setting {key}')
+        cfg[key] = value
+    check(cfg['schema'] == 1 and cfg['dependencies'] in ('apt', 'offline'), 'invalid schema or dependencies')
+    absolute(cfg['go_bin'])
+    if cfg['source_cache']:
+        absolute(cfg['source_cache'])
+        cfg['dependencies'] = 'offline'
+    if interactive:
+        if central:
+            if not cfg['public_url']:
+                cfg['public_url'] = input('Public coordinator HTTPS origin: ').strip()
+            if 'site' not in raw:
+                cfg['site'] = int(input('Central site 0 or 1 [0]: ') or '0')
+            if cfg['https_mode'] == 'auto' and not cfg['email']:
+                cfg['email'] = input('ZeroSSL ACME email: ').strip()
+            if cfg['dns_enabled'] and 'pg_host' not in raw:
+                cfg['pg_host'] = input('PowerDNS PostgreSQL writer [pg-writer.internal]: ') or cfg['pg_host']
+                cfg['pg_password'] = getpass.getpass('PowerDNS PostgreSQL password: ')
+        elif not cfg['coordinator'] and not cfg['invitation_file']:
+            cfg['coordinator'] = input('Coordinator HTTPS origin, blank for a server invitation: ').strip()
+    token_name = 'pairing_file' if central else 'invitation_file'
+    prefix = 'WAV1' if central else 'NBI1'
+    value = ''
+    if cfg[token_name]:
+        value = read_file(absolute(cfg[token_name]))
+    elif interactive and (central or not cfg['coordinator']):
+        value = getpass.getpass(f'Paste {prefix} enrollment string: ')
+    target = 'issuer' if central else 'coordinator'
+    if value:
+        addr, value = parse_token(value, prefix)
+        check(not cfg[target] or cfg[target] == addr, 'enrollment origin mismatch')
+        cfg[target] = addr
+    if central:
+        check(value, 'a fresh central installation requires pairing_file or a WAV1 prompt')
+        origin(cfg['public_url'])
+        check(urlsplit(cfg['public_url']).port is None, 'use the default public HTTPS port')
+        check(cfg['issuer'] != cfg['public_url'], 'use separate site and issuer origins')
+        check(cfg['site'] in (0, 1) and 2 <= cfg['dns_site_count'] <= 255, 'invalid central site count')
+        check(cfg['https_mode'] in ('auto', 'existing'), 'unknown HTTPS mode')
+        if cfg['https_mode'] == 'auto':
+            check(re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', cfg['email']), 'ACME email required')
+        check(bool(cfg['zerossl_eab_kid']) == bool(cfg['zerossl_eab_hmac']), 'supply both ZeroSSL EAB values')
+        check(cfg['network'] == str(ipaddress.IPv4Network('100.64.0.0/10')), 'expected overlay 100.64.0.0/10')
+        check(1 <= cfg['pg_port'] <= 65535, 'invalid database port')
+        absolute(cfg['pg_ca'])
+    else:
+        origin(cfg['coordinator'])
+    return cfg, value
+
+
+def toml(fields):
+    return ''.join(f'{key} = {json.dumps(value, ensure_ascii=False)}\n' for key, value in fields.items())
+
+
+def write(path, data, mode=0o600):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with path.open('xb') as f:
+        f.write(data.encode() if isinstance(data, str) else data)
+        os.fchmod(f.fileno(), mode)
+
+
+def recipe(cfg, token_path=None):
+    # Keep one source of field comments for both the unattended and guided paths.
+    fields = dict(cfg)
+    if token_path is not None:
+        fields['pairing_file' if cfg['role'] == 'central' else 'invitation_file'] = str(token_path)
+    example = REPO / 'examples/installers' / ('central.toml' if cfg['role'] == 'central' else
+                                           'server.toml' if fields['invitation_file'] else 'join.toml')
+    lines = ['# installer.toml|generated/installer.toml|rev 4.0.0']
+    for line in example.read_text().splitlines()[1:]:
+        if line.startswith('#') or '=' not in line:
+            lines.append(line)
+            continue
+        key = line.split('=', 1)[0].strip()
+        comment = line.partition('#')[2]
+        lines.append(toml({key: fields.pop(key)}).strip() + ('  #' + comment if comment else ''))
+    for key, value in fields.items():
+        if value != '':
+            lines.append(toml({key: value}).strip())
+    return '\n'.join(lines) + '\n'
+
+
+def signing_key(etc):
+    # This is the PKCS#8 form expected by shared/peerauth.LoadSigningKeyFile.
+    private = subprocess.check_output(['openssl', 'genpkey', '-algorithm', 'ed25519'])
+    der = subprocess.check_output(['openssl', 'pkey', '-pubout', '-outform', 'DER'], input=private)
+    # RFC 8410 section 10.1. Only accept the canonical Ed25519 SubjectPublicKeyInfo.
+    check(len(der) == 44 and der[:-32] == bytes.fromhex('302a300506032b6570032100'),
+          'invalid Ed25519 public key')
+    write(etc / 'secrets/mesh/transport.pem', private, 0o400)
+    return base64.b64encode(der[-32:]).decode('ascii')
+
+
+def transport_args(etc, service):
+    profile = tomllib.loads((etc / (service + '.toml')).read_text())
+    host = urlsplit(profile['public_url']).hostname
+    trust = (f" --peer-auth-required --peer-auth-public-keys={profile['public_key']}"
+             f" --peer-auth-hostnames={host}")
+    if service == 'signal':
+        port = profile['grpc_listen'].rsplit(':', 1)[1]
+        return f"run --port={port} --metrics-port=33090 --log-file=console" + trust
+    stun_port = profile['stun_listen'].rsplit(':', 1)[1]
+    return (f"--listen-address={profile['websocket_listen']} --exposed-address=rels://{host}:443"
+            f" --enable-stun --stun-ipv4-only --stun-ports={stun_port} --health-listen-address=127.0.0.1:33092"
+            " --metrics-port=33091 --metrics-listen-host=127.0.0.1" + trust)
+
+
+def unit(binary, etc):
+    user = ACCOUNTS[binary]
+    role = 'agent' if binary == 'netbranch-mesh-agent' else binary.removeprefix('netbranch-')
+    args = UNIT_ARGS[binary] if binary in UNIT_ARGS else transport_args(etc, role)
+    return f"""# {binary}.service|/usr/local/lib/systemd/system/{binary}.service|rev 4.0.0
+[Unit]
+Description=NetBranch {role}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User={user}
+Group={user}
+ExecStart={LIB}/{binary} {args}
+StateDirectory=netbranch/{role}
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def render(root, cfg, token, *, installation=None):
+    """Only write into a newly created, private root. Never contact a remote service."""
+    etc = root / 'etc/netbranch'
+    central = cfg['role'] == 'central'
+    if central:
+        runtime = {key: cfg[key] for key in ('schema', 'public_url', 'issuer', 'site', 'network',
+                                             'all_to_all', 'https_mode', 'email')}
+        runtime.update(installation_id=installation or str(uuid.uuid4()),
+                       web_listen='127.0.0.1:33080', grpc_listen='127.0.0.1:33073',
+                       pairing_file='/etc/netbranch/secrets/mesh/wave.link',
+                       transport_key_file='/etc/netbranch/secrets/mesh/transport.pem')
+        public_key = signing_key(etc)
+        write(etc / 'central.toml', toml(runtime), 0o640)
+        write(etc / 'secrets/mesh/wave.link', token + '\n', 0o400)
+        write(etc / 'signal.toml', toml(dict(schema=1, public_url=cfg['public_url'],
+                                               grpc_listen='127.0.0.1:33074', public_key=public_key)), 0o640)
+        write(etc / 'relay.toml', toml(dict(schema=1, websocket_listen='127.0.0.1:33075',
+                                              public_url='wss://' + cfg['public_url'][8:] + '/relay',
+                                              stun_listen='0.0.0.0:3478', public_key=public_key)), 0o640)
+        with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
+            source = Path(tmp) / 'installer.toml'
+            write(source, toml(cfg))
+            for tool in ('edge', 'dns'):
+                if tool == 'dns' and not cfg['dns_enabled']:
+                    continue
+                subprocess.run([sys.executable, '-IB', HERE / (tool + '.py'), 'render',
+                                '--config', source, '--root', root], check=True)
+        if cfg['https_mode'] == 'existing':
+            (root / 'etc/caddy/netbranch.Caddyfile').rename(etc / 'proxy.Caddyfile')
+    else:
+        runtime = dict(schema=1, coordinator=cfg['coordinator'], role='machine' if token else 'human',
+                       installation_id=installation or str(uuid.uuid4()), state_dir='/var/lib/netbranch/agent')
+        if token:
+            runtime['invitation_file'] = '/etc/netbranch/secrets/agent/build.invite'
+            write(etc / 'secrets/agent/build.invite', token + '\n')
+        write(etc / 'agent.toml', toml(runtime))
+    for binary in PROGRAMS[cfg['role']]:
+        write(root / UNITS.relative_to('/') / (binary + '.service'), unit(binary, etc), 0o644)
+    return runtime['installation_id']
+
+
+def preview(root, cfg, token):
+    render(root, cfg, token)
+    link = ('mesh/wave.link' if cfg['role'] == 'central' else 'agent/build.invite')
+    token_path = root / 'etc/netbranch/secrets' / link if token else None
+    write(root / 'installer.toml', recipe(cfg, token_path))
+
+
+def plan(cfg):
+    central = cfg['role'] == 'central'
+    ports = [33073, 33074, 33075, 33080, 33090, 33091, 33092] if central else []
+    if cfg.get('https_mode') == 'auto':
+        ports.extend([80, 443])
+    if cfg.get('dns_enabled'):
+        ports.append(53)
+    conflicts = []
+    for port in ports:
+        with socket.socket() as sock:
+            try:
+                sock.bind(('127.0.0.1' if port >= 33000 else '0.0.0.0', port))
+            except OSError:
+                conflicts.append(port)
+    missing = []
+    for tool in (cfg['go_bin'], 'git', 'tar', 'gcc', 'openssl', 'systemctl'):
+        if not shutil.which(tool):
+            missing.append(tool)
+    if cfg['source_cache'] and not Path(cfg['source_cache']).is_dir():
+        missing.append(cfg['source_cache'])
+    return dict(state='planned', role=cfg['role'], build_root=str(BUILD),
+                programs=list(PROGRAMS[cfg['role']]), dependencies=cfg['dependencies'],
+                coordinator=cfg.get('public_url', cfg.get('coordinator')), issuer=cfg.get('issuer'),
+                installation_present=RECEIPT.exists() if os.geteuid() == 0 else 'unchecked',
+                build_free_bytes=shutil.disk_usage(BUILD if BUILD.is_dir() else '/').free,
+                missing=missing, tcp_ports=ports, udp_ports=([3478] + ([53] if cfg['dns_enabled'] else [])) if central else [],
+                tcp_unavailable_or_privileged=conflicts)
+
+
+
+def ensure_account(user):
+    try:
+        account = pwd.getpwnam(user)
+    except KeyError:
+        subprocess.run(['useradd', '--system', '--user-group', '--home-dir', '/nonexistent',
+                        '--shell', '/usr/sbin/nologin', '--no-create-home', user], check=True)
+        account = pwd.getpwnam(user)
+    check(account.pw_uid > 0 and account.pw_gid == grp.getgrnam(user).gr_gid
+          and account.pw_shell in ('/usr/sbin/nologin', '/sbin/nologin', '/bin/false'),
+          f'unexpected account {user}')
+    return account
+
+
+def trusted_dir(path, mode=0o755):
+    if path == Path('/'):
+        return
+    trusted_dir(path.parent)
+    try:
+        path.mkdir(mode=mode)
+    except FileExistsError:
+        pass
+    else:
+        path.chmod(mode)
+    info = path.lstat()
+    check(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
+          f'untrusted installation directory {path}')
+
+
+def git(*args):
+    return subprocess.check_output(['git', '-c', f'safe.directory={REPO}', '-C', REPO, *args],
+                                   text=True).strip()
+
+
+def compile_sources(cfg, revision, root, builder):
+    """Copy the exact Git tree and run all compiler processes as nb-build."""
+    trusted_dir(BUILD / 'work')
+    with tempfile.TemporaryDirectory(dir=BUILD / 'work') as tmp:
+        work = Path(tmp)
+        for sub in ('src', 'out', 'cache'):
+            path = work / sub
+            path.mkdir(mode=0o700)
+            os.chown(path, builder.pw_uid, builder.pw_gid)
+        os.chown(work, builder.pw_uid, builder.pw_gid)
+        compile_env = dict(PATH='/usr/local/bin:/usr/bin:/bin', HOME=tmp,
+                           GOMODCACHE=str(work / 'cache'), GOCACHE=str(work / 'gocache'),
+                           GOTOOLCHAIN='local', GOWORK='off', CGO_ENABLED='1',
+                           CGO_CFLAGS='-O2 -g0', CGO_CXXFLAGS='-O2 -g0')
+        if cfg['dependencies'] == 'offline':
+            compile_env['GOPROXY'] = (Path(cfg['source_cache']).as_uri()
+                                      if cfg['source_cache'] else 'off')
+            compile_env['GOSUMDB'] = 'off'  # go.sum is still enforced by -mod=readonly.
+        proc = dict(user=builder.pw_uid, group=builder.pw_gid, extra_groups=[],
+                    cwd=work / 'src', env=compile_env)
+        with subprocess.Popen(['git', '-c', f'safe.directory={REPO}', '-C', REPO,
+                               'archive', '--format=tar', revision], stdout=subprocess.PIPE) as archive:
+            subprocess.run(['tar', '-xf', '-'], stdin=archive.stdout, check=True, **proc)
+            check(archive.wait() == 0, 'git archive failed')
+        go = cfg['go_bin']
+        version = subprocess.check_output([go, 'env', 'GOVERSION'], text=True, **proc).strip()
+        check(version in ('go1.26.10', 'go1.26.12'), 'use pinned Go 1.26.10 or 1.26.12')
+        for binary, package in PROGRAMS[cfg['role']].items():
+            target = work / 'out' / binary
+            subprocess.run([go, 'build', '-p', '4', '-mod=readonly', '-trimpath', '-buildvcs=false',
+                            '-o', target, package], check=True, **proc)
+            check(target.resolve() == target and target.is_file() and target.stat().st_nlink == 1,
+                  'invalid build output')
+            write(root / LIB.relative_to('/') / binary, target.read_bytes(), 0o755)
+        subprocess.run([go, 'mod', 'verify'], check=True, **proc)
+        for license_file in ['LICENSE', 'management/LICENSE', 'services/transport/signal/LICENSE',
+                             'services/transport/relay/LICENSE']:
+            if cfg['role'] == 'central' or license_file == 'LICENSE':
+                write(root / 'usr/local/share/doc/netbranch' / license_file,
+                      (REPO / license_file).read_bytes(), 0o644)
+        return version
+
+
+def own_configs(root, role):
+    if role == 'central':
+        etc = root / 'etc/netbranch'
+        for service in ('mesh', 'signal', 'relay'):
+            account = pwd.getpwnam('netbranch-' + service)
+            cfg = etc / ('central.toml' if service == 'mesh' else service + '.toml')
+            os.chown(cfg, 0, account.pw_gid)
+        mesh = pwd.getpwnam('netbranch-mesh')
+        os.chown(etc / 'secrets/mesh', 0, mesh.pw_gid)
+        (etc / 'secrets/mesh').chmod(0o750)
+        for name in ('wave.link', 'transport.pem'):
+            os.chown(etc / 'secrets/mesh' / name, mesh.pw_uid, mesh.pw_gid)
+        # Traversal only. Secret file read access is restricted to the owning role.
+        (etc / 'secrets').chmod(0o711)
+        etc.chmod(0o755)
+
+
+def inventory(root):
+    rows = []
+    for item in sorted(root.rglob('*')):
+        st = item.lstat()
+        if stat.S_ISDIR(st.st_mode):
+            continue
+        check(stat.S_ISREG(st.st_mode) and st.st_nlink == 1, 'unsafe staged file')
+        rows.append(dict(path=str(item.relative_to(root)), uid=st.st_uid, gid=st.st_gid,
+                         mode=oct(stat.S_IMODE(st.st_mode)), sha256=hashlib.sha256(item.read_bytes()).hexdigest()))
+    return rows
+
+
+def save_receipt(receipt, *, new=False):
+    # A crash before promotion retains the last complete state.
+    trusted_dir(RECEIPT.parent, 0o700)
+    with tempfile.NamedTemporaryFile(dir=RECEIPT.parent) as stream:
+        stream.write((json.dumps(receipt, indent=2) + '\n').encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+        if new:
+            os.link(stream.name, RECEIPT)
+        else:
+            os.link(stream.name, stream.name + '.new')
+            os.replace(stream.name + '.new', RECEIPT)
+
+
+def deploy(release, tx, role, installation, revision):
+    # Do not silently reinterpret site configurations or replace unrelated files.
+    choices = [(release / 'rootfs', item) for item in inventory(release / 'rootfs')]
+    for item in inventory(tx):
+        name = item['path']
+        if name.startswith(('etc/netbranch/', 'usr/local/lib/systemd/system/netbranch-')):
+            choices.append((tx, item))
+    for base, item in choices:
+        dest = Path('/') / item['path']
+        if 'secrets' in dest.parts:
+            check(not os.path.lexists(dest.parent), f'credential directory exists at {dest.parent}')
+        check(not os.path.lexists(dest), f'existing file {dest}, inspect the installation first')
+    saved = []
+    try:
+        for base, item in choices:
+            dest = Path('/') / item['path']
+            if 'secrets' in dest.parts:
+                trusted_dir(dest.parent.parent, 0o711)
+                trusted_dir(dest.parent, 0o700)
+            else:
+                trusted_dir(dest.parent)
+            if dest.parent.name == 'mesh' and 'secrets' in dest.parts:
+                os.chown(dest.parent, 0, item['gid'])
+                dest.parent.chmod(0o750)
+            with tempfile.NamedTemporaryFile(dir=dest.parent) as stream:
+                stream.write((base / item['path']).read_bytes())
+                stream.flush()
+                os.fchown(stream.fileno(), item['uid'], item['gid'])
+                os.fchmod(stream.fileno(), int(item['mode'], 8))
+                os.fsync(stream.fileno())
+                os.link(stream.name, dest)
+                saved.append(dest)
+            check(hashlib.sha256(dest.read_bytes()).hexdigest() == item['sha256'], 'copy verification failed')
+        receipt = dict(schema=1, role=role, installation_id=installation, revision=revision,
+                       release=release.name, state='installed-inactive', files=[item for _, item in choices])
+        save_receipt(receipt, new=True)
+    except BaseException:
+        for path in reversed(saved):
+            path.unlink(missing_ok=True)
+        raise
+    return receipt
+
+
+def activate(role, cfg, transaction):
+    subprocess.run(['systemctl', 'daemon-reload'], check=True)
+    # v5.0 cannot consume the new format. Never accidentally start legacy daemons on it.
+    if role == 'central':
+        subprocess.run(['runuser', '-u', 'netbranch-mesh', '--', LIB / 'netbranch-mesh',
+                        'check-v6', '--config', ETC / 'central.toml'], check=True)
+        with tempfile.TemporaryDirectory(dir=transaction) as folder:
+            settings = Path(folder) / 'installer.toml'
+            write(settings, recipe(cfg))
+            for helper in ('dns', 'edge'):
+                if helper == 'dns' and not cfg['dns_enabled']:
+                    continue
+                if helper == 'edge' and cfg['https_mode'] == 'existing':
+                    continue
+                subprocess.run([sys.executable, '-IB', HERE / (helper + '.py'), 'install',
+                                '--config', settings], check=True)
+    else:
+        subprocess.run([LIB / 'netbranch-mesh-agent', '-action', 'check-v6', '-config',
+                        ETC / 'agent.toml'], check=True)
+    units = [binary + '.service' for binary in PROGRAMS[role]]
+    try:
+        subprocess.run(['systemctl', 'start', *units], check=True)
+        for name in units:
+            subprocess.run(['systemctl', 'is-active', '--quiet', name], check=True)
+        subprocess.run(['systemctl', 'enable', *units], check=True)
+    except BaseException:
+        subprocess.run(['systemctl', 'stop', *reversed(units)], check=False)
+        subprocess.run(['systemctl', 'disable', *units], check=False)
+        raise
+
+
+def install_sources(cfg, token, stage_only):
+    release = platform.freedesktop_os_release()
+    check(release['ID'] == 'ubuntu' and release['VERSION_ID'] == '26.04'
+          and platform.machine() == 'x86_64', 'source deployment currently requires Ubuntu 26.04 amd64')
+    check(Path('/run/systemd/system').is_dir(), 'systemd is required')
+    role = cfg['role']
+    check(not RECEIPT.exists() or stage_only, 'already installed, inspect source-status')
+    if not stage_only and cfg.get('dns_enabled'):
+        check(cfg['pg_password'], 'provide the shared writer password for DNS activation')
+        check(cfg['dependencies'] == 'apt', 'offline PowerDNS is stage-only')
+    revision = git('rev-parse', '--verify', 'HEAD')
+    check(not git('status', '--porcelain', '--untracked-files=normal'), 'use a clean verified Git checkout')
+    check(Path(cfg['go_bin']).is_file(), 'missing pinned Go compiler, check go_bin')
+    if cfg['dependencies'] == 'apt':
+        subprocess.run(['apt-get', 'update'], check=True)
+        deps = ['build-essential', 'git', 'pkg-config', 'ca-certificates', 'curl', 'wget', 'unzip',
+                'iproute2', 'nftables', 'wireguard-tools', 'openssl', 'libssl-dev']
+        subprocess.run(['apt-get', 'install', '--no-install-recommends', '--no-remove', '-y', *deps], check=True)
+    builder = ensure_account('nb-build')
+    for binary in PROGRAMS[role]:
+        if ACCOUNTS[binary] != 'root':
+            ensure_account(ACCOUNTS[binary])
+    txid = str(uuid.uuid4())
+    release_dir = BUILD / 'releases' / txid
+    tx = BUILD / 'transactions' / txid
+    trusted_dir(release_dir / 'rootfs')
+    trusted_dir(tx, 0o700)
+    trusted_dir(tx / 'rootfs')
+    root = tx / 'rootfs'
+    try:
+        deployment = render(root, cfg, token)
+        own_configs(root, role)
+        compiler = compile_sources(cfg, revision, release_dir / 'rootfs', builder)
+        for path in (release_dir / 'rootfs').rglob('*'):
+            if path.is_dir():
+                path.chmod(0o755)
+        files = inventory(release_dir / 'rootfs')
+        deps = {name: hashlib.sha256((REPO / name).read_bytes()).hexdigest()
+                for name in ('go.mod', 'go.sum', 'installers/native/sources.lock.json')}
+        write(release_dir / 'metadata/manifest.json', json.dumps(
+            dict(schema=1, revision=revision, tree=git('rev-parse', revision + '^{tree}'),
+                 os='ubuntu-26.04', architecture=platform.machine(), compiler=compiler, role=role,
+                 dependencies=deps, files=files), indent=2) + '\n', 0o644)
+        (release_dir / 'metadata').chmod(0o755)
+        if stage_only:
+            return dict(state='staged', release=str(release_dir), transaction=str(tx))
+        receipt = deploy(release_dir, root, role, deployment, revision)
+    except BaseException:
+        # This transaction was created exclusively by this run.
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+    try:
+        shutil.rmtree(root)
+        activate(role, cfg, tx)
+    except BaseException:
+        receipt['state'] = 'activation-failed'
+        save_receipt(receipt)
+        raise
+    receipt['state'] = 'services-active'
+    save_receipt(receipt)
+    return dict(state='services-active', role=role, installation_id=deployment)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['plan', 'render', 'stage', 'central', 'join', 'source-status'])
+    parser.add_argument('--config', type=absolute)
+    parser.add_argument('--role', choices=['central', 'join'], help='interactive render only')
+    parser.add_argument('--output', type=absolute)
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--non-interactive', action='store_true')
+    args = parser.parse_args()
+    os.umask(0o077)
+    os.environ['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
+    check((args.action == 'render') == bool(args.output), 'render alone requires --output /absolute/new-root')
+    check(not args.role or (args.action == 'render' and not args.config), '--role is for interactive rendering only')
+    if args.action == 'source-status':
+        check(os.geteuid() == 0, 'use sudo')
+        receipt = json.loads(read_file(RECEIPT))
+        units = {binary: subprocess.run(['systemctl', 'is-active', '--quiet', binary + '.service']).returncode == 0
+                 for binary in PROGRAMS[receipt['role']]}
+        state = receipt['state']
+        if state == 'services-active' and not all(units.values()):
+            state = 'service-stopped'
+        result = dict(state=state, revision=receipt['revision'], units=units)
+    else:
+        raw = tomllib.loads(read_file(args.config)) if args.config else {}
+        role = args.action if args.action in ('central', 'join') else args.role or raw.get('role')
+        cfg, token = inputs(raw, role, not args.non_interactive and not args.config and sys.stdin.isatty())
+        if args.action == 'plan':
+            result = plan(cfg)
+        elif args.action == 'render':
+            check(args.output.resolve() == args.output, 'use a real directory path')
+            args.output.mkdir(mode=0o700)
+            try:
+                preview(args.output, cfg, token)
+            except BaseException:
+                shutil.rmtree(args.output)
+                raise
+            result = dict(state='rendered', output=str(args.output))
+        else:
+            check(os.geteuid() == 0, 'install packages and create service accounts with sudo')
+            with os.fdopen(os.open('/run/netbranch-install.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+b') as lock:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                result = install_sources(cfg, token, args.action == 'stage')
+    print(json.dumps(result) if args.json else '\n'.join(f'{k}: {v}' for k, v in result.items()))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, KeyError, OSError, EOFError, subprocess.CalledProcessError) as exc:
+        if isinstance(exc, subprocess.CalledProcessError):
+            print(f'Stopped at {Path(exc.cmd[0]).name}, exit {exc.returncode}. Check source-status before retrying.', file=sys.stderr)
+            sys.exit(5)
+        if isinstance(exc, (UnicodeError, binascii.Error, tomllib.TOMLDecodeError)):
+            exc = 'invalid input encoding or TOML'
+        print(f'Installation stopped: {exc}', file=sys.stderr)
+        sys.exit(2)

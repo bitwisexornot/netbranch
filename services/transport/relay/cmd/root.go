@@ -1,3 +1,4 @@
+// root.go|services/transport/relay/cmd/root.go|rev 4.0.0
 package cmd
 
 import (
@@ -37,6 +38,7 @@ type Config struct {
 	// it is a domain:port or ip:port
 	ExposedAddress     string
 	MetricsPort        int
+	MetricsListenHost  string
 	LetsencryptEmail   string
 	LetsencryptDataDir string
 	LetsencryptDomains []string
@@ -57,6 +59,7 @@ type Config struct {
 	EnableSTUN   bool
 	STUNPorts    []int
 	STUNLogLevel string
+	STUNIPv4Only bool
 	// Peer auth: tokens bound to the peer keys, signed by Management with its Ed25519 key
 	PeerAuthPublicKeys []string
 	PeerAuthHostnames  []string
@@ -65,6 +68,12 @@ type Config struct {
 }
 
 func (c Config) Validate() error {
+	if c.MetricsListenHost != "" {
+		ip := net.ParseIP(c.MetricsListenHost)
+		if ip.To4() == nil || ip.String() != c.MetricsListenHost {
+			return errors.New("--metrics-listen-host must be a canonical IPv4 address")
+		}
+	}
 	if c.ExposedAddress == "" {
 		return fmt.Errorf("exposed address is required")
 	}
@@ -141,6 +150,7 @@ func init() {
 	cobraConfig = &Config{}
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.ListenAddress, "listen-address", "l", ":443", "listen address")
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.ExposedAddress, "exposed-address", "e", "", "instance domain address (or ip) and port, it will be distributes between peers")
+	rootCmd.PersistentFlags().StringVar(&cobraConfig.MetricsListenHost, "metrics-listen-host", "", "bind metrics to this IPv4 address (default all interfaces)")
 	rootCmd.PersistentFlags().IntVar(&cobraConfig.MetricsPort, "metrics-port", 9090, "metrics endpoint http port. Metrics are accessible under host:metrics-port/metrics")
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.LetsencryptDataDir, "letsencrypt-data-dir", "d", "", "a directory to store Let's Encrypt data. Required if Let's Encrypt is enabled.")
 	rootCmd.PersistentFlags().StringSliceVarP(&cobraConfig.LetsencryptDomains, "letsencrypt-domains", "a", nil, "list of domains to issue Let's Encrypt certificate for. Enables TLS using Let's Encrypt. Will fetch and renew certificate, and run the server with TLS")
@@ -155,6 +165,7 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.HealthcheckListenAddress, "health-listen-address", "H", ":9000", "listen address of healthcheck server")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.TrustedProxies, "trusted-proxies", "", "comma-separated list of upstream proxy CIDRs or IPs whose X-Real-Ip/X-Real-Port headers are trusted; leave empty to always use the direct connection address")
 	rootCmd.PersistentFlags().BoolVar(&cobraConfig.EnableSTUN, "enable-stun", false, "enable embedded STUN server")
+	rootCmd.PersistentFlags().BoolVar(&cobraConfig.STUNIPv4Only, "stun-ipv4-only", false, "bind embedded STUN only to IPv4 sockets")
 	rootCmd.PersistentFlags().IntSliceVar(&cobraConfig.STUNPorts, "stun-ports", []int{3478}, "ports for the embedded STUN server (can be specified multiple times or comma-separated)")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.STUNLogLevel, "stun-log-level", "info", "log level for STUN server (panic, fatal, error, warn, info, debug, trace)")
 	rootCmd.PersistentFlags().StringSliceVar(&cobraConfig.PeerAuthPublicKeys, "peer-auth-public-keys", nil, "base64 Ed25519 public keys of Management, as it logs them, that peer auth tokens are verified with; unset, peers presenting one are refused. List two keys during a rotation")
@@ -199,6 +210,10 @@ func execute(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		log.Debugf("setup metrics: %v", err)
 		return fmt.Errorf("setup metrics: %v", err)
+	}
+
+	if cobraConfig.MetricsListenHost != "" {
+		metricsServer.Addr = net.JoinHostPort(cobraConfig.MetricsListenHost, fmt.Sprint(cobraConfig.MetricsPort))
 	}
 
 	trustedProxies, err := trustedproxy.Parse(cobraConfig.TrustedProxies)
@@ -400,8 +415,12 @@ func cleanupSTUNListeners(stunListeners []*net.UDPConn) {
 func createSTUNListeners() ([]*net.UDPConn, error) {
 	var stunListeners []*net.UDPConn
 	if cobraConfig.EnableSTUN {
+		network := "udp"
+		if cobraConfig.STUNIPv4Only {
+			network = "udp4"
+		}
 		for _, port := range cobraConfig.STUNPorts {
-			listener, err := net.ListenUDP("udp", &net.UDPAddr{Port: port})
+			listener, err := net.ListenUDP(network, &net.UDPAddr{Port: port})
 			if err != nil {
 				// Close already opened listeners on failure
 				cleanupSTUNListeners(stunListeners)

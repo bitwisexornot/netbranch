@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# install|installers/install|rev 5.0.0
+# install|installers/install|rev 5.1.0
 """Commission one native NetBranch role. Only explicit phases change the host."""
 import argparse
 import fcntl
@@ -367,6 +367,13 @@ def execute(cfg, phase):
 
 
 def main():
+    # Retain the standalone v5 dispatcher for previously packaged deployments.
+    source_actions = {"central", "join", "stage", "render", "source-status"}
+    if len(sys.argv) > 1 and (sys.argv[1] in source_actions or
+                              (sys.argv[1] == "plan" and "--config" in sys.argv)):
+        source = Path(__file__).resolve().parent / "native/source.py"
+        require(source.is_file(), "run source actions in a complete Git checkout")
+        os.execv(sys.executable, [sys.executable, "-IB", str(source), *sys.argv[1:]])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=PHASES)
     parser.add_argument("file", nargs="?")

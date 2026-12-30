@@ -1,0 +1,8 @@
+# join.toml|examples/installers/join.toml|rev 4.0.0
+# Copy to a private, absolute path and use sudo ./installers/install join --config PATH.
+schema = 1                 # Installer format.
+role = "join"              # Compile and install the agent for an attended Linux workstation.
+coordinator = "https://connect.example.org" # Exact public origin from Site Manager.
+dependencies = "apt"       # Install OS prerequisites. No NetBranch application package.
+go_bin = "/usr/local/go/bin/go" # Select the verified compiler, accessible by nb-build.
+source_cache = ""          # A local file proxy directory selects offline mode.

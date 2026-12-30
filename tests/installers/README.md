@@ -1,5 +1,42 @@
-<!-- README.md|tests/installers/README.md|rev 5.0.1 -->
-# Native installer checks
+<!-- README.md|tests/installers/README.md|rev 5.1.0 -->
+# Installer checks
+
+## Source setup
+
+In a disposable Ubuntu 26.04 amd64 QEMU guest, copy the source checkout to
+a guest-local directory. From its root, run the unprivileged test suite.
+
+```bash
+/usr/bin/python3 -IB tests/installers/source_test.py -v
+```
+
+This exercises the CLI, validates example TOML and origin bindings, reads
+test enrollment files, renders private directories and rejects unsafe inputs.
+It needs no Internet access or live credentials. Empty output directories
+must be new. A failing renderer must leave no partial root.
+
+Source staging separately requires a clean Git checkout, a compatible compiler
+and Go module cache in the guest, and a writable disk at `/netbranch-build`.
+Use [the staging procedure](../../installers/README.md) and inspect the manifest,
+owners, modes, absence of credentials from the release, and unit files in the
+transaction. A renderer pass does not establish a successful build, installed
+services, database replication, certificates or enrollment.
+
+## PostgreSQL DNS fixture
+
+In the same isolated guest, make the PostgreSQL 17 server programs and
+`psql` available. Run the following as an unprivileged user, adjusting
+the absolute binary path to the guest installation.
+
+```bash
+/usr/bin/python3 -IB tests/installers/dns_postgresql_test.py --bindir /usr/lib/postgresql/17/bin
+```
+
+The fixture exercises the SQL in a disposable database. A successful run
+does not demonstrate authoritative DNS, signed DHCP updates or failover
+between separate sites.
+
+## Packaged v5 checks
 
 [guest.py](guest.py) runs as root in a **disposable full-system QEMU
 guest**. The [lab runner](../labs/qemu/run.py) creates a temporary disk

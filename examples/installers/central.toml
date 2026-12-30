@@ -1,0 +1,32 @@
+# central.toml|examples/installers/central.toml|rev 4.0.0
+# Copy to /root/central.toml with mode 0600. Replace all example names.
+# Use sudo ./installers/install plan --config /root/central.toml first.
+schema = 1                  # Version of the installer inputs, independent of the product.
+role = "central"            # Build Management, Signal and Relay on this machine.
+site = 0                    # 0 means central A at 172.16.0.254. 1 means B at 172.16.1.254.
+public_url = "https://connect.example.org" # Lowercase DNS HTTPS origin. No slash or path.
+issuer = "https://login.example.org"       # Optional cross-check against the origin in wave.link.
+pairing_file = "/root/wave.link"           # One-use WAV1 text from the issuing administrator.
+network = "100.64.0.0/10"   # Shared overlay. Distinct from the 172.16.<site>.0/24 LANs.
+all_to_all = true           # Enrolled peers may contact each other. No implicit LAN export.
+
+# Fetch Ubuntu dependencies with APT or set offline on a preprovisioned host.
+dependencies = "apt"
+go_bin = "/usr/local/go/bin/go" # Pinned Go 1.26.10 or 1.26.12. Build as nb-build.
+source_cache = ""           # Optional absolute Go file proxy root. Sets offline automatically.
+
+# The Caddy renderer consumes these fields. A running external ingress can own HTTPS instead.
+https_mode = "auto"         # auto for the managed listener, existing for an external proxy.
+email = "ops@example.org"   # Account contact for automatic ZeroSSL certificate renewal.
+zerossl_eab_kid = ""        # External Account Binding key ID when supplied by ZeroSSL.
+zerossl_eab_hmac = ""       # Matching EAB HMAC. Supply both fields together or leave both blank.
+
+# Both central nodes point to the same PostgreSQL writer endpoint.
+dns_enabled = true          # Include central authoritative DNS configuration in this deployment.
+dns_site_count = 255        # Site numbers 0 through 254. Values 0 and 1 are reserved for central.
+pg_host = "pg-writer.internal"  # Stable writer name on the database certificate.
+pg_port = 5432              # TCP port for the writable PostgreSQL primary.
+pg_database = "netbranch_dns" # PowerDNS database, separate from Management and Events.
+pg_user = "netbranch_dns"   # Restricted gpgsql service identity.
+pg_password = ""            # Supply the shared DNS database credential for an existing writer.
+pg_ca = "/etc/ssl/certs/ca-certificates.crt" # Trusted CA file on this host.

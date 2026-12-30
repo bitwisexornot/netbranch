@@ -1,0 +1,270 @@
+# dns.py|installers/native/dns.py|rev 4.0.0
+"""Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
+import argparse
+import base64
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import tomllib
+
+REPO = 'deb [signed-by=/etc/apt/keyrings/auth-51-pub.asc] https://repo.powerdns.com/ubuntu resolute-auth-51 main\n'
+PIN = 'Package: pdns-*\nPin: origin repo.powerdns.com\nPin-Priority: 600\n'
+KEY = 'https://repo.powerdns.com/FD380FBB-pub.asc'
+CONF = 'etc/powerdns/pdns-netbranch.conf'
+DROP = 'etc/systemd/system/pdns.service.d/90-netbranch.conf'
+DROP_DATA = """# 90-netbranch.conf|/etc/systemd/system/pdns.service.d/90-netbranch.conf|rev 4.0.0
+[Unit]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+ExecStart=
+ExecStart=/usr/sbin/pdns_server --config-name=netbranch --guardian=no --daemon=no --disable-syslog --write-pid=no
+"""
+DEFAULT = dict(site=0, dns_site_count=255, pg_host='pg-writer.internal', pg_port=5432,
+               pg_database='netbranch_dns', pg_user='netbranch_dns', pg_password='',
+               pg_ca='/etc/ssl/certs/ca-certificates.crt')
+
+
+def check(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def config(raw):
+    c = {**DEFAULT, **raw}
+    check(type(c['site']) is int and c['site'] in (0, 1), 'PowerDNS runs only on central sites 0 and 1')
+    check(type(c['dns_site_count']) is int and 2 <= c['dns_site_count'] <= 255, 'choose 2 to 255 sites')
+    for k in ('pg_database', 'pg_user'):
+        check(re.fullmatch('[a-z_][a-z0-9_]{0,62}', c[k]), 'invalid PostgreSQL identifier')
+    check(re.fullmatch('[A-Za-z0-9][A-Za-z0-9.-]{0,252}', c['pg_host']), 'invalid writer name')
+    check(type(c['pg_port']) is int and 1 <= c['pg_port'] <= 65535, 'invalid PostgreSQL port')
+    check(re.fullmatch('/[A-Za-z0-9_./-]+', c['pg_ca']), 'invalid CA path')
+    check(re.fullmatch(r'[A-Za-z0-9_.@%+=/-]*', c['pg_password']), 'use a single-line base64url password')
+    return c
+
+
+def profile(c):
+    return f"""# pdns-netbranch.conf|/etc/powerdns/pdns-netbranch.conf|rev 4.0.0
+# Both authorities use the same writable PostgreSQL endpoint. No secondary replication here.
+local-address=172.16.{c['site']}.254
+local-port=53
+setuid=pdns
+setgid=pdns
+launch=gpgsql
+gpgsql-host={c['pg_host']}
+gpgsql-port={c['pg_port']}
+gpgsql-dbname={c['pg_database']}
+gpgsql-user={c['pg_user']}
+gpgsql-password={c['pg_password']}
+gpgsql-extra-connection-parameters=sslmode=verify-full sslrootcert={c['pg_ca']} target_session_attrs=read-write connect_timeout=5
+# Allow updates only via per-zone metadata and require a matching signed request.
+dnsupdate=yes
+dnsupdate-require-tsig=yes
+allow-dnsupdate-from=
+cache-ttl=0
+query-cache-ttl=0
+negquery-cache-ttl=0
+api=no
+webserver=no
+"""
+
+
+def zones(number):
+    return (f'{number}.wave.lan', f'{number}.16.172.in-addr.arpa')
+
+
+def records(count):
+    """Generate idempotent seed data. Never reset an updated SOA serial."""
+    parent = 'wave.lan'
+    rev = '16.172.in-addr.arpa'
+    names = [parent, rev]
+    for n in range(count):
+        names.extend(zones(n))
+    rows = []
+    for name in names:
+        rows.append((name, name, 'SOA', 'ns0.wave.lan hostmaster.wave.lan 1 3600 600 604800 60'))
+        for ns in ('ns0.wave.lan', 'ns1.wave.lan'):
+            rows.append((name, name, 'NS', ns))
+            if name not in (parent, rev):
+                rows.append((parent if name.endswith('.wave.lan') else rev, name, 'NS', ns))
+    for n in (0, 1):
+        rows.append((parent, f'ns{n}.wave.lan', 'A', f'172.16.{n}.254'))
+    return names, rows
+
+
+def batch(rows):
+    # Values have already been restricted to names, addresses or base64.
+    return ',\n'.join('(' + ','.join("'" + x.replace("'", "''") + "'" for x in row) + ')' for row in rows)
+
+
+BEGIN = """BEGIN;
+SELECT pg_advisory_xact_lock(41962371);
+DO $$ BEGIN IF pg_is_in_recovery() THEN RAISE EXCEPTION 'writable primary required'; END IF; END $$;
+"""
+
+
+def seed(count):
+    names, rows = records(count)
+    return BEGIN + """
+INSERT INTO domains(name,type) VALUES """ + batch([(s, 'NATIVE') for s in names]) + """
+ON CONFLICT (name) DO NOTHING;
+CREATE TEMP TABLE desired(zone text, owner text, rr text, answer text) ON COMMIT DROP;
+INSERT INTO desired VALUES """ + batch(rows) + """;
+DO $$ BEGIN
+IF EXISTS(SELECT 1 FROM domains d JOIN desired x ON x.zone=d.name WHERE d.type<>'NATIVE')
+THEN RAISE EXCEPTION 'unexpected zone kind'; END IF;
+END $$;
+INSERT INTO records(domain_id,name,type,content,ttl,auth)
+SELECT d.id,x.owner,x.rr,x.answer,60,true FROM desired x JOIN domains d ON d.name=x.zone
+WHERE NOT EXISTS(SELECT 1 FROM records r WHERE r.domain_id=d.id AND r.name=x.owner AND r.type=x.rr
+AND (x.rr='SOA' OR r.content=x.answer));
+COMMIT;
+"""
+
+
+def site_sql(doc, key, count):
+    n = doc['site']
+    check(type(n) is int and 0 <= n < count, 'site is outside the configured range')
+    check(isinstance(doc['hosts'], dict) and bool(doc['hosts']), 'empty hosts map')
+    check(len(base64.b64decode(key, validate=True)) == 32, 'TSIG must decode to 32 bytes')
+    forward, reverse = zones(n)
+    keyname = 'site-' + str(n) + '.wave.lan'
+    rows, ips = [], set()
+    for label, addr in sorted(doc['hosts'].items()):
+        check(re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label), 'invalid host label')
+        check(type(addr) is str, 'host address must be a dotted IPv4 string')
+        ip = ipaddress.IPv4Address(addr)
+        end = int(ip) & 255
+        check(str(ip).startswith(f'172.16.{n}.') and 0 < end <= 254 and not (100 <= end <= 199),
+              'host outside static allocation')
+        check(ip not in ips, 'duplicate host address')
+        ips.add(ip)
+        fqdn = label + '.' + forward
+        rows.extend([(forward, fqdn, 'A', str(ip)), (reverse, ip.reverse_pointer, 'PTR', fqdn)])
+    metadata = []
+    for name in (forward, reverse):
+        metadata += [(name, 'TSIG-ALLOW-DNSUPDATE', keyname),
+                     (name, 'ALLOW-DNSUPDATE-FROM', f'172.16.{n}.254/32'),
+                     (name, 'SOA-EDIT-DNSUPDATE', 'INCREASE')]
+    return BEGIN + f"""
+DO $$ BEGIN
+IF (SELECT count(*) FROM domains WHERE type='NATIVE' AND name IN ('{forward}','{reverse}'))<>2
+THEN RAISE EXCEPTION 'initialize the site zones first'; END IF;
+IF EXISTS(SELECT 1 FROM tsigkeys WHERE name='{keyname}' AND
+ (algorithm<>'hmac-sha256' OR secret<>'{key}'))
+THEN RAISE EXCEPTION 'refusing implicit TSIG rotation'; END IF;
+END $$;
+INSERT INTO tsigkeys(name,algorithm,secret) SELECT '{keyname}','hmac-sha256','{key}'
+WHERE NOT EXISTS(SELECT FROM tsigkeys WHERE name='{keyname}');
+DELETE FROM domainmetadata WHERE domain_id IN (SELECT id FROM domains WHERE name IN ('{forward}','{reverse}'))
+AND kind IN ('TSIG-ALLOW-DNSUPDATE','ALLOW-DNSUPDATE-FROM','SOA-EDIT-DNSUPDATE');
+INSERT INTO domainmetadata(domain_id,kind,content)
+SELECT d.id,x.kind,x.content FROM (VALUES {batch(metadata)}) AS x(zone,kind,content) JOIN domains d ON d.name=x.zone;
+CREATE TEMP TABLE hosts(zone text, owner text, rr text, answer text) ON COMMIT DROP;
+INSERT INTO hosts VALUES {batch(rows)};
+DO $$ BEGIN
+IF EXISTS(SELECT 1 FROM hosts h JOIN domains d ON d.name=h.zone JOIN records r ON r.domain_id=d.id AND r.name=h.owner
+WHERE r.type='CNAME' OR (r.type=h.rr AND r.content<>h.answer))
+THEN RAISE EXCEPTION 'conflicting record, reconcile before enrollment'; END IF;
+END $$;
+INSERT INTO records(domain_id,name,type,content,ttl,auth)
+SELECT d.id,h.owner,h.rr,h.answer,60,true FROM hosts h JOIN domains d ON d.name=h.zone
+WHERE NOT EXISTS(SELECT FROM records r WHERE r.domain_id=d.id AND r.name=h.owner AND r.type=h.rr);
+COMMIT;
+"""
+
+
+def stage(root, c):
+    for name, data in [('etc/apt/sources.list.d/pdns.list', REPO), ('etc/apt/preferences.d/auth-51', PIN),
+                       (CONF, profile(c)), (DROP, DROP_DATA),
+                       ('usr/local/share/netbranch/dns/zones.sql', seed(c['dns_site_count']))]:
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open('x') as out:
+            os.fchmod(out.fileno(), 0o640 if name == CONF else 0o644)
+            out.write(data)
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def psql(c, text, tmp):
+    auth = tmp / 'pgpass'
+    if not auth.exists():
+        auth.write_text('{pg_host}:{pg_port}:{pg_database}:{pg_user}:{pg_password}\n'.format(**c))
+        auth.chmod(0o600)
+    dsn = ('host={pg_host} port={pg_port} dbname={pg_database} user={pg_user} sslmode=verify-full '
+           'sslrootcert={pg_ca} connect_timeout=5 target_session_attrs=read-write').format(**c)
+    run('psql', '-X', '-q', '-w', '-v', 'ON_ERROR_STOP=1', dsn + ' passfile=' + str(auth),
+        input=text, text=True, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+
+
+def install(c, tmp):
+    check('VERSION_ID="26.04"' in Path('/etc/os-release').read_text() and
+          'ID=ubuntu' in Path('/etc/os-release').read_text(), 'requires Ubuntu 26.04')
+    stage(tmp, c)
+    if not Path('/usr/bin/curl').is_file():
+        run('apt-get', 'update')
+        run('apt-get', 'install', '-y', 'curl', 'ca-certificates')
+    key = tmp / 'key.asc'
+    run('curl', '-4', '--proto', '=https', '--proto-redir', '=https', '-fsSL', KEY, '-o', key)
+    check(key.read_bytes().startswith(b'-----BEGIN PGP PUBLIC KEY BLOCK-----'), 'bad key response')
+    run('install', '-d', '-m', '0755', '/etc/apt/keyrings')
+    run('install', '-m', '0644', key, '/etc/apt/keyrings/auth-51-pub.asc')
+    for f in ('etc/apt/sources.list.d/pdns.list', 'etc/apt/preferences.d/auth-51'):
+        run('install', '-D', '-m', '0644', tmp / f, '/' + f)
+    run('apt-get', 'update')
+    run('apt-get', 'install', '-y', 'pdns-server', 'pdns-backend-pgsql', 'postgresql-client')
+    # Install the version-matched distribution schema only in an empty, dedicated database.
+    paths = subprocess.check_output(['dpkg-query', '-L', 'pdns-backend-pgsql'], text=True).splitlines()
+    schema = next((Path(p) for p in paths if p.endswith(('/schema.pgsql.sql', '/schema.pgsql.sql.gz'))), None)
+    check(schema is not None, 'missing packaged gpgsql schema')
+    import gzip
+    sql = gzip.decompress(schema.read_bytes()).decode() if schema.suffix == '.gz' else schema.read_text()
+    psql(c, BEGIN + "\nSELECT to_regclass('domains') IS NULL AS initialize \\gset\n"
+         "\\if :initialize\n" + sql + "\n\\endif\nCOMMIT;\n" + seed(c['dns_site_count']), tmp)
+    run('install', '-g', 'pdns', '-m', '0640', tmp / CONF, '/' + CONF)
+    run('install', '-D', '-m', '0644', tmp / DROP, '/' + DROP)
+    run('pdns_server', '--config-name=netbranch', '--config=check')
+    run('systemctl', 'daemon-reload')
+    run('systemctl', 'enable', 'pdns.service')
+    run('systemctl', 'restart', 'pdns.service')
+    run('systemctl', 'is-active', '--quiet', 'pdns.service')
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action', choices=['render', 'install', 'enroll'])
+    parser.add_argument('--config', type=Path, required=True)
+    parser.add_argument('--root', type=Path)
+    parser.add_argument('--hosts', type=Path)
+    parser.add_argument('--tsig', type=Path)
+    args = parser.parse_args()
+    c = config(tomllib.loads(args.config.read_text()))
+    if args.action == 'render':
+        check(args.root and args.root.is_absolute() and args.root != Path('/'), 'require an absolute staging root')
+        stage(args.root, c)
+        return
+    check(os.geteuid() == 0, 'use sudo for activation')
+    check(c['pg_password'], 'supply credentials for the existing shared database writer')
+    with tempfile.TemporaryDirectory() as folder:
+        tmp = Path(folder)
+        if args.action == 'install':
+            install(c, tmp)
+        else:
+            check(args.hosts and args.tsig, 'provide --hosts and --tsig')
+            check(args.tsig.stat().st_mode & 0o077 == 0, 'use mode 0600 on the TSIG transfer')
+            sql = site_sql(json.loads(args.hosts.read_text()), args.tsig.read_text().strip(), c['dns_site_count'])
+            psql(c, sql, tmp)
+
+
+if __name__ == '__main__':
+    main()

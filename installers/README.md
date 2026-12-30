@@ -1,5 +1,110 @@
-<!-- README.md|installers/README.md|rev 5.0.1 -->
-# Install and commission NetBranch 5.0
+<!-- README.md|installers/README.md|rev 5.1.0 -->
+# NetBranch installation
+
+## Source installer preview on Ubuntu 26.04 amd64
+
+The source workflow starts in a **clean, reviewed Git checkout** on the
+target. It builds application binaries locally. APT supplies system
+prerequisites. Do not run sudo from an unreviewed or shared writable tree.
+
+**Activation boundary.** The v5 runtime does not implement the v6 coordinator
+and agent entry points. Use `render`, `plan` and `stage` to review this
+change. A live `central` or `join` installation requires matching v6 binaries.
+It stops at a failed runtime check and records an inactive installation.
+The existing packaged workflow remains available below for deployed v5 hosts.
+
+### 1. Choose the role
+
+| Command | What is created |
+| --- | --- |
+| `render --role central --output /root/central-preview` | Ask for the public origin, central site, ACME email, DNS database and one-use pairing string. Generate a private TOML recipe, key material, units, proxy and DNS configuration. |
+| `render --role join --output /root/agent-preview` | Enter an origin for an attended workstation. Leave it blank to supply a server invitation. There is one host configuration for either role. |
+| `render --config FILE --output DIR` | Use [commented examples](../examples/installers/README.md) as unattended inputs. Create a new private directory without changing live services. |
+| `plan --config FILE --json` | Show the selected components, addressing, expected ports, port availability, missing tools and available storage. No credentials are redeemed. |
+| `stage --config FILE` | Install prerequisites if selected, create service users, build the Git revision and verify modules. Stage the release and private transaction on disk without deploying them. |
+| `central --config FILE` or `join --config FILE` | Execute a fresh installation, verify the runtime contract, install selected integrations and start the corresponding services. Does not replace an existing installation. |
+| `source-status` | Read the local receipt and inspect the current systemd units. A running unit alone does not demonstrate enrollment or reachability. |
+
+### 2. Generate and inspect
+
+```bash
+git clone https://github.com/bitwisexornot/netbranch.git
+cd netbranch
+git rev-parse HEAD
+sudo ./installers/install render --role central --output /root/central-preview
+sudo ./installers/install plan --config /root/central-preview/installer.toml --json
+```
+
+Check the revision against the reviewed commit before running sudo. Python
+3.11 or later, Git and OpenSSL are needed for central rendering. The
+generated `installer.toml` can be reused without a terminal. Keep it and
+its private preview folder intact while the file points to enrollment data
+in that folder. The default overlay spans `100.64.0.0/10` and all enrolled
+peers can communicate with each other by default. This setting does not
+export a site's LAN. Central LAN addresses are `172.16.0.254` and
+`172.16.1.254`. Reserve the overlay on every participant and check for
+a collision with carrier address space before deployment.
+
+### 3. Stage
+
+Use a verified Go 1.26.10 or 1.26.12 installation accessible to the
+`nb-build` account. Set `go_bin` to its absolute executable path. Set
+`source_cache` to the root of a local Go file proxy for isolated builds
+and preinstall the system dependencies. An ordinary module cache typically
+exposes that mirror at `cache/download`. No public downloads are attempted
+for offline source staging. Public ACME issuance and APT-backed PowerDNS
+installation require separate network access.
+
+```bash
+sudo ./installers/install stage --config /root/central-preview/installer.toml --non-interactive --json
+```
+
+| Path | Owner and handling |
+| --- | --- |
+| `/netbranch-build/work/<temporary>/` | `nb-build`, 0700. Extract the reviewed Git tree and build with four jobs. Remove after compilation. |
+| `/netbranch-build/releases/<id>/rootfs/usr/local/` | Root-owned executables and license files. No enrollment inputs. |
+| `/netbranch-build/releases/<id>/metadata/manifest.json` | Revision, tree, OS, compiler, dependency digests and file inventory. |
+| `/netbranch-build/transactions/<id>/rootfs/` | Private configuration and systemd units. Enclosing transaction mode 0700. Destroy unused staged copies when the review finishes. |
+| `/etc/netbranch/` | Central configuration 0640 for each service group. Agent configuration 0600 for root. Credentials are isolated below `secrets/`. |
+| `/var/lib/netbranch/install/receipt.json` | Root-only file inventory and activation state. No enrollment string or private key. |
+
+### 4. Check activation and ownership
+
+[The dispatcher](install) selects [source.py](native/source.py) for source
+actions. Central uses dedicated `netbranch-mesh`, `netbranch-signal` and
+`netbranch-relay` accounts. The agent runs as root to manage the network.
+Each new unit limits socket families to local UNIX, IPv4 and Netlink.
+Signal and Relay receive their listener and peer-authentication arguments
+from the generated profiles. A separate Ed25519 private key remains with
+Management. Only the public verifier is in the transport units.
+
+After the runtime check, [dns.py](native/dns.py) selects the PowerDNS 5.1
+repository, PostgreSQL backend, existing writable database and zone seeds.
+Supply a dedicated database and role on the shared writer and bind the
+site's `.254` address before activation. A site import uses the helper below.
+Use its actual site files instead of the [illustrations](../examples/installers/generated/README.md).
+
+```bash
+sudo /usr/bin/python3 -IB installers/native/dns.py enroll \
+  --config /root/central-preview/installer.toml --hosts /root/hosts.json --tsig /root/tsig.key
+```
+
+[edge.py](native/edge.py) builds the [pinned Caddy source](../third_party/caddy/source.toml)
+for automatic ZeroSSL management. Supply EAB values together if the account
+requires them. In existing-proxy mode the installer emits
+`/etc/netbranch/proxy.Caddyfile` and leaves external routing to the operator.
+No other program should already own the managed public listener.
+
+A fresh deployment refuses existing managed paths. If a service cannot
+start, run `sudo ./installers/install source-status --json` and inspect
+`journalctl` for the listed units. A failed activation can leave installed
+files and prerequisite services. Preserve the receipt, enrollment state and
+operator policy. Use a disposable guest for evaluation. Automated upgrades,
+recovery and v5 migrations are outside this preview.
+
+---
+
+## Existing packaged NetBranch 5.0 deployments
 
 Use a fresh **Ubuntu 26.04 LTS amd64** system with systemd and Python 3.11
 or newer. Debian 13 Trixie amd64 remains supported. Run the builder on a
