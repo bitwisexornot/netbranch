@@ -1,4 +1,4 @@
-// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.1
+// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -143,7 +143,11 @@ func TestKernel(t *testing.T) {
 		t.Fatal("attended renewal", err)
 	}
 	table, err = nft("", "-n", "list", "table", "ip", "netbranch_lease")
-	if err != nil || !strings.Contains(table, "meta skuid 1001") || !strings.Contains(table, "echo-request") {
+	// Numeric output keeps UID checks independent of the local user database.
+	// The same flag also renders ICMP echo-request as type 8 on Ubuntu 26.04.
+	const incoming = `iifname "netbranch6" ip saddr @live icmp type `
+	request := strings.Contains(table, incoming+"8 accept") || strings.Contains(table, incoming+"echo-request accept")
+	if err != nil || !strings.Contains(table, `oifname "netbranch6" meta skuid 1001 ip daddr @live accept`) || !request {
 		t.Fatal("missing attended UID gate", err, table)
 	}
 	c.uid = 0
