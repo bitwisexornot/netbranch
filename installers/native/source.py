@@ -489,12 +489,57 @@ def deploy(release, tx, role, installation, revision):
     return receipt
 
 
+def check_runtime(release, root, role):
+    # Validation must be local and side-effect free. A v5 binary rejects this
+    # action before any live file, registration, DNS or service is touched.
+    central = role == 'central'
+    program = 'netbranch-mesh' if central else 'netbranch-mesh-agent'
+    account = pwd.getpwnam(ACCOUNTS[program])
+    binary = release / 'rootfs' / LIB.relative_to('/') / program
+    profile = 'central.toml' if central else 'agent.toml'
+    cfg = tomllib.loads((root / ETC.relative_to('/') / profile).read_text())
+    with tempfile.TemporaryDirectory(dir=BUILD / 'work', prefix='preflight-') as tmp:
+        # Give the selected runtime a read-only view of the prepared inputs.
+        # Never let the check resolve paths against an existing installation.
+        folder = Path(tmp)
+        os.chown(folder, 0, account.pw_gid)
+        folder.chmod(0o710)
+        for key in ('pairing_file', 'invitation_file', 'transport_key_file'):
+            if key in cfg:
+                path = absolute(cfg[key])
+                target = folder / path.name
+                write(target, (root / path.relative_to('/')).read_bytes(), 0o400)
+                os.chown(target, account.pw_uid, account.pw_gid)
+                cfg[key] = str(target)
+        if 'state_dir' in cfg:
+            cfg['state_dir'] = str(folder / 'state')
+        candidate = folder / profile
+        write(candidate, toml(cfg), 0o640)
+        os.chown(candidate, 0, account.pw_gid)
+        args = ['check-v6', '--config'] if central else ['-action', 'check-v6', '-config']
+        proc = subprocess.run([binary, *args, candidate], cwd=folder, user=account.pw_uid,
+                              group=account.pw_gid, extra_groups=[], timeout=30,
+                              env={'PATH': '/usr/bin:/bin'}, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        check(proc.returncode == 0, f'{program} rejected check-v6. No deployment performed. Use stage.')
+
+
+def verify_caddy_cache(cfg):
+    if cfg.get('https_mode') != 'auto':
+        return
+    source = REPO / 'third_party/caddy'
+    lock = tomllib.loads((source / 'source.toml').read_text())
+    archive = source / lock['archive']
+    if os.path.lexists(archive):
+        check(archive.is_file() and not archive.is_symlink(), 'use a regular Caddy source ZIP')
+        subprocess.run([sys.executable, '-IB', HERE / 'edge.py', 'verify', '--archive', archive], check=True)
+    elif cfg['dependencies'] == 'offline':
+        raise ValueError(f'offline HTTPS requires {archive}')
+
+
 def activate(role, cfg, transaction):
     subprocess.run(['systemctl', 'daemon-reload'], check=True)
-    # v5.0 cannot consume the new format. Never accidentally start legacy daemons on it.
     if role == 'central':
-        subprocess.run(['runuser', '-u', 'netbranch-mesh', '--', LIB / 'netbranch-mesh',
-                        'check-v6', '--config', ETC / 'central.toml'], check=True)
         with tempfile.TemporaryDirectory(dir=transaction) as folder:
             settings = Path(folder) / 'installer.toml'
             write(settings, recipe(cfg))
@@ -505,9 +550,6 @@ def activate(role, cfg, transaction):
                     continue
                 subprocess.run([sys.executable, '-IB', HERE / (helper + '.py'), 'install',
                                 '--config', settings], check=True)
-    else:
-        subprocess.run([LIB / 'netbranch-mesh-agent', '-action', 'check-v6', '-config',
-                        ETC / 'agent.toml'], check=True)
     units = [binary + '.service' for binary in PROGRAMS[role]]
     try:
         subprocess.run(['systemctl', 'start', *units], check=True)
@@ -532,6 +574,7 @@ def install_sources(cfg, token, stage_only):
         check(cfg['dependencies'] == 'apt', 'offline PowerDNS is stage-only')
     revision = git('rev-parse', '--verify', 'HEAD')
     check(not git('status', '--porcelain', '--untracked-files=normal'), 'use a clean verified Git checkout')
+    verify_caddy_cache(cfg)
     check(Path(cfg['go_bin']).is_file(), 'missing pinned Go compiler, check go_bin')
     if cfg['dependencies'] == 'apt':
         subprocess.run(['apt-get', 'update'], check=True)
@@ -566,6 +609,7 @@ def install_sources(cfg, token, stage_only):
         (release_dir / 'metadata').chmod(0o755)
         if stage_only:
             return dict(state='staged', release=str(release_dir), transaction=str(tx))
+        check_runtime(release_dir, root, role)
         receipt = deploy(release_dir, root, role, deployment, revision)
     except BaseException:
         # This transaction was created exclusively by this run.
@@ -631,7 +675,10 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, KeyError, OSError, EOFError, subprocess.CalledProcessError) as exc:
+    except (ValueError, KeyError, OSError, EOFError, subprocess.SubprocessError) as exc:
+        if isinstance(exc, subprocess.TimeoutExpired):
+            print('Runtime validation timed out. No deployment performed.', file=sys.stderr)
+            sys.exit(5)
         if isinstance(exc, subprocess.CalledProcessError):
             print(f'Stopped at {Path(exc.cmd[0]).name}, exit {exc.returncode}. Check source-status before retrying.', file=sys.stderr)
             sys.exit(5)

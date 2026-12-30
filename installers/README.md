@@ -10,7 +10,10 @@ prerequisites. Do not run sudo from an unreviewed or shared writable tree.
 **Activation boundary.** The v5 runtime does not implement the v6 coordinator
 and agent entry points. Use `render`, `plan` and `stage` to review this
 change. A live `central` or `join` installation requires matching v6 binaries.
-It stops at a failed runtime check and records an inactive installation.
+The installer validates the staged binary using `check-v6` before it copies
+any application file to the host. A failed runtime check leaves no live
+configuration, enabled service or receipt. Build prerequisites and service
+accounts created during staging remain on the machine.
 The existing packaged workflow remains available below for deployed v5 hosts.
 
 ### 1. Choose the role
@@ -22,7 +25,7 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 | `render --config FILE --output DIR` | Use [commented examples](../examples/installers/README.md) as unattended inputs. Create a new private directory without changing live services. |
 | `plan --config FILE --json` | Show the selected components, addressing, expected ports, port availability, missing tools and available storage. No credentials are redeemed. |
 | `stage --config FILE` | Install prerequisites if selected, create service users, build the Git revision and verify modules. Stage the release and private transaction on disk without deploying them. |
-| `central --config FILE` or `join --config FILE` | Execute a fresh installation, verify the runtime contract, install selected integrations and start the corresponding services. Does not replace an existing installation. |
+| `central --config FILE` or `join --config FILE` | Verify the staged runtime contract, perform a fresh installation, install integrations and start the corresponding services. Does not replace an existing installation. |
 | `source-status` | Read the local receipt and inspect the current systemd units. A running unit alone does not demonstrate enrollment or reachability. |
 
 ### 2. Generate and inspect
@@ -51,7 +54,10 @@ Use a verified Go 1.26.10 or 1.26.12 installation accessible to the
 `nb-build` account. Set `go_bin` to its absolute executable path. Set
 `source_cache` to the root of a local Go file proxy for isolated builds
 and preinstall the system dependencies. An ordinary module cache typically
-exposes that mirror at `cache/download`. No public downloads are attempted
+exposes that mirror at `cache/download`. Offline managed HTTPS also needs
+`third_party/caddy/caddy-2.11.9.zip` beside its tracked lock file. Git ignores
+only this exact cache filename in that directory. Staging verifies its SHA-256,
+ZIP integrity and commit before proceeding. No public downloads are attempted
 for offline source staging. Public ACME issuance and APT-backed PowerDNS
 installation require separate network access.
 
@@ -98,7 +104,7 @@ No other program should already own the managed public listener.
 A fresh deployment refuses existing managed paths. If a service cannot
 start, run `sudo ./installers/install source-status --json` and inspect
 `journalctl` for the listed units. A failed activation can leave installed
-files and prerequisite services. Preserve the receipt, enrollment state and
+files and prerequisite services. The receipt records `activation-failed`. Preserve the receipt, enrollment state and
 operator policy. Use a disposable guest for evaluation. Automated upgrades,
 recovery and v5 migrations are outside this preview.
 

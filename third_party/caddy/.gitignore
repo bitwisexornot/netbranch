@@ -1,0 +1,3 @@
+# .gitignore|third_party/caddy/.gitignore|rev 4.0.0
+# Only the archive covered by source.toml may reside here as a local cache.
+/caddy-2.11.9.zip
