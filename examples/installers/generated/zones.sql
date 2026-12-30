@@ -13,9 +13,11 @@ SELECT * FROM (VALUES
 ('wave.lan','0.powerdns.wave.lan','CNAME','0.gateway.wave.lan'),
 ('wave.lan','0.resolver.wave.lan','A','172.16.0.253'),
 ('wave.lan','0.unbound.wave.lan','CNAME','0.resolver.wave.lan'),
+('wave.lan','0.postgresql.wave.lan','A','172.16.0.252'),
 ('wave.lan','42.gateway.wave.lan','A','172.16.42.254'),
-('wave.lan','42.unbound.wave.lan','CNAME','42.gateway.wave.lan'),
-('wave.lan','42.postgresql.wave.lan','A','172.16.42.1'),
+('wave.lan','42.resolver.wave.lan','A','172.16.42.253'),
+('wave.lan','42.unbound.wave.lan','CNAME','42.resolver.wave.lan'),
+('wave.lan','42.postgresql.wave.lan','A','172.16.42.252'),
 ('wave.lan','42.portal-cli.wave.lan','A','172.16.42.21'),
-('42.16.172.in-addr.arpa','1.42.16.172.in-addr.arpa','PTR','42.postgresql.wave.lan')
+('42.16.172.in-addr.arpa','252.42.16.172.in-addr.arpa','PTR','42.postgresql.wave.lan')
 ) AS desired(zone,owner,rr,answer);

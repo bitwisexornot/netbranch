@@ -135,6 +135,33 @@ CREATE TABLE IF NOT EXISTS netbranch_lan (
     key_digest text UNIQUE NOT NULL,
     reserved_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+CREATE TABLE IF NOT EXISTS netbranch_site_inventory (
+    site smallint PRIMARY KEY CHECK (site BETWEEN 0 AND 254),
+    key_digest text NOT NULL UNIQUE CHECK(key_digest ~ '^[a-f0-9]{64}$'),
+    hosts_sha256 text NOT NULL CHECK(hosts_sha256 ~ '^[a-f0-9]{64}$'),
+    enrolled_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE TABLE IF NOT EXISTS netbranch_site_host (
+    site smallint NOT NULL REFERENCES netbranch_site_inventory(site),
+    label text NOT NULL,
+    ipv4 inet NOT NULL UNIQUE,
+    fqdn text NOT NULL UNIQUE,
+    alias text NOT NULL,
+    alias_fqdn text NOT NULL,
+    PRIMARY KEY (site,label),
+    CHECK (family(ipv4)=4 AND masklen(ipv4)=32
+        AND ipv4 << ('172.16.'||site||'.0/24')::cidr
+        AND split_part(host(ipv4),'.',4)::int BETWEEN 2 AND 254
+        AND split_part(host(ipv4),'.',4)::int NOT BETWEEN 100 AND 199),
+    CHECK ((label='postgresql')=(ipv4=('172.16.'||site||'.252')::inet)
+       AND (label='resolver')=(ipv4=('172.16.'||site||'.253')::inet)
+       AND (label='gateway')=(ipv4=('172.16.'||site||'.254')::inet)),
+    CHECK (fqdn=site||'.'||label||'.wave.lan'),
+    CHECK (alias=CASE WHEN label='resolver' THEN 'unbound'
+        WHEN label='gateway' AND site<2 THEN 'powerdns' ELSE '' END),
+    CHECK (alias_fqdn=CASE WHEN alias='' THEN '' ELSE site||'.'||alias||'.wave.lan' END)
+);
+REVOKE ALL ON netbranch_site_host,netbranch_site_inventory FROM PUBLIC;
 INSERT INTO domains(name,type) VALUES """ + batch([(s, 'NATIVE') for s in names]) + """
 ON CONFLICT (name) DO NOTHING;
 CREATE TEMP TABLE desired(zone text, owner text, rr text, answer text) ON COMMIT DROP;
@@ -230,37 +257,69 @@ tsig_file = "{path}"
     print(f'Reserved site {n}, 172.16.{n}.0/24 and dhcp{n}.wave.lan in {lan}')
 
 
-def site_sql(doc, key, count):
+HOSTS_HEADER = '# hosts.tsv|hosts.tsv|rev 4.0.0'
+INFRA = {'postgresql': 252, 'resolver': 253, 'gateway': 254}
+
+
+def unique_object(pairs):
+    result = dict(pairs)
+    check(len(result) == len(pairs), 'duplicate host inventory field')
+    return result
+
+
+def host_rows(doc, count):
+    """Return canonical rows sorted by numerical IPv4 address, shared by SQL and the fallback."""
+    check(isinstance(doc, dict) and set(doc) == {'site', 'hosts'}, 'expected site and hosts inventory')
     n = doc['site']
     check(type(n) is int and 0 <= n < count, 'site is outside the configured range')
-    check(isinstance(doc['hosts'], dict) and bool(doc['hosts']), 'empty hosts map')
-    digest = key_digest(key)
-    forward, reverse = zones(n)
-    keyname = 'site-' + str(n) + '.wave.lan'
-    rows, ips = [], set()
-    for label, addr in sorted(doc['hosts'].items()):
-        check(re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label), 'invalid host label')
-        check(label not in ('ns', 'unbound', 'powerdns') and not re.fullmatch('dhcp[0-9]+', label),
+    check(isinstance(doc['hosts'], dict) and INFRA.keys() <= doc['hosts'].keys(),
+          'include postgresql .252, resolver .253 and gateway .254')
+    aliases = {'resolver': 'unbound'}
+    if n < 2:
+        aliases['gateway'] = 'powerdns'
+    records = {}
+    for label, addr in doc['hosts'].items():
+        check(isinstance(label, str) and re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label),
+              'invalid host label')
+        check(label not in ('ns', 'unbound', 'powerdns', 'localhost', 'localhost4', 'localhost6')
+              and not re.fullmatch('dhcp[0-9]+', label) and not label.startswith('lease-'),
               'reserved DNS infrastructure label')
         check(type(addr) is str, 'host address must be a dotted IPv4 string')
         ip = ipaddress.IPv4Address(addr)
         end = int(ip) & 255
-        check(str(ip).startswith(f'172.16.{n}.') and 0 < end <= 254 and not (100 <= end <= 199),
+        check(str(ip).startswith(f'172.16.{n}.') and 2 <= end <= 254 and not (100 <= end <= 199),
               'host outside static allocation')
-        check((label == 'gateway') == (end == 254), 'gateway must own .254')
-        check((label == 'resolver') == (n < 2 and end == 253), 'central resolver must own .253')
-        check(ip not in ips, 'duplicate host address')
-        ips.add(ip)
-        # Static names belong to the parent, which has no dynamic grant.
-        # D2 gets only its private DHCP child and corresponding reverse zone.
-        fqdn = f'{n}.{label}.wave.lan'
-        rows.extend([('wave.lan', fqdn, 'A', str(ip)), (reverse, ip.reverse_pointer, 'PTR', fqdn)])
-    # Give each service a name without assigning another address or PTR.
-    # A partial host import must not publish an alias with an absent target.
-    aliases = {'unbound': 'resolver', 'powerdns': 'gateway'} if n < 2 else {'unbound': 'gateway'}
-    for alias, target in aliases.items():
-        if target in doc['hosts']:
-            rows.append(('wave.lan', f'{n}.{alias}.wave.lan', 'CNAME', f'{n}.{target}.wave.lan'))
+        check(INFRA.get(label, end) == end, 'postgresql must own .252, resolver .253 and gateway .254')
+        check(ip not in records, 'duplicate host address')
+        alias = aliases.get(label, '')
+        records[ip] = (str(ip), f'{n}.{label}.wave.lan', label,
+                       f'{n}.{alias}.wave.lan' if alias else '', alias)
+    return [records[ip] for ip in sorted(records)]
+
+
+def hosts_tsv(entries):
+    lines = [HOSTS_HEADER]
+    for addr, fqdn, short, alias_fqdn, alias in entries:
+        fields = [addr, fqdn, short]
+        if alias:
+            fields.extend((alias_fqdn, alias))
+        lines.append(chr(9).join(fields))
+    return chr(10).join(lines) + chr(10)
+
+
+def site_sql(doc, key, count):
+    entries = host_rows(doc, count)
+    n = doc['site']
+    digest = key_digest(key)
+    inventory_digest = hashlib.sha256(hosts_tsv(entries).encode()).hexdigest()
+    forward, reverse = zones(n)
+    keyname = 'site-' + str(n) + '.wave.lan'
+    rows = []
+    for addr, fqdn, label, alias_fqdn, alias in entries:
+        rows.extend([('wave.lan', fqdn, 'A', addr),
+                     (reverse, ipaddress.IPv4Address(addr).reverse_pointer, 'PTR', fqdn)])
+        if alias:
+            rows.append(('wave.lan', alias_fqdn, 'CNAME', fqdn))
     metadata = []
     for name in (forward, reverse):
         metadata += [(name, 'TSIG-ALLOW-DNSUPDATE', keyname),
@@ -285,6 +344,24 @@ IF EXISTS(SELECT 1 FROM tsigkeys WHERE name='{keyname}' AND
  (algorithm<>'hmac-sha256' OR secret<>'{key}'))
 THEN RAISE EXCEPTION 'refusing implicit TSIG rotation'; END IF;
 END $$;
+CREATE TEMP TABLE inventory(address inet,fqdn text,label text,alias_fqdn text,alias text) ON COMMIT DROP;
+INSERT INTO inventory VALUES {batch(entries)};
+DO $$ BEGIN
+IF EXISTS(SELECT FROM netbranch_site_inventory WHERE site={n}) THEN
+    IF NOT EXISTS(SELECT FROM netbranch_site_inventory WHERE site={n} AND key_digest='{digest}'
+          AND hosts_sha256='{inventory_digest}')
+       OR EXISTS(SELECT FROM inventory i FULL JOIN
+           (SELECT * FROM netbranch_site_host WHERE site={n}) h ON h.label=i.label
+           WHERE ROW(i.address,i.fqdn,i.label,i.alias_fqdn,i.alias)
+              IS DISTINCT FROM ROW(h.ipv4,h.fqdn,h.label,h.alias_fqdn,h.alias))
+    THEN RAISE EXCEPTION 'inventory differs from committed site, reconcile before retry'; END IF;
+ELSE
+    INSERT INTO netbranch_site_inventory(site,key_digest,hosts_sha256)
+        VALUES({n},'{digest}','{inventory_digest}');
+    INSERT INTO netbranch_site_host(site,ipv4,fqdn,label,alias_fqdn,alias)
+        SELECT {n},address,fqdn,label,alias_fqdn,alias FROM inventory;
+END IF;
+END $$;
 INSERT INTO tsigkeys(name,algorithm,secret) SELECT '{keyname}','hmac-sha256','{key}'
 WHERE NOT EXISTS(SELECT FROM tsigkeys WHERE name='{keyname}');
 DELETE FROM domainmetadata WHERE domain_id IN (SELECT id FROM domains WHERE name IN ('{forward}','{reverse}'))
@@ -304,6 +381,83 @@ SELECT d.id,h.owner,h.rr,h.answer,60,true FROM hosts h JOIN domains d ON d.name=
 WHERE NOT EXISTS(SELECT FROM records r WHERE r.domain_id=d.id AND r.name=h.owner AND r.type=h.rr);
 COMMIT;
 """
+
+
+def export_sql(site, count):
+    check(type(site) is int and 0 <= site < count, 'choose a configured site number')
+    # One snapshot of the inventory and PowerDNS. A missing, duplicated or
+    # conflicting record cannot produce a trusted fallback file.
+    return BEGIN + f"""
+WITH inventory AS (SELECT * FROM netbranch_site_host WHERE site={site}),
+desired(zone,name,rr,answer) AS (
+ SELECT 'wave.lan',fqdn,'A',host(ipv4) FROM inventory
+ UNION ALL SELECT '{site}.16.172.in-addr.arpa',
+   split_part(host(ipv4),'.',4)||'.{site}.16.172.in-addr.arpa','PTR',fqdn FROM inventory
+ UNION ALL SELECT 'wave.lan',alias_fqdn,'CNAME',fqdn FROM inventory WHERE alias<>''
+), inconsistent AS (
+ SELECT d.name FROM desired d LEFT JOIN domains z ON z.name=d.zone
+ LEFT JOIN records r ON r.domain_id=z.id AND r.name=d.name
+ AND (r.type=d.rr OR r.type='CNAME' OR d.rr='CNAME')
+ GROUP BY d.zone,d.name,d.rr,d.answer
+ HAVING count(r.id)<>1 OR count(r.id) FILTER (WHERE r.type=d.rr AND r.content=d.answer)<>1
+)
+SELECT json_build_object('digest',s.hosts_sha256,'entries',json_agg(
+  json_build_array(host(i.ipv4),i.fqdn,i.label,i.alias_fqdn,i.alias) ORDER BY i.ipv4))
+FROM inventory i JOIN netbranch_site_inventory s ON i.site=s.site
+WHERE NOT EXISTS(SELECT FROM inconsistent) GROUP BY s.hosts_sha256;
+COMMIT;
+"""
+
+
+def verified_hosts(text, site, count):
+    check(text, 'site is not enrolled or authoritative DNS differs from its inventory')
+    record = json.loads(text, object_pairs_hook=unique_object)
+    entries = [tuple(row) for row in record['entries']]
+    doc = dict(site=site, hosts={row[2]: row[0] for row in entries})
+    check(entries == host_rows(doc, count), 'invalid database hostname inventory')
+    body = hosts_tsv(entries)
+    check(hashlib.sha256(body.encode()).hexdigest() == record['digest'], 'hostname inventory digest mismatch')
+    return body
+
+
+def publish_hosts(output, body):
+    check(output and output.is_absolute() and output.suffix == '.tsv' and output.resolve() == output,
+          'use a canonical absolute .tsv output path')
+    directory = output.parent.stat()
+    check(directory.st_uid == 0 and not directory.st_mode & 0o022, 'use a protected root-owned output directory')
+    if os.path.lexists(output):
+        info = output.lstat()
+        check(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_nlink == 1
+              and stat.S_IMODE(info.st_mode) == 0o600 and info.st_size == len(body.encode())
+              and output.read_bytes() == body.encode(), 'existing export differs, choose a fresh output path')
+        return
+    with tempfile.NamedTemporaryFile(dir=output.parent) as temp:
+        os.fchmod(temp.fileno(), 0o600)
+        temp.write(body.encode())
+        temp.flush()
+        os.fsync(temp.fileno())
+        os.link(temp.name, output)
+    fd = os.open(output.parent, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def export_hosts(c, tmp, site, output):
+    reply = psql(c, export_sql(site, c['dns_site_count']), tmp)
+    body = verified_hosts(reply, site, c['dns_site_count'])
+    publish_hosts(output, body)
+    print(f"Site {site} host inventory: {output}, SHA256 {hashlib.sha256(body.encode()).hexdigest()}")
+
+
+def read_hosts(path):
+    check(path.is_absolute() and path.resolve(strict=True) == path, 'use a canonical hosts.json path')
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        check(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_nlink == 1 and
+              not info.st_mode & 0o022 and info.st_size <= 65536, 'unsafe returned inventory file')
+        return json.load(stream, object_pairs_hook=unique_object)
 
 
 def stage(root, c):
@@ -470,16 +624,17 @@ output = "{folder}"
               'handoff does not match this request')
         args.hosts, args.tsig = folder / 'hosts.json', folder / 'tsig.key'
         expected = tomllib.loads((folder / 'lan.toml').read_text())['site']
-        check(json.loads(args.hosts.read_text())['site'] == expected, 'returned site number changed')
+        args.expected = expected
 
 
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['render', 'install', 'reserve', 'enroll'])
+    parser.add_argument('action', choices=['render', 'install', 'reserve', 'enroll', 'export'])
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--root', type=Path)
     parser.add_argument('--request', type=Path)
+    parser.add_argument('--site', type=int)
     parser.add_argument('--non-interactive', action='store_true')
     parser.add_argument('--label')
     parser.add_argument('--interface')
@@ -502,6 +657,7 @@ def main():
         stage(args.root, c)
         return
     check(os.geteuid() == 0, 'use sudo for activation')
+    check((args.action == 'export') == (args.site is not None), 'only export requires --site')
     if args.request:
         request_options(args)
     check(c['pg_password'], 'supply credentials for the existing shared database writer')
@@ -509,13 +665,20 @@ def main():
         tmp = Path(folder)
         if args.action == 'install':
             install(c, tmp)
+        elif args.action == 'export':
+            check(not any((args.hosts, args.tsig, args.label, args.interface, args.root, args.request)),
+                  'export only needs --site, --config and --output')
+            export_hosts(c, tmp, args.site, args.output)
         elif args.action == 'reserve':
             reserve(c, tmp, args.output, args.label, args.interface)
         else:
             check(args.hosts and args.tsig, 'provide --hosts and --tsig')
             check(args.tsig.stat().st_mode & 0o077 == 0, 'use mode 0600 on the TSIG transfer')
-            sql = site_sql(json.loads(args.hosts.read_text()), args.tsig.read_text().strip(), c['dns_site_count'])
+            doc = read_hosts(args.hosts)
+            check(not args.request or doc['site'] == args.expected, 'returned site number changed')
+            sql = site_sql(doc, args.tsig.read_text().strip(), c['dns_site_count'])
             psql(c, sql, tmp)
+            export_hosts(c, tmp, doc['site'], args.hosts.parent / 'hosts.tsv')
 
 
 if __name__ == '__main__':

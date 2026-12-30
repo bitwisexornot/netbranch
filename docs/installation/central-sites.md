@@ -9,7 +9,9 @@ The source installer targets Ubuntu 26.04. It stages releases under `/netbranch-
 | --- | --- |
 | Central management | Sites 0 and 1 |
 | Branches | Sites 2 through 254 |
-| LAN | `172.16.N.0/24` with interface .254 and DHCP .100 through .199 |
+| LAN | `172.16.N.0/24` with gateway .254 and DHCP .100 through .199 |
+| PostgreSQL | `N.postgresql.wave.lan`, IPv4 .252 at every site |
+| Unbound | `N.resolver.wave.lan`, IPv4 .253 at every site |
 | DNS | PowerDNS Authoritative on both central .254 addresses, with one PostgreSQL writer |
 | Static service names | `N.SERVICE.wave.lan.` under the operator-managed parent |
 | Dynamic update zones | `dhcpN.wave.lan.` and `N.16.172.in-addr.arpa.` |
@@ -23,7 +25,20 @@ The leftmost DNS label is the decimal site number. For example,
 `42.portal-cli.wave.lan.` is a static A record in `wave.lan.`. Its PTR
 contains that exact name. The authoritative servers are `0.ns.wave.lan.`
 and `1.ns.wave.lan.`. Reserve `ns` and every `dhcp` plus decimal number
-label for infrastructure.
+label for infrastructure. The installer also reserves `unbound` and
+`powerdns` and derives the service aliases from canonical records in
+`hosts.json`. Each interface keeps exactly one PTR.
+
+| Service | Central sites 0 and 1 | Branches 2 through 254 |
+| --- | --- | --- |
+| `N.unbound.wave.lan` | CNAME to `N.resolver.wave.lan`, IPv4 .253 | CNAME to `N.resolver.wave.lan`, IPv4 .253 |
+| `N.powerdns.wave.lan` | CNAME to `N.gateway.wave.lan`, IPv4 .254 | Absent. The central authorities serve the branch. |
+
+Static service MAC reservations belong in the gateway's LAN configuration.
+Return its generated address inventory to the coordinator. Leave the MAC
+list and service aliases out of `hosts.json`. PowerDNS publishes names
+for the actual addresses. Kea keeps fixed reservations distinct from the
+dynamic pool and its signed lease registrations.
 
 Kea at site 42 prefixes lease names with `42.lease` and uses the qualifying
 suffix `dhcp42.wave.lan.`. An example owner is
@@ -68,6 +83,63 @@ grants permission to modify those zones.
 Full activation requires the new Management and agent daemons. Until they
 are available, restrict testing to the renderer and disposable test clusters.
 Do not point these examples at an existing production database.
+
+### Database identity and name resolution before DNS starts
+
+The local static address `172.16.N.252` names the PostgreSQL host at site
+N. It never by itself proves that this instance is the current writable
+primary. Both central authorities require one stable `pg_host` endpoint,
+backed by the existing HA writer service, not two independent databases.
+
+Resolve that name **before** starting PowerDNS or relying on a generated
+site export. An independent bootstrap resolver is sufficient. With a fixed
+HA virtual IPv4 address, the host administrator can instead provision a
+separate line in `/etc/hosts` on both authorities. Keep it outside any
+generated site block. For example, if the approved HA service owns
+`192.0.2.20` and its TLS certificate covers `pg-writer.internal`, the
+illustrative mapping is as follows.
+
+```text
+192.0.2.20 pg-writer.internal
+```
+
+Replace that documentation address with the actual virtual address.
+Verify with `getent ahostsv4 pg-writer.internal`. The name must follow
+the fenced writer even after promotion. Do not pin a moving endpoint to
+an individual server. Leave hostname verification enabled and make the
+CA bundle readable by the `pdns` account.
+
+1. The database administrator provisions a dedicated PostgreSQL 17
+   database named `netbranch_dns` and a separate service login with the
+   same name, on the existing HA service. Use a non-superuser with no
+   cluster management privileges. The current initializer creates the
+   vendor tables, indexes, metadata tables and temporary relations. Give
+   it ownership only in this dedicated database. It needs authority to
+   create objects in the chosen schema, create temporary tables and
+   read and write those objects. Keep this role separate from WAVE users,
+   the Management writer, migration owners and peer identities.
+2. Configure SCRAM for the login, require TLS and restrict access to
+   approved central hosts in PostgreSQL's host authentication rules.
+   Provision its secret through the site's protected administrative
+   process. Do not include a password in a shell command or SQL example.
+   Review database audit logging for statements containing TSIG material.
+3. Configure `pg_host`, `pg_port`, `pg_database`, `pg_user`, `pg_password`
+   and `pg_ca` in the same root-owned 0600 central recipe on both
+   nodes. The installer can prompt for missing values. The existing
+   [DNS helper](../../installers/native/dns.py) uses the `psql` client and
+   libpq with a temporary 0600 passfile, `sslmode=verify-full`,
+   `target_session_attrs=read-write` and a five-second connection timeout.
+   It passes SQL on standard input. The password is absent from command
+   arguments and environment variables. The PowerDNS `gpgsql` driver
+   reads its copy from `/etc/powerdns/pdns-netbranch.conf`, mode 0640,
+   owner `root:pdns`, and uses the same writer and TLS parameters.
+4. Seed the schema from the matching PowerDNS package on the primary.
+   On recovery, inspect existing reservations and DNS records before
+   re-enrolling. An earlier assignment of .1 to PostgreSQL or .254 to
+   branch Unbound requires a planned database and host cutover. Reissue
+   affected static records, update client resolver settings and test both
+   authorities before retiring the old addresses. Do not merge old and
+   new address conventions in a running site.
 
 ## Reserve a branch
 
@@ -117,7 +189,7 @@ beside the original key. Do not import unknown inventory.
 sudo python3 -IB installers/native/dns.py enroll \
     --config /root/central.toml --hosts /root/cedar/hosts.json --tsig /root/cedar/tsig.key
 dig -4 @172.16.0.254 2.postgresql.wave.lan A +norecurse
-dig -4 @172.16.1.254 -x 172.16.2.1 +norecurse
+dig -4 @172.16.1.254 -x 172.16.2.252 +norecurse
 ```
 
 Substitute the assigned number for 2. Both authorities must agree.
@@ -130,3 +202,61 @@ The installer refuses implicit key replacement and conflicting A/PTR rows.
 Keep working DNS during diagnosis, preserve the reservation and restore
 the original key before retrying. A changed key requires an explicit,
 coordinated rotation.
+
+## Export the fallback inventory
+
+Return one [hosts.json](../../examples/installers/generated/hosts.json)
+with a decimal site number and one object mapping static labels to IPv4
+addresses. Include `postgresql` .252, `resolver` .253 and `gateway` .254
+at every site. Additional labels must begin with a lowercase letter and
+use 2–63 ASCII letters, digits or hyphens with an alphanumeric last
+character. Localhost, infrastructure aliases and DHCP lease names are
+reserved. Additional services can occupy .2–.99 or .200–.251.
+Only the gateway's DHCP configuration consumes service MAC addresses.
+
+On enrollment the central writer serializes site changes under a
+transaction lock. It validates the returned site and key and commits the
+following records together.
+
+| Table | Contents |
+| --- | --- |
+| `netbranch_lan` | Prior branch reservation and key binding. Central sites have fixed numbers. |
+| `netbranch_site_inventory` | Site number, unique key digest, SHA-256 of the normalized fallback file and enrollment time. |
+| `netbranch_site_host` | One row per address with immutable label, IPv4 address, canonical FQDN and optional service alias. |
+| PowerDNS `records`, `tsigkeys` and `domainmetadata` | Matching A and PTR records, CNAMEs, per-site keys and scoped update permissions. |
+
+Replaying the same input preserves the inventory. Different key material,
+altered addresses, missing or added hosts or conflicting records stop the
+transaction. Review the original manifest and prepare an explicit migration
+for an intentional inventory change. Never delete an enrollment to make an
+unreviewed update succeed.
+
+After commit the installer reads a consistent writer snapshot. It compares
+the expected authoritative record set, validates the canonical names and
+aliases and verifies the inventory digest before creating
+[hosts.tsv](../../examples/installers/generated/hosts.tsv) beside the
+returned file. The root-owned export uses mode 0600 and an atomic file
+publication. If writing fails after commit, recover it with the following
+command. A matching existing file is safe to reuse. A different file
+requires a new path.
+
+```bash
+sudo ./installers/native/netbranch-install/netbranch-install export-hosts \
+  --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv
+sudo sha256sum /root/cedar/hosts.tsv
+```
+
+The dispatcher supports the same `export-hosts` arguments. Transfer only
+this site's file through the approved private channel. Confirm the printed
+SHA-256 at the destination, revalidate against the destination's reviewed
+LAN inventory and let that host's installer manage its own `/etc/hosts`
+section. Keep unrelated lines, including a separately managed stable writer
+alias, outside that section. NetBranch never modifies a remote hosts file.
+
+Use UTF-8, a first line of `# hosts.tsv|hosts.tsv|rev 4.0.0`, line-feed
+terminators and literal tabs. Each remaining line has IPv4, canonical
+FQDN without a trailing dot and short name, followed for service aliases
+by alias FQDN and alias short name. Numeric IPv4 sorting, exactly one row
+per address and the final newline are part of the digest. Nameserver glue,
+lease names and dynamic addresses are intentionally absent. Short names
+are local to one site. Never combine fallback files from multiple sites.

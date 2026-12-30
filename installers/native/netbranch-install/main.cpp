@@ -290,13 +290,13 @@ int helper(const std::string& file,Args args,bool quiet=false){
 }
 
 struct Options {
-    std::string action, role;
+    std::string action, role, site_number;
     fs::path config,output,request;
     bool interactive=isatty(STDIN_FILENO),json=false;
 
     Options(int argc,char** argv): action(argv[1]) {
         const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
-            "source-status","reserve-site","enroll-site"};
+            "source-status","reserve-site","enroll-site","export-hosts"};
         require(actions.contains(action),"unknown action, see --help");
         std::set<std::string> seen;
         for(int i=2;i<argc;i++){
@@ -310,19 +310,22 @@ struct Options {
             else if(key=="--role")role=value;
             else if(key=="--output")output=value;
             else if(key=="--request")request=value;
+            else if(key=="--site")site_number=value;
             else throw std::invalid_argument("unknown argument");
         }
         if(action=="central"||action=="join"){
             require(role.empty()||role==action,"role and action disagree");
             role=action;
         }
-        require((action=="render")==!output.empty(),"only render uses --output");
-        if(!output.empty())require(output.is_absolute(),"use an absolute render destination");
-        require(site()==!request.empty(),"site commands require a separate --request file");
+        bool exporting=action=="export-hosts";
+        require(exporting==!site_number.empty(),"export-hosts requires --site 0 through 254");
+        require((action=="render"||exporting)==!output.empty(),"render and export-hosts require --output");
+        if(!output.empty())require(output.is_absolute(),"use an absolute destination");
+        require((site()&&!exporting)==!request.empty(),"reserve-site and enroll-site require --request");
         if(site()){
             require(role.empty()||role=="central","site commands require a central recipe");
             role="central";
-            verify_path(request,true);
+            if(!exporting)verify_path(request,true);
             require(!json,"site administration returns a human-readable receipt");
         }
         require((action!="source-status")==!config.empty(),"choose --config /absolute/file.toml for this action");
@@ -330,7 +333,7 @@ struct Options {
         if(action!="plan"&&action!="render")require(geteuid()==0,"use sudo for this operation");
     }
 
-    bool site()const{return action=="reserve-site"||action=="enroll-site";}
+    bool site()const{return action=="reserve-site"||action=="enroll-site"||action=="export-hosts";}
 };
 
 int run(const Options& opts) {
@@ -357,6 +360,11 @@ int run(const Options& opts) {
     write_private(recipe,settings.serialize());
 
     if(opts.site()){
+        if(opts.action=="export-hosts"){
+            require(opts.output!=dest,"keep the central recipe and host export separate");
+            return helper("dns.py",{"export","--config",recipe.string(),"--site",opts.site_number,
+                                    "--output",opts.output.string()});
+        }
         Args args{opts.action=="reserve-site"?"reserve":"enroll","--config",recipe.string(),"--request",opts.request.string()};
         require(dest!=opts.request,"keep site and central settings separate");
         if(!opts.interactive) args.emplace_back("--non-interactive");
@@ -403,6 +411,7 @@ int main(int argc,char** argv) {
             "  configure-source --role central|join --config /root/recipe.toml\n"
             "  plan|stage|central|join --config /root/recipe.toml\n"
             "  render --config /root/recipe.toml --output /root/new-directory\n"
+            "  export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv\n"
             "  reserve-site|enroll-site --config /root/central.toml --request /root/cedar.toml\n"
             "  source-status\n"
             "Use --non-interactive to require file inputs. --json applies to source commands.\n";

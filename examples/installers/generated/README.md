@@ -20,6 +20,7 @@ during rendering, staging and deployment. Inspect the actual output of
 | [zones.sql](zones.sql) | Read-only sample rows. Use the DNS helper to generate the complete seed transaction. |
 | [request.json](request.json), [lan.toml](lan.toml) | Central reservation metadata and generated site assignment. Reuse the original directory to resume a reservation. |
 | [hosts.json](hosts.json), [tsig.key](tsig.key) | Independent site import sample and a public, predictable fixture. Use a real site export for deployment. |
+| [hosts.tsv](hosts.tsv) | Sorted, verified [site fallback](../../../docs/installation/central-sites.md#export-the-fallback-inventory) from the central PostgreSQL inventory. Deliver only to the selected site. |
 | [manifest.json](manifest.json), [receipt.json](receipt.json) | Release digest inventory and local transaction status. Illustrative abbreviated file lists. |
 
 The public key shown in the TOML examples and the example TSIG text have no

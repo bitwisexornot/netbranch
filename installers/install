@@ -368,7 +368,7 @@ def execute(cfg, phase):
 
 def main():
     # Retain the standalone v5 dispatcher for previously packaged deployments.
-    site_actions = {"reserve-site": "reserve", "enroll-site": "enroll"}
+    site_actions = {"reserve-site": "reserve", "enroll-site": "enroll", "export-hosts": "export"}
     if len(sys.argv) > 1 and sys.argv[1] in site_actions:
         require(os.geteuid() == 0 or sys.argv[2:] in (["-h"], ["--help"]), "use sudo for site administration")
         dns = Path(__file__).resolve().parent / "native/dns.py"

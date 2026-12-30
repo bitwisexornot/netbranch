@@ -166,6 +166,15 @@ to that directory before enrollment.
 sudo ./netbranch-install enroll-site --config /root/central.toml --request /root/cedar.toml
 ```
 
+Enrollment writes a verified per-site `hosts.tsv` beside the returned
+inventory. Use [the database and fallback guide](../../../docs/installation/central-sites.md)
+to prepare the dedicated PostgreSQL writer and confirm the exported names.
+To recover an export, substitute the assigned site number and a new path.
+
+```bash
+sudo ./netbranch-install export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv
+```
+
 ## Implementation and tests
 
 | Component | Responsibility |

@@ -8,6 +8,7 @@ updates, and HA failover require separate qualification.
 """
 import argparse
 import functools
+import json
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -52,9 +53,9 @@ ASSERT (SELECT count(*) FROM domainmetadata WHERE kind='TSIG-ALLOW-DNSUPDATE'
         AND content='site-42.wave.lan')=2;
 ASSERT (SELECT count(*) FROM records r JOIN domains d ON r.domain_id=d.id
  WHERE r.name='42.waveaudio.wave.lan' AND r.type='A' AND d.name='wave.lan')=1;
-ASSERT (SELECT count(*) FROM records)=2565;
+ASSERT (SELECT count(*) FROM records)=2567;
 ASSERT (SELECT count(*) FROM records WHERE name='42.unbound.wave.lan' AND type='CNAME'
-        AND content='42.gateway.wave.lan')=1;
+        AND content='42.resolver.wave.lan')=1;
 ASSERT NOT EXISTS(SELECT FROM records WHERE name='42.powerdns.wave.lan');
 ASSERT (SELECT count(*) FROM records WHERE name='254.42.16.172.in-addr.arpa' AND type='PTR')=1;
 ASSERT (SELECT count(*) FROM records WHERE name='23.42.16.172.in-addr.arpa' AND type='PTR'
@@ -94,12 +95,26 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     """)
     print("PASS 512 zones, 2558 seed records, repeat seed preserves SOA serial", flush=True)
     key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
-    site = dict(site=42, hosts={"gateway": "172.16.42.254", "postgresql": "172.16.42.1", "waveaudio": "172.16.42.23"})
+    def inventory(n):
+        return dict(site=n, hosts={"gateway": f"172.16.{n}.254", "resolver": f"172.16.{n}.253",
+                                   "postgresql": f"172.16.{n}.252"})
+    site = inventory(42)
+    site["hosts"]["waveaudio"] = "172.16.42.23"
     update = dns.site_sql(site, key, 255)
     execute(update)
     execute(update)
     execute(CHECK_ROWS)
-    print("PASS repeat enrollment, one TSIG identity, six metadata rows, three A and PTR pairs", flush=True)
+    def export(n):
+        return dns.verified_hosts(execute(dns.export_sql(n, 255)), n, 255)
+    text = export(42)
+    assert text.splitlines() == [dns.HOSTS_HEADER,
+        "172.16.42.23\t42.waveaudio.wave.lan\twaveaudio",
+        "172.16.42.252\t42.postgresql.wave.lan\tpostgresql",
+        "172.16.42.253\t42.resolver.wave.lan\tresolver\t42.unbound.wave.lan\tunbound",
+        "172.16.42.254\t42.gateway.wave.lan\tgateway"]
+    execute("DO $$ BEGIN ASSERT (SELECT count(*) FROM netbranch_site_host WHERE site=42)=4; END $$;")
+    assert not execute(dns.export_sql(43,255))
+    print("PASS inventory, site fallback export, replay, TSIG, six grants, four A and PTR pairs", flush=True)
 
     def reject(label, sql):
         print(f"Expect a PostgreSQL rejection for {label}", flush=True)
@@ -112,7 +127,8 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
             raise AssertionError(f"unexpected SQL acceptance for {label}")
 
     other = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
-    bad_site = dict(site=42, hosts={"waveaudio": "172.16.42.24"})
+    bad_site = inventory(42)
+    bad_site["hosts"]["waveaudio"] = "172.16.42.24"
     for label, sql in (("TSIG replacement", dns.site_sql(site, other, 255)),
                        ("conflicting A", dns.site_sql(bad_site, key, 255))):
         reject(label, sql)
@@ -120,10 +136,12 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         execute(update)  # The original TSIG and records still match.
         print(f"PASS transaction rollback on {label}", flush=True)
 
-    reject("reused TSIG key", dns.site_sql(dict(site=43, hosts={"gateway": "172.16.43.254"}), key, 255))
-    for label in ("ns", "dhcp42", "dhcp43", "unbound", "powerdns", "resolver", "gateway"):
+    reject("reused TSIG key", dns.site_sql(inventory(43), key, 255))
+    for label in ("ns", "dhcp42", "dhcp43", "unbound", "powerdns", "resolver", "gateway", "0test", "a", "localhost"):
         try:
-            dns.site_sql(dict(site=42, hosts={label: "172.16.42.33"}), key, 255)
+            bad = inventory(42)
+            bad["hosts"][label] = "172.16.42.33"
+            dns.site_sql(bad, key, 255)
         except ValueError:
             pass
         else:
@@ -138,7 +156,34 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         execute(f"DELETE FROM domainmetadata WHERE content='{foreign_key}';")
         execute(CHECK_ROWS)
     print("PASS site-first static records, dedicated dynamic grants, reservation labels and isolation", flush=True)
-    central = dict(site=0, hosts={"gateway": "172.16.0.254", "resolver": "172.16.0.253"})
+    reject("incomplete replay", dns.site_sql(inventory(42), key, 255))
+    for bad in (dict(site=42,hosts={"gateway":"172.16.42.254"}),
+                dict(site=42,hosts={**site["hosts"],"postgresql":"172.16.42.1"}),
+                dict(site=42,hosts={**site["hosts"],"outside":"172.16.42.1"}),
+                dict(site=42,hosts={**site["hosts"],"resolver":"172.16.42.251"})):
+        try:
+            dns.site_sql(bad,key,255)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("accepted invalid fixed infrastructure assignment")
+    try:
+        json.loads('{"site":42,"site":3}', object_pairs_hook=dns.unique_object)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted duplicate site")
+    execute("UPDATE netbranch_site_inventory SET hosts_sha256=repeat('0',64) WHERE site=42;")
+    try:
+        export(42)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("published inventory despite a corrupt manifest")
+    execute("UPDATE netbranch_site_inventory SET hosts_sha256=encode(sha256(convert_to('"+text+"','UTF8')),'hex') WHERE site=42;")
+    assert export(42)==text
+    print("PASS immutable snapshot, missing names, fixed addresses, duplicate input and digest refusal", flush=True)
+    central = inventory(0)
     central_update = dns.site_sql(central, other, 255)
     execute(central_update)
     execute(central_update)
@@ -150,7 +195,9 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     ASSERT (SELECT count(*) FROM records WHERE name='253.0.16.172.in-addr.arpa' AND type='PTR')=1;
     END $$;
     """)
+    assert "172.16.0.254\t0.gateway.wave.lan\tgateway\t0.powerdns.wave.lan\tpowerdns" in export(0)
     execute("UPDATE records SET content='0.gateway.wave.lan' WHERE name='0.unbound.wave.lan';")
+    assert not execute(dns.export_sql(0,255))
     reject("conflicting service alias", central_update)
     execute("UPDATE records SET content='0.resolver.wave.lan' WHERE name='0.unbound.wave.lan';")
     print("PASS central and branch Unbound aliases, central PowerDNS, one canonical PTR and replay", flush=True)
@@ -162,7 +209,7 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     assert execute(second) == "3"
     reject("changed reservation key", dns.reserve_sql("oak", keys[2], 255))
     reject("exhausted site pool", dns.reserve_sql("maple", keys[2], 4))
-    reserved = dict(site=2, hosts={"gateway": "172.16.2.254"})
+    reserved = inventory(2)
     reject("wrong enrollment key", dns.site_sql(reserved, keys[2], 255))
     assert execute(first) == "2" and execute(second) == "3"
     execute(dns.site_sql(reserved, keys[0], 255))
