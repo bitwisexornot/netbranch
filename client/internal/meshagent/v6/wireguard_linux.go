@@ -182,6 +182,9 @@ func (c config) link() (netlink.Link, error) {
 }
 
 func (c config) withdraw() error {
+	if c.dns != nil {
+		c.dns.clear()
+	}
 	if c.ready != nil {
 		c.ready.Store(false)
 	}
@@ -213,26 +216,9 @@ func (c config) apply(s *state, l *wire.Lease) error {
 	if err != nil {
 		return err
 	}
-	routes, err := netlink.RouteList(nil, netlink.FAMILY_V4)
+	routes, err := c.checkRoutes(link)
 	if err != nil {
-		return fmt.Errorf("%w (IPv4 inventory)", errDevice)
-	}
-	for _, r := range routes {
-		if link != nil && r.LinkIndex == link.Attrs().Index || r.Dst == nil {
-			continue
-		}
-		bits, _ := r.Dst.Mask.Size()
-		if bits == 0 {
-			continue
-		}
-		dst, err := netip.ParsePrefix(r.Dst.String())
-		if err != nil || pool.Overlaps(dst) {
-			name := fmt.Sprintf("ifindex %d", r.LinkIndex)
-			if other, e := netlink.LinkByIndex(r.LinkIndex); e == nil {
-				name = other.Attrs().Name
-			}
-			return fmt.Errorf("Private conflicts with IPv4 route %s on %s", r.Dst, name)
-		}
+		return err
 	}
 	own := 0
 	if link != nil {
@@ -262,6 +248,9 @@ func (c config) apply(s *state, l *wire.Lease) error {
 	if c.ready != nil {
 		c.ready.Store(false)
 	}
+	if c.dns != nil {
+		c.dns.clear()
+	}
 	if guard(nil, false, plan) != nil {
 		return fmt.Errorf("%w (initial firewall)", errDevice)
 	}
@@ -284,15 +273,8 @@ func (c config) apply(s *state, l *wire.Lease) error {
 			return fmt.Errorf("%w (IPv4 assignment)", errDevice)
 		}
 	}
-	// Constrain only our own interface. IPv6 may also be compiled out
-	// or disabled system-wide, in which case the knob is absent.
-	disable := "/proc/sys/net/ipv6/conf/" + iface + "/disable_ipv6"
-	if v, e := os.ReadFile(disable); e == nil {
-		if string(v) != "1\n" && os.WriteFile(disable, []byte("1\n"), 0600) != nil {
-			return fmt.Errorf("%w (IPv4-only interface)", errDevice)
-		}
-	} else if !errors.Is(e, os.ErrNotExist) {
-		return errDevice
+	if err := disableIPv6(iface); err != nil {
+		return err
 	}
 	port, _ := netip.ParseAddrPort(c.Endpoint)
 	listen := int(port.Port())
@@ -381,11 +363,55 @@ func (c config) apply(s *state, l *wire.Lease) error {
 			s.Routes = append(s.Routes, lan.String())
 		}
 	}
+	if c.dns != nil {
+		if err := c.dns.publish(l); err != nil {
+			return err
+		}
+	}
 	if err := c.save(s); err != nil {
 		return err
 	}
 	if c.ready != nil {
 		c.ready.Store(true)
+	}
+	return nil
+}
+
+func (c config) checkRoutes(link netlink.Link) ([]netlink.Route, error) {
+	routes, err := netlink.RouteList(nil, netlink.FAMILY_V4)
+	if err != nil {
+		return nil, fmt.Errorf("%w (IPv4 inventory)", errDevice)
+	}
+	for _, r := range routes {
+		if link != nil && r.LinkIndex == link.Attrs().Index || r.Dst == nil || c.dns != nil && r.LinkIndex == c.dns.link.Attrs().Index && r.Dst.String() == dnsAddress+"/32" {
+			continue
+		}
+		bits, _ := r.Dst.Mask.Size()
+		if bits == 0 {
+			continue
+		}
+		dst, err := netip.ParsePrefix(r.Dst.String())
+		if err != nil || pool.Overlaps(dst) {
+			name := fmt.Sprintf("ifindex %d", r.LinkIndex)
+			if other, e := netlink.LinkByIndex(r.LinkIndex); e == nil {
+				name = other.Attrs().Name
+			}
+			return nil, fmt.Errorf("Private conflicts with IPv4 route %s on %s", r.Dst, name)
+		}
+	}
+	return routes, nil
+}
+
+func disableIPv6(name string) error {
+	// Constrain only our own interface. IPv6 may also be compiled out
+	// or disabled system-wide, in which case the knob is absent.
+	disable := "/proc/sys/net/ipv6/conf/" + name + "/disable_ipv6"
+	if v, e := os.ReadFile(disable); e == nil {
+		if string(v) != "1\n" && os.WriteFile(disable, []byte("1\n"), 0600) != nil {
+			return fmt.Errorf("%w (IPv4-only interface)", errDevice)
+		}
+	} else if !errors.Is(e, os.ErrNotExist) {
+		return errDevice
 	}
 	return nil
 }

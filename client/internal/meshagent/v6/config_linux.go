@@ -46,6 +46,7 @@ type config struct {
 	roots        *x509.CertPool
 	uid          uint32
 	paths        *paths
+	dns          *peerDNS
 	owner        string
 	ready        *atomic.Bool
 }

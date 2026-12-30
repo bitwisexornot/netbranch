@@ -174,7 +174,8 @@ func TestKernel(t *testing.T) {
 	if l, err := c.link(); l != nil || err != nil {
 		t.Fatal("interface left behind")
 	}
-	t.Log("PASS real kernel WireGuard, timed peer guard, replacement, route and interface withdrawal")
+	t.Log("PASS real kernel WireGuard, timed peer guard, active UID egress, gateway withdrawal and route replacement")
+	exerciseDNS(t, c)
 }
 
 func TestSiteOwnership(t *testing.T) {

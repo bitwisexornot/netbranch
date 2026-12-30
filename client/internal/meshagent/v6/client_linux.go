@@ -327,14 +327,38 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 	if err := c.withdraw(); err != nil {
 		return err
 	}
+	if err := c.removeDNS(); err != nil {
+		return err
+	}
 	if action == "withdraw-v6" {
 		return nil
 	}
 	if action == "run-v6" && !c.localEndpoint() {
 		return errors.New("assign the configured endpoint IPv4 address before starting v6")
 	}
-	if c.Role == "human" && action == "run-v6" {
-		return serveAttended(ctx, c, out)
+	if action == "run-v6" {
+		if _, err := c.checkRoutes(nil); err != nil {
+			return err
+		}
+		running, stop := context.WithCancel(ctx)
+		defer stop()
+		c.dns, err = c.startDNS(running, stop)
+		if err != nil {
+			return err
+		}
+		defer c.dns.close()
+		if c.Role == "human" {
+			err = serveAttended(running, c, out)
+		} else {
+			var s *state
+			if s, err = c.load(true); err == nil {
+				err = c.run(running, s, action, out)
+			}
+		}
+		if err == nil && ctx.Err() == nil && running.Err() != nil {
+			return errDNS
+		}
+		return err
 	}
 	s, err := c.load(action == "run-v6")
 	if err != nil {
