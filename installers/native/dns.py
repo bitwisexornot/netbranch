@@ -240,18 +240,27 @@ def site_sql(doc, key, count):
     rows, ips = [], set()
     for label, addr in sorted(doc['hosts'].items()):
         check(re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label), 'invalid host label')
-        check(label != 'ns' and not re.fullmatch('dhcp[0-9]+', label), 'reserved DNS infrastructure label')
+        check(label not in ('ns', 'unbound', 'powerdns') and not re.fullmatch('dhcp[0-9]+', label),
+              'reserved DNS infrastructure label')
         check(type(addr) is str, 'host address must be a dotted IPv4 string')
         ip = ipaddress.IPv4Address(addr)
         end = int(ip) & 255
         check(str(ip).startswith(f'172.16.{n}.') and 0 < end <= 254 and not (100 <= end <= 199),
               'host outside static allocation')
+        check((label == 'gateway') == (end == 254), 'gateway must own .254')
+        check((label == 'resolver') == (n < 2 and end == 253), 'central resolver must own .253')
         check(ip not in ips, 'duplicate host address')
         ips.add(ip)
         # Static names belong to the parent, which has no dynamic grant.
         # D2 gets only its private DHCP child and corresponding reverse zone.
         fqdn = f'{n}.{label}.wave.lan'
         rows.extend([('wave.lan', fqdn, 'A', str(ip)), (reverse, ip.reverse_pointer, 'PTR', fqdn)])
+    # Give each service a name without assigning another address or PTR.
+    # A partial host import must not publish an alias with an absent target.
+    aliases = {'unbound': 'resolver', 'powerdns': 'gateway'} if n < 2 else {'unbound': 'gateway'}
+    for alias, target in aliases.items():
+        if target in doc['hosts']:
+            rows.append(('wave.lan', f'{n}.{alias}.wave.lan', 'CNAME', f'{n}.{target}.wave.lan'))
     metadata = []
     for name in (forward, reverse):
         metadata += [(name, 'TSIG-ALLOW-DNSUPDATE', keyname),
@@ -286,7 +295,8 @@ CREATE TEMP TABLE hosts(zone text, owner text, rr text, answer text) ON COMMIT D
 INSERT INTO hosts VALUES {batch(rows)};
 DO $$ BEGIN
 IF EXISTS(SELECT 1 FROM hosts h JOIN domains d ON d.name=h.zone JOIN records r ON r.domain_id=d.id AND r.name=h.owner
-WHERE r.type='CNAME' OR (r.type=h.rr AND r.content<>h.answer))
+WHERE ((r.type='CNAME' OR h.rr='CNAME') AND r.type<>h.rr)
+   OR (r.type=h.rr AND r.content<>h.answer))
 THEN RAISE EXCEPTION 'conflicting record, reconcile before enrollment'; END IF;
 END $$;
 INSERT INTO records(domain_id,name,type,content,ttl,auth)

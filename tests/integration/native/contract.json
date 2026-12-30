@@ -3,7 +3,7 @@
   "contract": "netbranch-5.0",
   "schema_version": 5,
   "surfaces": {
-    "administration": "43e861c00fe92442b2de2ccc2ac5f4e644f7989cea6fabbfac1e9e76b04c9b6e",
+    "administration": "1a227b602445a50dfd25b2963c557eb638dfa30a7bb36d1f2780b2d92b48f528",
     "audit": "548cc9048b899961b5d52116491a344de6caf8bbc31204247c79aaaf4ed5fc20",
     "credentials": "ff8c6f865ca716c75bc30d17e4288c222efcf49e85fa358ce0207d82dfb8fac7",
     "desktop": "e1b94314ca02ee6967d75468ff600157676a70025c509f886549c0b1c2a03522",

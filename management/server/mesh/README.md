@@ -14,6 +14,8 @@ Select the issuing authority and target site separately at approval.
 
 | Directory | Responsibility |
 | --- | --- |
+| [`browser/`](browser/) | V1 issuer HTTPS client and pending authorization storage, independent of the v5 Exchange. |
+| [`v6/`](v6/) | Preview coordinator core, separate PostgreSQL migrations, profile inspection and authenticated peer-only map checkout. No live v6 listener. |
 | `exchange/` | Private approval, issuance and machine decisions over the authenticated exchange. |
 | `feed/` | Stream readers, snapshot recovery and durable acknowledgments. |
 | `internal/txguard/` | Transaction cleanup shared by the coordinator and feed code. |

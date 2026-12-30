@@ -12,10 +12,24 @@ import (
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/v6"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 )
 
 func run(ctx context.Context, args []string) error {
+	if len(args) == 3 && args[1] == "--config" && (args[0] == "inspect-v6" || args[0] == "check-v6" || args[0] == "serve-v6") {
+		p, err := v6.Inspect(args[2])
+		if err != nil {
+			return err
+		}
+		if args[0] != "inspect-v6" {
+			// A parsed configuration does not prove that an issuer, agent or
+			// authenticated listener is ready. Keep installation fail-closed.
+			return v6.ErrRuntime
+		}
+		fmt.Fprintf(os.Stdout, "v6 profile valid, site %d, %s, all_to_all=%t, deployment unavailable\n", *p.Site, p.Network, *p.AllToAll)
+		return nil
+	}
 	if len(args) == 1 && args[0] == "version" {
 		fmt.Fprintln(os.Stdout, "netbranch-mesh 5.0.0")
 		return nil

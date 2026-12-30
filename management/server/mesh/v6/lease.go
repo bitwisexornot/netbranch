@@ -1,0 +1,138 @@
+// lease.go|management/server/mesh/v6/lease.go|rev 4.0.0
+package v6
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	network "github.com/bitwisexornot/netbranch/shared/mesh"
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
+)
+
+// Peer advertises exactly one IPv4 host address. The coordinator never
+// infers subnet, gateway, DNS administration, or default-route permissions.
+type Peer struct {
+	ID, Address, Name string
+	Key               wgtypes.Key
+}
+
+type Lease struct {
+	Network            string
+	Generation, Serial int64
+	Issued, Expires    time.Time
+	RefreshSeconds     int
+	Self               Peer
+	Peers              []Peer
+}
+
+func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (*Lease, error) {
+	if err := c.refresh(ctx, key, req); err != nil {
+		return nil, err
+	}
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	defer tx.Rollback()
+	// Serialize issuance and membership changes at one network row. Preserve
+	// the original actor, address, peer ID and label when a reply was lost.
+	lease := Lease{Network: c.networkID, RefreshSeconds: 120}
+	var suffix, label string
+	var all bool
+	err = tx.QueryRowContext(ctx, `SELECT n.generation,n.suffix,p.bidirectional_allow_all FROM netbranch_v6.network n
+        JOIN netbranch_v6.policy p ON p.network=n.id WHERE n.id=$1 AND n.enabled AND n.revision=$2 FOR UPDATE OF n`,
+		c.networkID, c.binding.Revision).Scan(&lease.Generation, &suffix, &all)
+	if err != nil {
+		return nil, ErrDenied
+	}
+	var enrolled string
+	err = tx.QueryRowContext(ctx, `SELECT a.label,coalesce(p.id::text,'') FROM netbranch_v6.admission a
+        LEFT JOIN netbranch_v6.peer p ON p.admission=a.id
+        WHERE a.id=$1 AND a.network=$2 AND a.installation_id=$3 AND a.device_key=$4
+        AND (a.expires_at>clock_timestamp() OR p.id IS NOT NULL)
+        AND NOT a.revoked AND a.grant_expires>clock_timestamp()
+        AND a.checked_at>clock_timestamp()-interval '60 seconds' FOR UPDATE OF a`,
+		req.Join, c.networkID, req.Installation, key[:]).Scan(&label, &enrolled)
+	if err != nil {
+		return nil, ErrDenied
+	}
+	if enrolled == "" {
+		if req.Method != "FinishJoin" {
+			return nil, ErrDenied
+		}
+		peerID, err := network.NewID()
+		if err != nil {
+			return nil, ErrUnavailable
+		}
+		var address string
+		err = tx.QueryRowContext(ctx, `UPDATE netbranch_v6.network SET next_address=next_address+1,generation=generation+1
+          WHERE id=$1 AND next_address<=4194301
+          RETURNING host(inet '100.64.0.0'+(next_address-1)::bigint),generation`, c.networkID).Scan(&address, &lease.Generation)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrConflict
+		}
+		if err != nil {
+			return nil, ErrUnavailable
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO netbranch_v6.peer(id,admission,installation_id,device_key,address,label)
+        VALUES($1,$2,$3,$4,$5,CASE WHEN EXISTS(SELECT FROM netbranch_v6.peer WHERE label=$6::text)
+          THEN left($6::text,54)||'-'||left($3::uuid::text,8) ELSE $6::text END)`, peerID, req.Join, req.Installation, key[:], address, label)
+		if err != nil {
+			return nil, ErrConflict
+		}
+	}
+	err = tx.QueryRowContext(ctx, `UPDATE netbranch_v6.peer SET serial=serial+1 WHERE admission=$1
+        RETURNING serial,clock_timestamp()`, req.Join).Scan(&lease.Serial, &lease.Issued)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	lease.Expires = lease.Issued.Add(600 * time.Second)
+	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,host(p.address),p.label,p.device_key,p.admission=$1,
+        least(a.grant_expires,a.checked_at+interval '600 seconds')
+        FROM netbranch_v6.peer p JOIN netbranch_v6.admission a ON p.admission=a.id
+        WHERE a.network=$2 AND NOT a.revoked AND ($3::boolean OR p.admission=$1)
+        AND least(a.grant_expires,a.checked_at+interval '600 seconds')>$4::timestamptz+interval '3 seconds' ORDER BY p.address`,
+		req.Join, c.networkID, all, lease.Issued)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p Peer
+		var raw []byte
+		var self bool
+		var limit time.Time
+		if rows.Scan(&p.ID, &p.Address, &p.Name, &raw, &self, &limit) != nil || len(raw) != len(p.Key) {
+			return nil, ErrUnavailable
+		}
+		copy(p.Key[:], raw)
+		p.Name += "." + suffix
+		if self {
+			lease.Self = p
+		} else {
+			lease.Peers = append(lease.Peers, p)
+		}
+		if limit.Before(lease.Expires) {
+			lease.Expires = limit
+		}
+	}
+	if rows.Err() != nil {
+		return nil, ErrUnavailable
+	}
+	if lease.Self.Key != key || !lease.Expires.After(lease.Issued) {
+		return nil, ErrDenied
+	}
+	// Short grants require a shorter refresh schedule than the normal 120 s.
+	if seconds := int(lease.Expires.Sub(lease.Issued) / (3 * time.Second)); seconds < lease.RefreshSeconds {
+		if seconds < 1 {
+			return nil, ErrDenied
+		}
+		lease.RefreshSeconds = seconds
+	}
+	if tx.Commit() != nil {
+		return nil, ErrUnavailable
+	}
+	return &lease, nil
+}

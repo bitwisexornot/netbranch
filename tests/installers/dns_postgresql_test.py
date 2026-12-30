@@ -52,7 +52,11 @@ ASSERT (SELECT count(*) FROM domainmetadata WHERE kind='TSIG-ALLOW-DNSUPDATE'
         AND content='site-42.wave.lan')=2;
 ASSERT (SELECT count(*) FROM records r JOIN domains d ON r.domain_id=d.id
  WHERE r.name='42.waveaudio.wave.lan' AND r.type='A' AND d.name='wave.lan')=1;
-ASSERT (SELECT count(*) FROM records)=2564;
+ASSERT (SELECT count(*) FROM records)=2565;
+ASSERT (SELECT count(*) FROM records WHERE name='42.unbound.wave.lan' AND type='CNAME'
+        AND content='42.gateway.wave.lan')=1;
+ASSERT NOT EXISTS(SELECT FROM records WHERE name='42.powerdns.wave.lan');
+ASSERT (SELECT count(*) FROM records WHERE name='254.42.16.172.in-addr.arpa' AND type='PTR')=1;
 ASSERT (SELECT count(*) FROM records WHERE name='23.42.16.172.in-addr.arpa' AND type='PTR'
         AND content='42.waveaudio.wave.lan')=1;
 ASSERT (SELECT count(*) FROM records WHERE name='42.waveaudio.wave.lan' AND type='A'
@@ -117,7 +121,7 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         print(f"PASS transaction rollback on {label}", flush=True)
 
     reject("reused TSIG key", dns.site_sql(dict(site=43, hosts={"gateway": "172.16.43.254"}), key, 255))
-    for label in ("ns", "dhcp42", "dhcp43"):
+    for label in ("ns", "dhcp42", "dhcp43", "unbound", "powerdns", "resolver", "gateway"):
         try:
             dns.site_sql(dict(site=42, hosts={label: "172.16.42.33"}), key, 255)
         except ValueError:
@@ -134,6 +138,22 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         execute(f"DELETE FROM domainmetadata WHERE content='{foreign_key}';")
         execute(CHECK_ROWS)
     print("PASS site-first static records, dedicated dynamic grants, reservation labels and isolation", flush=True)
+    central = dict(site=0, hosts={"gateway": "172.16.0.254", "resolver": "172.16.0.253"})
+    central_update = dns.site_sql(central, other, 255)
+    execute(central_update)
+    execute(central_update)
+    execute("""
+    DO $$ BEGIN
+    ASSERT (SELECT count(*) FROM records WHERE name='0.unbound.wave.lan' AND type='CNAME' AND content='0.resolver.wave.lan')=1;
+    ASSERT (SELECT count(*) FROM records WHERE name='0.powerdns.wave.lan' AND type='CNAME' AND content='0.gateway.wave.lan')=1;
+    ASSERT (SELECT count(*) FROM records WHERE name='254.0.16.172.in-addr.arpa' AND type='PTR')=1;
+    ASSERT (SELECT count(*) FROM records WHERE name='253.0.16.172.in-addr.arpa' AND type='PTR')=1;
+    END $$;
+    """)
+    execute("UPDATE records SET content='0.gateway.wave.lan' WHERE name='0.unbound.wave.lan';")
+    reject("conflicting service alias", central_update)
+    execute("UPDATE records SET content='0.resolver.wave.lan' WHERE name='0.unbound.wave.lan';")
+    print("PASS central and branch Unbound aliases, central PowerDNS, one canonical PTR and replay", flush=True)
     keys = [base64.b64encode(secrets.token_bytes(32)).decode("ascii") for _ in range(3)]
     first = dns.reserve_sql("oak", keys[0], 255)
     second = dns.reserve_sql("pine", keys[1], 255)

@@ -8,8 +8,9 @@ selected installation phases. It carries no application binaries.
 The [configuration inventory](CONFIGURATION.md) maps each input, default,
 required file, generated path and service to its owner.
 
-**Deployment boundary.** The available v5 Management and endpoint binaries
-reject the new v6 profiles. Staging and the independent site utilities can
+**Deployment boundary.** The [coordinator core](../../../management/server/mesh/v6/)
+includes a local profile inspector. The running Management and endpoint
+services still reject v6 activation. Staging and the independent site utilities can
 be used for evaluation. Full activation still needs v6 services, issuer
 endpoints and session storage. A failed check leaves live application
 files untouched. Prerequisites and service accounts created during staging
@@ -144,7 +145,7 @@ The staging action compiles the selected programs as `nb-build` in
 [installer guide](../../README.md) describes the manifest and ownership.
 A future matching v6 checkout can run `central --config /root/central.toml`
 or `join --config /root/join.toml`. Each live action runs a plan before
-the guarded source deployment. A current v5 rejection is expected.
+the guarded source deployment. An activation refusal is expected on this revision.
 
 ## 5. Reserve and enroll a site
 

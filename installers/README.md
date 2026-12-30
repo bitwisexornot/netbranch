@@ -4,7 +4,7 @@
 ## Source installer preview on Ubuntu 26.04 amd64
 
 Start with the [C++20 source installer](native/netbranch-install/README.md).
-Build it using `make -C installers/native/netbranch-install -j2`. Run
+Build it using `bash installers/native/netbranch-install/bootstrap.sh`. Run
 `sudo ./installers/native/netbranch-install/netbranch-install configure-source --role central --config /root/central.toml`
 to create or complete a central settings file. The native executable and
 the Python dispatcher below share deployment helpers and the same file
@@ -16,9 +16,11 @@ The source workflow starts in a **clean, reviewed Git checkout** on the
 target. It builds application binaries locally. APT supplies system
 prerequisites. Do not run sudo from an unreviewed or shared writable tree.
 
-**Activation boundary.** The v5 runtime does not implement the v6 coordinator
-and agent entry points. Use `render`, `plan` and `stage` to review this
-change. A live `central` or `join` installation requires matching v6 binaries.
+**Activation boundary.** The [v6 coordinator library](../management/server/mesh/v6/)
+can validate a profile, register the issuer client through the v1 protocol
+and issue authenticated maps to a test endpoint. The live coordinator and
+agent entry points remain unavailable. Use `render`, `plan` and `stage` to
+review this change. A live `central` or `join` installation requires matching v6 binaries.
 The installer validates the staged binary using `check-v6` before it copies
 any application file to the host. A failed runtime check leaves no live
 configuration, enabled service or receipt. Build prerequisites and service

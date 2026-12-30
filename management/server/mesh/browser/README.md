@@ -3,9 +3,10 @@
 
 This package implements the **NetBranch server side** of the proposed v1
 authorization protocol. It includes an HTTPS client and PostgreSQL storage
-for pending callbacks. It is **not connected to the running Management
-server**. The authority endpoints, protected server-side grant storage,
-browser routing and device delivery still need integration. The existing
+for pending callbacks. The [v6 coordinator library](../v6/) uses this
+client for registration, callback redemption, protected grant storage
+and device map checkout. The authority endpoints, browser routes, live
+agent transport and administrative sessions still need integration. The existing
 v5 protocol and its listener are unchanged. Never point the v5 listener
 at this package's URLs.
 
@@ -14,6 +15,7 @@ at this package's URLs.
 | [client.go](client.go) | Generate client credentials, bind HTTPS origins, register, recover, introspect and revoke. |
 | [login.go](login.go) | Create the browser binding, construct the authorization redirect, validate the callback and exchange a single-use code. |
 | [001_pending.sql](001_pending.sql) | Initial private schema for pending authorizations in the coordinator database. |
+| [migration.go](migration.go) | Embed the pending authorization migration for use by the database owner and integration fixtures. |
 | [store.go](store.go) | Save, consume, cancel and expire pending attempts using a supplied PostgreSQL connection pool. |
 | [client_test.go](client_test.go) | Isolated TLS authority and memory store limited to the test binary. |
 | [store_postgres_test.go](store_postgres_test.go) | Tagged tests against a disposable PostgreSQL 17 instance, including concurrent consumption. |

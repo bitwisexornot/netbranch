@@ -67,6 +67,8 @@ a complete field reference. The sample EAB and pairing values are inert.
 Interactive setup asks for real replacements. Unattended runs must supply
 real values for activation. The recipe is root:root 0600.
 
+See [managed HTTPS operations](../../../docs/installation/managed-https.md)
+for automatic ZeroSSL renewal, state retention, monitoring and recovery.
 Caddy uses the same public origin and Go toolchain. It owns TCP 80 and
 443 in managed mode. The generated Caddyfile turns off the admin endpoint,
 binds IPv4 and enables HTTP/1.1 and HTTP/2. ACME uses the ZeroSSL DV90

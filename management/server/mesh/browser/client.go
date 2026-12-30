@@ -200,11 +200,18 @@ func (c *Client) checkConnection(r Connection, lookup bool) (Connection, error) 
 	return r, nil
 }
 
+// ValidPairing checks the one-line WAV1 origin binding before saving a pending
+// registration. It does not redeem or authorize the request.
+func ValidPairing(issuer, origin, pairing string) bool {
+	expected := "WAV1." + encoding.EncodeToString([]byte(issuer)) + "."
+	return issuer != origin && validOrigin(issuer) && validOrigin(origin) &&
+		strings.HasPrefix(pairing, expected) && validRandom(strings.TrimPrefix(pairing, expected))
+}
+
 // Register redeems a single approved pairing. A registration response does
 // not imply that the connection is currently enabled. Confirm via Connection.
 func (c *Client) Register(ctx context.Context, pairing string) (Connection, error) {
-	expected := "WAV1." + encoding.EncodeToString([]byte(c.issuer)) + "."
-	if !strings.HasPrefix(pairing, expected) || !validRandom(strings.TrimPrefix(pairing, expected)) {
+	if !ValidPairing(c.issuer, c.origin, pairing) {
 		return Connection{}, ErrInvalid
 	}
 	payload, err := json.Marshal(map[string]string{

@@ -62,6 +62,13 @@ The [central policy](../../installers/native/FIREWALL.md) test checks
 both sites, managed and external HTTPS, optional DNS, owner conflicts,
 traffic across paired veth links, replay, drift and scoped rollback.
 
+## Coordinator and device envelope
+
+Run the [v6 coordinator qualification](../../management/server/mesh/v6/README.md#qualification)
+with the dedicated PostgreSQL harness. The [profile test](coordinator_profile_test.py)
+runs a real Management binary, accepts the generated local configuration and
+checks both activation commands remain unavailable.
+
 ## Offline Go toolchain fixture
 
 Use a verified official Go archive on the guest's own filesystem. The

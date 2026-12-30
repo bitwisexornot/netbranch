@@ -74,7 +74,7 @@ func (s PostgresPending) Sweep(ctx context.Context) (int64, error) {
 	}
 	result, err := s.DB.ExecContext(ctx, `DELETE FROM netbranch_browser.pending WHERE state_digest IN (
  SELECT state_digest FROM netbranch_browser.pending WHERE expires_at <= clock_timestamp()
- ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`)
+ ORDER BY expires_at LIMIT 500)`)
 	if err != nil {
 		return 0, ErrRemote
 	}
