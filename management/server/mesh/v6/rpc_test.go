@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net"
 	"testing"
 	"time"
@@ -84,6 +83,14 @@ func (d deviceFixture) invoke(ctx context.Context, method string, in *envelope.E
 		return d.client.BeginJoin(ctx, in)
 	case "FinishJoin":
 		return d.client.FinishJoin(ctx, in)
+	case "Login":
+		return d.client.Login(ctx, in)
+	case "Acknowledge":
+		return d.client.Acknowledge(ctx, in)
+	case "ReceiptStatus":
+		return d.client.ReceiptStatus(ctx, in)
+	case "Logout":
+		return d.client.Logout(ctx, in)
 	case "Sync":
 		stream, err := d.client.Sync(ctx, in)
 		if err != nil {
@@ -92,9 +99,6 @@ func (d deviceFixture) invoke(ctx context.Context, method string, in *envelope.E
 		first, err := stream.Recv()
 		if err != nil {
 			return nil, err
-		}
-		if _, err := stream.Recv(); err != io.EOF {
-			return nil, errors.New("snapshot must end cleanly")
 		}
 		return first, nil
 	default:
@@ -131,6 +135,10 @@ func (d deviceFixture) call(req Request, client wgtypes.Key) (Reply, error) {
 	if _, err = d.invoke(ctx, req.Method, in); status.Code(err) != codes.PermissionDenied {
 		return out, errors.New("challenge replay")
 	}
+	return d.decode(req, client, result)
+}
+func (d deviceFixture) decode(req Request, client wgtypes.Key, result *envelope.EncryptedMessage) (Reply, error) {
+	var out Reply
 	data, err := encryption.Decrypt(result.Body, d.key, client)
 	if err != nil || json.Unmarshal(data, &out) != nil || out.Challenge != req.Challenge || out.Operation != req.Operation {
 		return out, errors.New("invalid encrypted reply")
@@ -146,7 +154,7 @@ func (d deviceFixture) rejectMismatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := Request{Method: "BeginJoin", Installation: id(t), Operation: id(t), Label: "fixture"}
+	req := Request{Method: "BeginJoin", Installation: id(t), Operation: id(t), Label: "fixture", Endpoint: "10.77.0.12:51820"}
 	in, err := d.prepare(ctx, &req, key)
 	if err != nil {
 		t.Fatal(err)

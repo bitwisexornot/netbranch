@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	_ "embed"
 	"encoding/base64"
 	"flag"
 	"net/http"
@@ -20,13 +19,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
-
-//go:embed 001_private.sql
-var migration string
-
-//go:embed 002_runtime.sql
-var runtimePrivileges string
 
 var dsnPath = flag.String("browser-test-dsn", "", "private DSN for disposable PostgreSQL fixture")
 
@@ -101,7 +96,7 @@ func TestCoordinator(t *testing.T) {
 	if db.QueryRowContext(ctx, `SELECT ssl AND inet_client_addr()='127.0.0.1'::inet FROM pg_stat_ssl WHERE pid=pg_backend_pid()`).Scan(&tls) != nil || !tls {
 		t.Fatal("TLS fixture required")
 	}
-	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges} {
+	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema} {
 		if _, err = db.ExecContext(ctx, ddl); err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +122,7 @@ func TestCoordinator(t *testing.T) {
 	}
 	b := Bootstrap{DB: service, Issuer: "https://login.example.org", Origin: "https://connect.example.org", AllToAll: true, ManagementKey: priv}
 	rand.Read(b.WrappingKey[:])
-	f := &testIssuer{connection: browser.Connection{Issuer: b.Issuer, Origin: b.Origin, OrganizationID: id(t), Enabled: true, Revision: 1}}
+	f := &testIssuer{connection: browser.Connection{Issuer: b.Issuer, Origin: b.Origin, OrganizationID: id(t), Enabled: true, AllowMachines: true, Revision: 1}}
 	pair := "WAV1." + base64.RawURLEncoding.EncodeToString([]byte(b.Issuer)) + "." + strings.Repeat("A", 43)
 	c, err := b.connect(ctx, pair, f.client)
 	if err != nil {
@@ -152,7 +147,7 @@ func TestCoordinator(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := Request{Method: "BeginJoin", Installation: id(t), Operation: id(t), Label: "lab"}
+		req := Request{Method: "BeginJoin", Installation: id(t), Operation: id(t), Label: "lab", Endpoint: "10.77.0.12:51820"}
 		joined, err := call(req, key)
 		if err != nil {
 			t.Fatal("begin", err)
@@ -164,6 +159,7 @@ func TestCoordinator(t *testing.T) {
 		req.Method = "FinishJoin"
 		req.Join = joined.Join
 		req.Label = ""
+		req.Endpoint = ""
 		if _, err = call(req, key); err != ErrPending {
 			t.Fatal("premature lease", err)
 		}
@@ -241,6 +237,7 @@ func TestCoordinator(t *testing.T) {
 		t.Fatal("withdrawal", err)
 	}
 	t.Log("PASS opt-out, shorter grant deadline, outage, denial and durable withdrawal")
+	exerciseMachines(t, c, device, db)
 	exec("UPDATE netbranch_v6.network SET next_address=4194301")
 	last, finalKey := newDevice()
 	final, err := call(last, finalKey)
@@ -259,4 +256,93 @@ func TestCoordinator(t *testing.T) {
 		t.Fatal("site disable did not persist")
 	}
 	t.Log("PASS non-owner grants, last usable address, pool exhaustion and site withdrawal")
+}
+
+func exerciseMachines(t *testing.T, c *Coordinator, d deviceFixture, db *sql.DB) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	token, err := c.Invite(ctx)
+	if err != nil {
+		t.Fatal("invitation", err)
+	}
+	key, _ := wgtypes.GeneratePrivateKey()
+	req := Request{Method: "BeginJoin", Operation: id(t), Installation: id(t), Invitation: token, Endpoint: "10.77.0.13:51820", Label: "server"}
+	result, err := d.call(req, key)
+	if err != nil || result.Lease == nil || result.Join == "" {
+		t.Fatal("machine enrollment", err)
+	}
+	wrong, _ := wgtypes.GeneratePrivateKey()
+	if _, err := d.call(req, wrong); err != ErrDenied {
+		t.Fatal("invitation reused")
+	}
+	req = Request{Method: "ReceiptStatus", Operation: req.Operation, Installation: req.Installation}
+	receipt, err := d.call(req, key)
+	if err != nil || receipt.Join != result.Join {
+		t.Fatal("receipt recovery", err)
+	}
+	if _, err := d.call(req, wrong); err != ErrDenied {
+		t.Fatal("wrong receipt key")
+	}
+	req.Join = result.Join
+	req.Operation = id(t)
+	req.Method = "Login"
+	if _, err = d.call(req, key); err != nil {
+		t.Fatal("reconnect", err)
+	}
+	req.Method = "Sync"
+	in, err := d.prepare(ctx, &req, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := d.client.Sync(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receive := func() *Lease {
+		t.Helper()
+		msg, err := stream.Recv()
+		if err != nil {
+			t.Fatal("recv", err)
+		}
+		out, err := d.decode(req, key, msg)
+		if err != nil || out.Lease == nil {
+			t.Fatal("lease", err)
+		}
+		return out.Lease
+	}
+	acknowledge := func(lease *Lease) {
+		ack := Request{Method: "Acknowledge", Operation: id(t), Join: req.Join, Installation: req.Installation, Receipt: &Receipt{Generation: lease.Generation, Serial: lease.Serial, Applied: true}}
+		for range 2 {
+			if _, err := d.call(ack, key); err != nil {
+				t.Fatal("ack", err)
+			}
+		}
+		ack.Receipt.Applied = false
+		if _, err := d.call(ack, key); err != ErrDenied {
+			t.Fatal("ack mutation")
+		}
+	}
+	first := receive()
+	acknowledge(first)
+	if _, err := db.ExecContext(ctx, "UPDATE netbranch_v6.network SET generation=generation+1"); err != nil {
+		t.Fatal(err)
+	}
+	second := receive()
+	if second.Serial <= first.Serial || second.Generation <= first.Generation {
+		t.Fatal("stale stream frame")
+	}
+	acknowledge(second)
+	req.Method = "Logout"
+	if _, err := d.call(req, key); err != nil {
+		t.Fatal("withdraw", err)
+	}
+	if _, err := stream.Recv(); status.Code(err) != codes.PermissionDenied {
+		t.Fatal("stream did not terminate", err)
+	}
+	req.Method = "Login"
+	if _, err := d.call(req, key); err != ErrDenied {
+		t.Fatal("retired machine reconnected")
+	}
+	t.Log("PASS single-use machine enrollment, receipt recovery, continuous maps, duplicate ACK, withdrawal")
 }

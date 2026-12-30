@@ -123,13 +123,17 @@ const file_netbranch_v6_proto_rawDesc = "" +
 	"wg_pub_key\x18\x04 \x01(\tR\bwgPubKey\x12\x1c\n" +
 	"\tchallenge\x18\x05 \x01(\tR\tchallenge\x129\n" +
 	"\n" +
-	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\xa1\x02\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\xc4\x04\n" +
 	"\n" +
 	"Management\x12:\n" +
 	"\fGetServerKey\x12\x11.management.Empty\x1a\x17.netbranch.v6.ServerKey\x12G\n" +
 	"\tBeginJoin\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12H\n" +
 	"\n" +
-	"FinishJoin\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12D\n" +
+	"FinishJoin\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12C\n" +
+	"\x05Login\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12K\n" +
+	"\rReceiptStatus\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12I\n" +
+	"\vAcknowledge\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12D\n" +
+	"\x06Logout\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage\x12D\n" +
 	"\x04Sync\x12\x1c.management.EncryptedMessage\x1a\x1c.management.EncryptedMessage0\x01BKZIgithub.com/bitwisexornot/netbranch/shared/management/proto/v6;netbranchv6b\x06proto3"
 
 var (
@@ -156,13 +160,21 @@ var file_netbranch_v6_proto_depIdxs = []int32{
 	2, // 1: netbranch.v6.Management.GetServerKey:input_type -> management.Empty
 	3, // 2: netbranch.v6.Management.BeginJoin:input_type -> management.EncryptedMessage
 	3, // 3: netbranch.v6.Management.FinishJoin:input_type -> management.EncryptedMessage
-	3, // 4: netbranch.v6.Management.Sync:input_type -> management.EncryptedMessage
-	0, // 5: netbranch.v6.Management.GetServerKey:output_type -> netbranch.v6.ServerKey
-	3, // 6: netbranch.v6.Management.BeginJoin:output_type -> management.EncryptedMessage
-	3, // 7: netbranch.v6.Management.FinishJoin:output_type -> management.EncryptedMessage
-	3, // 8: netbranch.v6.Management.Sync:output_type -> management.EncryptedMessage
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
+	3, // 4: netbranch.v6.Management.Login:input_type -> management.EncryptedMessage
+	3, // 5: netbranch.v6.Management.ReceiptStatus:input_type -> management.EncryptedMessage
+	3, // 6: netbranch.v6.Management.Acknowledge:input_type -> management.EncryptedMessage
+	3, // 7: netbranch.v6.Management.Logout:input_type -> management.EncryptedMessage
+	3, // 8: netbranch.v6.Management.Sync:input_type -> management.EncryptedMessage
+	0, // 9: netbranch.v6.Management.GetServerKey:output_type -> netbranch.v6.ServerKey
+	3, // 10: netbranch.v6.Management.BeginJoin:output_type -> management.EncryptedMessage
+	3, // 11: netbranch.v6.Management.FinishJoin:output_type -> management.EncryptedMessage
+	3, // 12: netbranch.v6.Management.Login:output_type -> management.EncryptedMessage
+	3, // 13: netbranch.v6.Management.ReceiptStatus:output_type -> management.EncryptedMessage
+	3, // 14: netbranch.v6.Management.Acknowledge:output_type -> management.EncryptedMessage
+	3, // 15: netbranch.v6.Management.Logout:output_type -> management.EncryptedMessage
+	3, // 16: netbranch.v6.Management.Sync:output_type -> management.EncryptedMessage
+	9, // [9:17] is the sub-list for method output_type
+	1, // [1:9] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name

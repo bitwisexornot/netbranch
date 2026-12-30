@@ -6,8 +6,10 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -18,22 +20,25 @@ import (
 )
 
 var ErrProfile = errors.New("invalid protected v6 coordinator configuration")
-var ErrRuntime = errors.New("v6 deployment blocked: Management database and service keys, public issuer, gRPC and endpoint integration required")
 
 type Profile struct {
-	Schema         int    `toml:"schema"`
-	Origin         string `toml:"public_url"`
-	Issuer         string `toml:"issuer"`
-	Site           *int   `toml:"site"`
-	Network        string `toml:"network"`
-	AllToAll       *bool  `toml:"all_to_all"`
-	HTTPSMode      string `toml:"https_mode"`
-	Email          string `toml:"email"`
-	InstallationID string `toml:"installation_id"`
-	Web            string `toml:"web_listen"`
-	RPC            string `toml:"grpc_listen"`
-	PairingFile    string `toml:"pairing_file"`
-	TransportKey   string `toml:"transport_key_file"`
+	DatabaseFile      string `toml:"database_file"`
+	WrappingKeyFile   string `toml:"wrapping_key_file"`
+	ManagementKeyFile string `toml:"management_key_file"`
+	IssuerCAFile      string `toml:"issuer_ca_file"`
+	Schema            int    `toml:"schema"`
+	Origin            string `toml:"public_url"`
+	Issuer            string `toml:"issuer"`
+	Site              *int   `toml:"site"`
+	Network           string `toml:"network"`
+	AllToAll          *bool  `toml:"all_to_all"`
+	HTTPSMode         string `toml:"https_mode"`
+	Email             string `toml:"email"`
+	InstallationID    string `toml:"installation_id"`
+	Web               string `toml:"web_listen"`
+	RPC               string `toml:"grpc_listen"`
+	PairingFile       string `toml:"pairing_file"`
+	TransportKey      string `toml:"transport_key_file"`
 }
 
 func protected(path string, secret bool) ([]byte, error) {
@@ -54,7 +59,7 @@ func protected(path string, secret bool) ([]byte, error) {
 		return nil, ErrProfile
 	}
 	raw, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || raw.Nlink != 1 || raw.Uid != 0 && int(raw.Uid) != os.Geteuid() {
+	if !ok || raw.Nlink != 1 || !authorizedOwner(raw.Uid) {
 		return nil, ErrProfile
 	}
 	m := info.Mode().Perm()
@@ -100,4 +105,15 @@ func Inspect(path string) (Profile, error) {
 	}
 	clear(parsed)
 	return p, nil
+}
+
+func authorizedOwner(uid uint32) bool {
+	if uid == 0 || int(uid) == os.Geteuid() {
+		return true
+	}
+	if os.Geteuid() != 0 {
+		return false
+	}
+	account, err := user.Lookup("netbranch-mesh")
+	return err == nil && account.Uid == strconv.Itoa(int(uid))
 }

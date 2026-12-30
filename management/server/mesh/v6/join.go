@@ -17,6 +17,7 @@ import (
 	"github.com/bitwisexornot/netbranch/libraries/security/encryption"
 	"github.com/bitwisexornot/netbranch/management/server/mesh/browser"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
+	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
@@ -41,18 +42,19 @@ func (c *Coordinator) Discover(ctx context.Context) (Discovery, error) {
 	return Discovery{c.binding.Origin, c.networkID, value, c.key.PublicKey(), expiry}, nil
 }
 
-// Request is private to the encrypted coordinator core. An external transport
-// must explicitly bind its method and never accept cleartext requests.
-type Request struct {
-	Method, Network, Installation, Operation, Challenge string
-	Join, Label                                         string
-}
-type Reply struct {
-	Challenge, Operation, Join string
-	Lease                      *Lease
-}
+type Request = wire.Request
+type Receipt = wire.Receipt
+type Reply = wire.Reply
 
 func (c *Coordinator) Exchange(ctx context.Context, method string, key wgtypes.Key, packet []byte) ([]byte, error) {
+	req, err := c.receive(ctx, method, key, packet)
+	if err != nil {
+		return nil, err
+	}
+	return c.respond(ctx, key, req)
+}
+
+func (c *Coordinator) receive(ctx context.Context, method string, key wgtypes.Key, packet []byte) (*Request, error) {
 	if len(packet) > 4096 || key == c.key.PublicKey() {
 		return nil, ErrDenied
 	}
@@ -76,11 +78,38 @@ func (c *Coordinator) Exchange(ctx context.Context, method string, key wgtypes.K
 	if n, _ := result.RowsAffected(); n != 1 {
 		return nil, ErrDenied
 	}
+	return &req, nil
+}
+
+func (c *Coordinator) respond(ctx context.Context, key wgtypes.Key, in *Request) ([]byte, error) {
+	req := *in
+	var err error
+	if req.Method != "BeginJoin" && (req.Invitation != "" || req.Label != "" || req.Endpoint != "") || req.Method != "Acknowledge" && req.Receipt != nil {
+		return nil, ErrDenied
+	}
 	reply := Reply{Challenge: req.Challenge, Operation: req.Operation, Join: req.Join}
-	switch method {
+	switch req.Method {
 	case "BeginJoin":
-		reply.Join, err = c.begin(ctx, key, req)
-	case "FinishJoin", "Sync":
+		if req.Join != "" || !network.ValidSlug(req.Label) || !wire.ValidEndpoint(req.Endpoint) {
+			return nil, ErrDenied
+		}
+		if req.Invitation != "" {
+			reply.Join, reply.Lease, err = c.redeem(ctx, key, req)
+		} else {
+			reply.Join, err = c.begin(ctx, key, req)
+			reply.ReviewURL = c.binding.Origin + "/join/" + reply.Join
+			reply.DisplayCode = reviewCode(reply.Join)
+		}
+	case "ReceiptStatus":
+		if req.Join != "" {
+			return nil, ErrDenied
+		}
+		reply.Join, err = c.receipt(ctx, key, req)
+	case "Acknowledge":
+		err = c.ack(ctx, key, req)
+	case "Logout":
+		err = c.logout(ctx, key, req)
+	case "FinishJoin", "Login", "Sync":
 		if !network.ValidID(req.Join) || req.Label != "" {
 			return nil, ErrDenied
 		}
@@ -110,12 +139,12 @@ func (c *Coordinator) begin(ctx context.Context, key wgtypes.Key, req Request) (
 		return "", ErrUnavailable
 	}
 	// Reuse an operation ID only for exactly the original device and label.
-	err = c.db.QueryRowContext(ctx, `INSERT INTO netbranch_v6.admission AS a(id,network,operation_id,installation_id,device_key,label)
-        SELECT $1,id,$3,$4,$5,$6 FROM netbranch_v6.network WHERE id=$2 AND enabled
+	err = c.db.QueryRowContext(ctx, `INSERT INTO netbranch_v6.admission AS a(id,network,operation_id,installation_id,device_key,label,endpoint)
+        SELECT $1,id,$3,$4,$5,$6,$7 FROM netbranch_v6.network WHERE id=$2 AND enabled
         ON CONFLICT(operation_id) DO UPDATE SET label=EXCLUDED.label WHERE
          a.network=EXCLUDED.network AND a.installation_id=EXCLUDED.installation_id AND a.device_key=EXCLUDED.device_key
-         AND a.label=EXCLUDED.label AND a.expires_at>clock_timestamp() AND NOT a.revoked
-        RETURNING id::text`, id, c.networkID, req.Operation, req.Installation, key[:], req.Label).Scan(&id)
+         AND a.label=EXCLUDED.label AND a.endpoint=EXCLUDED.endpoint AND NOT EXISTS(SELECT FROM netbranch_v6.machine WHERE admission=a.id) AND a.expires_at>clock_timestamp() AND NOT a.revoked
+        RETURNING id::text`, id, c.networkID, req.Operation, req.Installation, key[:], req.Label, req.Endpoint).Scan(&id)
 	if err != nil {
 		return "", ErrConflict
 	}
@@ -134,7 +163,7 @@ func (c *Coordinator) StartLogin(ctx context.Context, join, binding string) (str
 	var exists bool
 	if err := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM netbranch_v6.admission a JOIN netbranch_v6.network n
       ON n.id=a.network WHERE a.id=$1 AND a.network=$2 AND n.enabled AND NOT a.revoked AND a.subject IS NULL
-      AND a.expires_at>clock_timestamp())`, join, c.networkID).Scan(&exists); err != nil || !exists {
+      AND a.expires_at>clock_timestamp() AND NOT EXISTS(SELECT FROM netbranch_v6.machine WHERE admission=a.id))`, join, c.networkID).Scan(&exists); err != nil || !exists {
 		return "", ErrDenied
 	}
 	return c.auth.StartLogin(ctx, browser.PostgresPending{DB: c.db}, c.binding, binding, browser.Login{Scope: browser.Join, ContinuationID: join})
@@ -181,6 +210,9 @@ func (c *Coordinator) approve(ctx context.Context, g browser.Grant) error {
 }
 
 func (c *Coordinator) refresh(ctx context.Context, key wgtypes.Key, req Request) error {
+	if machine, err := c.refreshMachine(ctx, key, req); machine || err != nil {
+		return err
+	}
 	var token []byte
 	var subject string
 	var beforeLookup time.Time
@@ -199,7 +231,7 @@ func (c *Coordinator) refresh(ctx context.Context, key wgtypes.Key, req Request)
 	if !approved {
 		return ErrPending
 	}
-	if !active && req.Method == "Sync" {
+	if !active && req.Method != "FinishJoin" {
 		return ErrDenied
 	}
 	if active && fresh {

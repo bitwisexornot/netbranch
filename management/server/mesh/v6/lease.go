@@ -8,24 +8,12 @@ import (
 	"time"
 
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
+	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
-// Peer advertises exactly one IPv4 host address. The coordinator never
-// infers subnet, gateway, DNS administration, or default-route permissions.
-type Peer struct {
-	ID, Address, Name string
-	Key               wgtypes.Key
-}
-
-type Lease struct {
-	Network            string
-	Generation, Serial int64
-	Issued, Expires    time.Time
-	RefreshSeconds     int
-	Self               Peer
-	Peers              []Peer
-}
+type Peer = wire.Peer
+type Lease = wire.Lease
 
 func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (*Lease, error) {
 	if err := c.refresh(ctx, key, req); err != nil {
@@ -36,6 +24,11 @@ func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (
 		return nil, ErrUnavailable
 	}
 	defer tx.Rollback()
+	return c.issue(ctx, tx, key, req)
+}
+
+func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, req Request) (*Lease, error) {
+	var err error
 	// Serialize issuance and membership changes at one network row. Preserve
 	// the original actor, address, peer ID and label when a reply was lost.
 	lease := Lease{Network: c.networkID, RefreshSeconds: 120}
@@ -49,11 +42,11 @@ func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (
 	}
 	var enrolled string
 	err = tx.QueryRowContext(ctx, `SELECT a.label,coalesce(p.id::text,'') FROM netbranch_v6.admission a
-        LEFT JOIN netbranch_v6.peer p ON p.admission=a.id
+        LEFT JOIN netbranch_v6.peer p ON p.admission=a.id LEFT JOIN netbranch_v6.machine m ON m.admission=a.id
         WHERE a.id=$1 AND a.network=$2 AND a.installation_id=$3 AND a.device_key=$4
         AND (a.expires_at>clock_timestamp() OR p.id IS NOT NULL)
-        AND NOT a.revoked AND a.grant_expires>clock_timestamp()
-        AND a.checked_at>clock_timestamp()-interval '60 seconds' FOR UPDATE OF a`,
+        AND NOT a.revoked AND (m.admission IS NOT NULL OR a.grant_expires>clock_timestamp())
+        AND coalesce(m.checked_at,a.checked_at)>clock_timestamp()-interval '60 seconds' FOR UPDATE OF a`,
 		req.Join, c.networkID, req.Installation, key[:]).Scan(&label, &enrolled)
 	if err != nil {
 		return nil, ErrDenied
@@ -89,11 +82,11 @@ func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (
 		return nil, ErrUnavailable
 	}
 	lease.Expires = lease.Issued.Add(600 * time.Second)
-	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,host(p.address),p.label,p.device_key,p.admission=$1,
-        least(a.grant_expires,a.checked_at+interval '600 seconds')
-        FROM netbranch_v6.peer p JOIN netbranch_v6.admission a ON p.admission=a.id
+	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,host(p.address),p.label,a.endpoint,p.device_key,p.admission=$1,
+        least(a.grant_expires,coalesce(m.checked_at,a.checked_at)+interval '600 seconds')
+        FROM netbranch_v6.peer p JOIN netbranch_v6.admission a ON p.admission=a.id LEFT JOIN netbranch_v6.machine m ON m.admission=a.id
         WHERE a.network=$2 AND NOT a.revoked AND ($3::boolean OR p.admission=$1)
-        AND least(a.grant_expires,a.checked_at+interval '600 seconds')>$4::timestamptz+interval '3 seconds' ORDER BY p.address`,
+        AND least(a.grant_expires,coalesce(m.checked_at,a.checked_at)+interval '600 seconds')>$4::timestamptz+interval '3 seconds' ORDER BY p.address`,
 		req.Join, c.networkID, all, lease.Issued)
 	if err != nil {
 		return nil, ErrUnavailable
@@ -104,7 +97,7 @@ func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (
 		var raw []byte
 		var self bool
 		var limit time.Time
-		if rows.Scan(&p.ID, &p.Address, &p.Name, &raw, &self, &limit) != nil || len(raw) != len(p.Key) {
+		if rows.Scan(&p.ID, &p.Address, &p.Name, &p.Endpoint, &raw, &self, &limit) != nil || len(raw) != len(p.Key) {
 			return nil, ErrUnavailable
 		}
 		copy(p.Key[:], raw)
@@ -130,6 +123,11 @@ func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (
 			return nil, ErrDenied
 		}
 		lease.RefreshSeconds = seconds
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO netbranch_v6.delivery (admission,generation,serial) VALUES($1,$2,$3)
+        ON CONFLICT(admission) DO UPDATE SET generation=excluded.generation,serial=excluded.serial,applied=NULL,reported_at=NULL`,
+		req.Join, lease.Generation, lease.Serial); err != nil {
+		return nil, ErrUnavailable
 	}
 	if tx.Commit() != nil {
 		return nil, ErrUnavailable

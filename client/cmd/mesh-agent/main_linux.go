@@ -7,8 +7,10 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	v6 "github.com/bitwisexornot/netbranch/client/internal/meshagent/v6"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/bitwisexornot/netbranch/client/internal/meshagent"
@@ -25,7 +27,16 @@ func main() {
 		os.Exit(2)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := meshagent.Execute(ctx, *config, *action, *confirm, *expected, os.Stdin, os.Stdout)
+	var err error
+	if strings.HasSuffix(*action, "-v6") {
+		if *confirm != "" || *expected != "" {
+			flag.Usage()
+			os.Exit(2)
+		}
+		err = v6.Execute(ctx, *config, *action, os.Stdout)
+	} else {
+		err = meshagent.Execute(ctx, *config, *action, *confirm, *expected, os.Stdin, os.Stdout)
+	}
 	cancel()
 	if err != nil {
 		// Never echo submitted bearer material, request bodies or credentials.

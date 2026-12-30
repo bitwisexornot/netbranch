@@ -10,6 +10,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/sha256"
+	"crypto/x509"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -49,6 +50,7 @@ type Coordinator struct {
 // Bootstrap belongs to a single installation. HA members require the same
 // fenced writer, service wrapping key and private management box key.
 type Bootstrap struct {
+	Roots          *x509.CertPool
 	DB             *sql.DB
 	Issuer, Origin string
 	AllToAll       bool
@@ -58,7 +60,7 @@ type Bootstrap struct {
 
 func (b Bootstrap) Connect(ctx context.Context, pairing string) (*Coordinator, error) {
 	return b.connect(ctx, pairing, func(cred browser.Credentials) (authority, error) {
-		return browser.New(b.Issuer, b.Origin, cred, nil)
+		return browser.New(b.Issuer, b.Origin, cred, b.Roots)
 	})
 }
 

@@ -22,10 +22,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Management_GetServerKey_FullMethodName = "/netbranch.v6.Management/GetServerKey"
-	Management_BeginJoin_FullMethodName    = "/netbranch.v6.Management/BeginJoin"
-	Management_FinishJoin_FullMethodName   = "/netbranch.v6.Management/FinishJoin"
-	Management_Sync_FullMethodName         = "/netbranch.v6.Management/Sync"
+	Management_GetServerKey_FullMethodName  = "/netbranch.v6.Management/GetServerKey"
+	Management_BeginJoin_FullMethodName     = "/netbranch.v6.Management/BeginJoin"
+	Management_FinishJoin_FullMethodName    = "/netbranch.v6.Management/FinishJoin"
+	Management_Login_FullMethodName         = "/netbranch.v6.Management/Login"
+	Management_ReceiptStatus_FullMethodName = "/netbranch.v6.Management/ReceiptStatus"
+	Management_Acknowledge_FullMethodName   = "/netbranch.v6.Management/Acknowledge"
+	Management_Logout_FullMethodName        = "/netbranch.v6.Management/Logout"
+	Management_Sync_FullMethodName          = "/netbranch.v6.Management/Sync"
 )
 
 // ManagementClient is the client API for Management service.
@@ -39,8 +43,11 @@ type ManagementClient interface {
 	GetServerKey(ctx context.Context, in *proto.Empty, opts ...grpc.CallOption) (*ServerKey, error)
 	BeginJoin(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error)
 	FinishJoin(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error)
-	// The first frame is a full snapshot. Clients must handle clean EOF even
-	// before continuous updates are supported.
+	Login(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error)
+	ReceiptStatus(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error)
+	Acknowledge(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error)
+	Logout(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error)
+	// Every frame is a full encrypted snapshot. Reconnect with a fresh challenge.
 	Sync(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (grpc.ServerStreamingClient[proto.EncryptedMessage], error)
 }
 
@@ -82,6 +89,46 @@ func (c *managementClient) FinishJoin(ctx context.Context, in *proto.EncryptedMe
 	return out, nil
 }
 
+func (c *managementClient) Login(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(proto.EncryptedMessage)
+	err := c.cc.Invoke(ctx, Management_Login_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *managementClient) ReceiptStatus(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(proto.EncryptedMessage)
+	err := c.cc.Invoke(ctx, Management_ReceiptStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *managementClient) Acknowledge(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(proto.EncryptedMessage)
+	err := c.cc.Invoke(ctx, Management_Acknowledge_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *managementClient) Logout(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (*proto.EncryptedMessage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(proto.EncryptedMessage)
+	err := c.cc.Invoke(ctx, Management_Logout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *managementClient) Sync(ctx context.Context, in *proto.EncryptedMessage, opts ...grpc.CallOption) (grpc.ServerStreamingClient[proto.EncryptedMessage], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	stream, err := c.cc.NewStream(ctx, &Management_ServiceDesc.Streams[0], Management_Sync_FullMethodName, cOpts...)
@@ -112,8 +159,11 @@ type ManagementServer interface {
 	GetServerKey(context.Context, *proto.Empty) (*ServerKey, error)
 	BeginJoin(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error)
 	FinishJoin(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error)
-	// The first frame is a full snapshot. Clients must handle clean EOF even
-	// before continuous updates are supported.
+	Login(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error)
+	ReceiptStatus(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error)
+	Acknowledge(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error)
+	Logout(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error)
+	// Every frame is a full encrypted snapshot. Reconnect with a fresh challenge.
 	Sync(*proto.EncryptedMessage, grpc.ServerStreamingServer[proto.EncryptedMessage]) error
 	mustEmbedUnimplementedManagementServer()
 }
@@ -133,6 +183,18 @@ func (UnimplementedManagementServer) BeginJoin(context.Context, *proto.Encrypted
 }
 func (UnimplementedManagementServer) FinishJoin(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error) {
 	return nil, status.Error(codes.Unimplemented, "method FinishJoin not implemented")
+}
+func (UnimplementedManagementServer) Login(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error) {
+	return nil, status.Error(codes.Unimplemented, "method Login not implemented")
+}
+func (UnimplementedManagementServer) ReceiptStatus(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReceiptStatus not implemented")
+}
+func (UnimplementedManagementServer) Acknowledge(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error) {
+	return nil, status.Error(codes.Unimplemented, "method Acknowledge not implemented")
+}
+func (UnimplementedManagementServer) Logout(context.Context, *proto.EncryptedMessage) (*proto.EncryptedMessage, error) {
+	return nil, status.Error(codes.Unimplemented, "method Logout not implemented")
 }
 func (UnimplementedManagementServer) Sync(*proto.EncryptedMessage, grpc.ServerStreamingServer[proto.EncryptedMessage]) error {
 	return status.Error(codes.Unimplemented, "method Sync not implemented")
@@ -212,6 +274,78 @@ func _Management_FinishJoin_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Management_Login_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(proto.EncryptedMessage)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ManagementServer).Login(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Management_Login_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ManagementServer).Login(ctx, req.(*proto.EncryptedMessage))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Management_ReceiptStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(proto.EncryptedMessage)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ManagementServer).ReceiptStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Management_ReceiptStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ManagementServer).ReceiptStatus(ctx, req.(*proto.EncryptedMessage))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Management_Acknowledge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(proto.EncryptedMessage)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ManagementServer).Acknowledge(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Management_Acknowledge_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ManagementServer).Acknowledge(ctx, req.(*proto.EncryptedMessage))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Management_Logout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(proto.EncryptedMessage)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ManagementServer).Logout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Management_Logout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ManagementServer).Logout(ctx, req.(*proto.EncryptedMessage))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Management_Sync_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(proto.EncryptedMessage)
 	if err := stream.RecvMsg(m); err != nil {
@@ -241,6 +375,22 @@ var Management_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FinishJoin",
 			Handler:    _Management_FinishJoin_Handler,
+		},
+		{
+			MethodName: "Login",
+			Handler:    _Management_Login_Handler,
+		},
+		{
+			MethodName: "ReceiptStatus",
+			Handler:    _Management_ReceiptStatus_Handler,
+		},
+		{
+			MethodName: "Acknowledge",
+			Handler:    _Management_Acknowledge_Handler,
+		},
+		{
+			MethodName: "Logout",
+			Handler:    _Management_Logout_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

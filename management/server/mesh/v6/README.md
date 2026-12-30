@@ -1,15 +1,17 @@
 <!-- README.md|management/server/mesh/v6/README.md|rev 4.0.0 -->
-# Protocol v6 coordinator core
+# Protocol v6 coordinator and Linux agents
 
-This package implements a PostgreSQL-backed human-device enrollment and
-map checkout boundary. It uses the [confidential browser client](../browser/)
+This package implements PostgreSQL-backed enrollment, interactive approval,
+authenticated machine registration and encrypted map streams. It uses the [confidential browser client](../browser/)
 for WAVE registration and OAuth. The v5 coordinator, agents, authority
 database and administrative policies keep their existing contracts.
 
-**Deployment status.** This is a library plus a local configuration inspector.
-No live public listener, agent or WAVE service is enabled by these changes.
-Do not deploy this preview to a production network. The existing activation
-safeguard explicitly stops before installing application files.
+**Deployment scope.** Use this opt-in runtime for direct IPv4 WireGuard
+connections between Linux endpoints. Each endpoint needs a stable, locally
+assigned, mutually reachable UDP address. Support for NAT traversal, relay
+tickets, subnet routing and mobile applications still requires additional
+integration. Keep v5 profiles and databases isolated. Administrators should
+validate the intended topology, withdrawal and recovery before cutover.
 
 ## Source map
 
@@ -18,10 +20,16 @@ safeguard explicitly stops before installing application files.
 | [profile.go](profile.go) | Validate the staged TOML, canonical HTTPS origins, loopback listeners, pairing input and Ed25519 transport identity. |
 | [001_private.sql](001_private.sql) | Dedicated network, registration, policy, challenges, admissions, peer addresses and serial counters. |
 | [002_runtime.sql](002_runtime.sql) | Restricted grants to an existing service role. Schema changes stay with the migration owner. |
+| [003_devices.sql](003_devices.sql) | Invitation digests, machine entitlement checkpoints, endpoint metadata and latest delivery state. |
+| [004_web.sql](004_web.sql) | Browser sessions and administrator policy audit trail. |
+| [database.go](database.go) | PostgreSQL role and TLS checks, schema installation and migration replay. |
+| [runtime.go](runtime.go) | Protected inputs, service startup, RPC limits and health endpoints. |
+| [machine.go](machine.go) | Single-use invitations, transactional admission, operation receipts, application ACK and retirement. |
+| [web.go](web.go) | Same-tab device approval and site administration. |
 | [registration.go](registration.go) | Durable credentials before registration, recovery through authenticated connection lookup and transactional creation of Private. |
 | [join.go](join.go) | One-use challenge, authenticated device envelope, same-tab callback, grant storage and revocation. |
 | [lease.go](lease.go) | Transactional peer allocation and encrypted map checkout with bounded lifetime. |
-| [rpc.go](rpc.go) | Bind four generated gRPC methods to the coordinator with scoped deadlines and bounded errors. |
+| [rpc.go](rpc.go) | Bind eight generated gRPC methods to the coordinator with scoped deadlines and bounded errors. |
 | [rpc_test.go](rpc_test.go) | IPv4 loopback device client, authenticated replies, method mismatch, replay and stream completion. |
 | [integration_test.go](integration_test.go) | Real PostgreSQL and gRPC with a test-only authorization service. |
 | [profile_test.go](profile_test.go) | Local file modes, listener scope, origins and schema checks. |
@@ -33,8 +41,28 @@ a profile with access to its actual private files. The [source installer](../../
 uses absolute deployment paths. Inspecting a staged copy requires corresponding
 private file paths in that copy. The inspector prints the site, address pool
 and policy. It does not contact another service or accept a grant.
-`check-v6` and `serve-v6` additionally report the unavailable runtime and
-exit unsuccessfully. Keep this behavior until all release dependencies work.
+`check-v6` also parses the TLS roots, runtime database profile, wrapping
+key and Management key. Only `serve-v6` registers and opens listeners.
+A successful local check says nothing about writer or issuer availability.
+
+The following commands explain the installer sequence. Use the installed
+binary directory, absolute file names and the service identities from the
+generated units. Keep database owner inputs outside the service account.
+
+```bash
+sudo /usr/local/libexec/netbranch/netbranch-mesh migrate-v6 --config /root/mesh-owner.toml
+sudo -u netbranch-mesh /usr/local/libexec/netbranch/netbranch-mesh check-v6 --config /etc/netbranch/central.toml
+sudo systemctl start netbranch-mesh
+curl --fail http://127.0.0.1:33080/readyz
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 --config /etc/netbranch/central.toml --output /root/build.invite
+```
+
+Serve gRPC on `127.0.0.1:33073` and HTTP on `127.0.0.1:33080`. Caddy
+terminates public HTTPS and forwards `/netbranch.v6.Management/*` via h2c.
+`/healthz` indicates process liveness and `/readyz` verifies that the
+registered network, policy and writable PostgreSQL connection remain
+available. Issuer decisions run separately at registration, mutation and
+lease refresh. Apply the public proxy's connection limits as well.
 
 ## Database and identity boundary
 
@@ -42,10 +70,16 @@ exit unsuccessfully. Keep this behavior until all release dependencies work.
    writer. Keep existing v5, PowerDNS and issuer databases separate.
    Create an unprivileged `mesh_v6_runtime` role. It must have no CREATE
    rights on the database or application schemas.
-2. As migration owner apply [001_pending.sql](../browser/001_pending.sql),
-   [001_private.sql](001_private.sql) and [002_runtime.sql](002_runtime.sql)
-   once, in that order. The runtime never creates a schema. A rollback
-   retains this database and does not modify a v5 database.
+2. Grant the unprivileged login membership in `mesh_v6_runtime` with
+   INHERIT and CONNECT on this database. Use a separate database owner
+   with no superuser, replication, role management or BYPASSRLS powers.
+   Both TOML files specify `schema=1`, `host` (verified TLS name),
+   optional `hostaddr` (fixed IPv4), `port`, `database`, `user`, `password`
+   and absolute `ca_file`. Keep them mode 0600. The migration command
+   locks the writer and applies [pending](../browser/001_pending.sql),
+   then SQL files 001 through 004 in one transaction. Replays verify
+   service grants. The runtime never creates a schema. Preserve the new
+   database and keys on rollback.
 3. Supply a verified TLS database pool under the restricted service role
    and two independent, protected random keys to `Bootstrap`. The 32-byte
    wrapping key protects OAuth secrets using Go's AES-GCM implementation
@@ -63,26 +97,36 @@ exit unsuccessfully. Keep this behavior until all release dependencies work.
    Private network, peer suffix and bidirectional All group policy.
    Pass the recipe's explicit `all_to_all` value. Restart preserves policy.
 
-## Device RPC preview
+The central profile names `database_file`, `wrapping_key_file` and
+`management_key_file`, plus `issuer_ca_file` if the issuer uses a private
+trust anchor. Each key file contains the standard padded Base64 encoding
+of a distinct 32-byte random key followed by an optional LF. Preserve the
+original protected pairing file across restarts. Registration recovery
+consults the saved binding before attempting any one-time pairing.
+
+## Device RPC
 
 The [wire contract](../../../../shared/management/proto/netbranch_v6.proto)
 defines `netbranch.v6.Management`. Calling `Coordinator.RPC()` returns a
-typed Go implementation. The library opens no socket. Only the fixture
-registers this implementation on an ephemeral IPv4 loopback h2c server.
-A production caller must authenticate the public HTTPS origin, apply
-rate limits and limit incoming messages before decoding them. The fixture
-sets an 8 KiB receive limit and the core accepts at most 4 KiB of ciphertext.
+typed Go implementation. The server enforces a global discovery budget
+of 128 requests per second, an 8 KiB incoming message limit and a 4 KiB
+ciphertext limit. The device authenticates the public TLS origin and pins
+the network UUID and Management key before sending enrollment data.
 
 | RPC | Input | Success |
 | --- | --- | --- |
 | `GetServerKey` | Existing `management.Empty` | Public origin, version 6, network UUID, Management public key, challenge and exact PostgreSQL expiry timestamp. |
-| `BeginJoin` | Sealed operation, installation and device label | Pending join ID. |
+| `BeginJoin` | Sealed operation, installation and device label | Pending join ID, review URL and display code for a human. A valid machine invitation commits an immediate registration and lease. |
 | `FinishJoin` | Sealed join ID for the original device | Initial encrypted lease after approval. |
-| `Sync` | Sealed join ID for an active device | One encrypted snapshot on a server stream and clean EOF. Reconnect with a fresh challenge for another checkout. |
+| `Login` | Existing join and original device key | Reconnect to the same assignment with a fresh lease. |
+| `ReceiptStatus` | Original operation, installation and key | Recover a committed join after a lost response. |
+| `Sync` | Sealed join ID for an active device | Encrypted full snapshots on policy or membership changes and before expiry. |
+| `Acknowledge` | Join, generation, serial and result | Accept the latest delivery and identical retries. Contradictory and superseded results fail. |
+| `Logout` | Original installation, join and key | Retire this admission and withdraw it from other maps. |
 
-The last three RPCs reuse `management.EncryptedMessage` in both directions.
+All private RPCs reuse `management.EncryptedMessage` in both directions.
 Set `version=6`, `wgPubKey` to the canonical sender public key and `body`
-to a sealed JSON [Request or Reply](join.go) using the existing NetBranch
+to a sealed JSON [Request or Reply](../../../../shared/mesh/v6/wire.go) using the existing NetBranch
 encryption library. Each handler selects the expected method. The core
 matches it against the authenticated method and consumes the challenge
 only after envelope verification. Clients must verify the response sender,
@@ -136,15 +180,27 @@ shared/management/proto/generate-v6.sh /absolute/offline-bindings --check
    A denial records withdrawal and removes the affected peer from the
    next map. Disabled site state survives restart.
 
-The request structs are internal to this library. Before enabling service,
-wire the existing browser and device continuations to the public issuer,
-complete and stabilize the preview RPCs, enforce rate limits and replay
-handling at ingress and implement installation of the database and key
-inputs. Add route conflict preflight, peer reauthentication, machine
-invitations, background refresh, administrative policy mutation, continuous
-stream updates, acknowledgments, agent application and local deadline withdrawal.
-Validate live HA failover and key recovery. A successful encrypted checkout
-in the test process does not demonstrate packet forwarding or these services.
+## Server enrollment, refresh and recovery
+
+An administrator creates one invitation in Site Manager or by running
+`invite-v6` locally with access to the protected service files. Deliver it
+to exactly one machine. Its NBI1 origin is the public coordinator, never
+the issuer. The database stores a SHA-256 digest. An unused invitation
+expires after 24 hours. Device admission, machine receipt, invitation
+consumption and address assignment commit together. A different key
+cannot recover a lost receipt. Subsequent renewals check the site's
+machine entitlement without an operator, second browser tab or daily
+approval. A disabled binding requires administrative reconciliation.
+
+The coordinator checks generation, withdrawal, latest delivery and cached
+authority status every two seconds while a stream is active. Each map
+requires an acknowledgement within 30 seconds. A short deadline wins over
+a longer refresh interval. The controller uses 60-second authority checks,
+120-second normal map refresh and a maximum lease of 600 seconds. A stream
+terminates on a superseding delivery, rejected application or authority
+failure. Existing maps cannot survive the cryptographic and local time
+bounds. See the [Linux endpoint guide](../../../../client/internal/meshagent/v6/)
+for outage behavior, reconnection and local withdrawal.
 
 ## Qualification
 

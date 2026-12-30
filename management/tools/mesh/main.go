@@ -17,18 +17,38 @@ import (
 )
 
 func run(ctx context.Context, args []string) error {
-	if len(args) == 3 && args[1] == "--config" && (args[0] == "inspect-v6" || args[0] == "check-v6" || args[0] == "serve-v6") {
-		p, err := v6.Inspect(args[2])
+	if len(args) == 5 && args[0] == "invite-v6" && args[1] == "--config" && args[3] == "--output" {
+		input, err := v6.Check(args[2])
 		if err != nil {
 			return err
 		}
-		if args[0] != "inspect-v6" {
-			// A parsed configuration does not prove that an issuer, agent or
-			// authenticated listener is ready. Keep installation fail-closed.
-			return v6.ErrRuntime
+		child, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		return input.InviteFile(child, args[4])
+	}
+	if len(args) == 3 && args[1] == "--config" {
+		switch args[0] {
+		case "migrate-v6":
+			child, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			defer cancel()
+			return v6.Migrate(child, args[2])
+		case "inspect-v6":
+			p, err := v6.Inspect(args[2])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stdout, "v6 profile valid, site %d, %s, all_to_all=%t\n", *p.Site, p.Network, *p.AllToAll)
+			return nil
+		case "check-v6", "serve-v6":
+			input, err := v6.Check(args[2])
+			if err != nil {
+				return err
+			}
+			if args[0] == "serve-v6" {
+				return input.Serve(ctx)
+			}
+			return nil
 		}
-		fmt.Fprintf(os.Stdout, "v6 profile valid, site %d, %s, all_to_all=%t, deployment unavailable\n", *p.Site, p.Network, *p.AllToAll)
-		return nil
 	}
 	if len(args) == 1 && args[0] == "version" {
 		fmt.Fprintln(os.Stdout, "netbranch-mesh 5.0.0")
