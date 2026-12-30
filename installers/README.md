@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 6.0.1 -->
+<!-- README.md|installers/README.md|rev 6.0.2 -->
 # NetBranch installation
 
 ## Source installer preview on Ubuntu 26.04 amd64
@@ -125,6 +125,46 @@ The generated agent profile binds the advertised /24 to its actual `.254`
 address. Keep the default `-1` on other machines. See the
 [Linux route checks](../client/internal/meshagent/v6/#connect-a-site-lan)
 for client, forwarding, translation and withdrawal behavior.
+
+#### Check the authority return path before enabling a branch
+
+Choose the DNS path independently of the default All policy. A Management
+service alone never advertises its LAN. If the central site is also an
+approved gateway, verify the effective route and update source address.
+A deployment with non-routing central servers needs a separate private
+path for the two DNS endpoints. Keep that path available during initial
+enrollment and a management outage.
+
+PowerDNS authorizes signed branch updates from the branch gateway's
+`172.16.N.254/32` address. Verify that the selected path preserves that
+source through to the authority. A translated overlay endpoint can resolve
+a name yet fail to update it. Use a routed site link that preserves the
+authorized address in that case. Keep the host firewall and per-zone
+update restrictions in force.
+
+For site 42, check the following from the first authority and substitute
+`172.16.1.254` on the second. Run the checks again after a restart.
+
+```sh
+ip -4 route get 172.16.42.254 from 172.16.0.254
+ip -4 route get 172.16.42.101
+ip -4 rule show
+dig +norecurse @172.16.0.254 42.postgresql.wave.lan. A
+```
+
+On a dedicated DNS link, scope the return route to the local authority
+address and the remote gateway address. Use the site's persistent network
+manager. Keep branch application destinations on the advertised mesh
+route and verify that withdrawal removes access. A full private LAN route
+through the DNS link would defeat that check. The installer cannot infer
+an external router's next hop from the site number.
+
+For HA, verify replay of both the site inventory and DNS records before
+changing writers. Stop the old writer and verify it is offline before
+promoting the standby. If `pg_hostaddr` pins the old writer, a DNS change
+alone leaves that address selected. Review both the PowerDNS and Management
+connections, retain the certificate hostname and check the actual connected
+server on both nodes before accepting a new update.
 
 ### 3. Stage
 
