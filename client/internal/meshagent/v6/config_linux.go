@@ -1,7 +1,7 @@
-// config_linux.go|client/internal/meshagent/v6/config_linux.go|rev 4.0.0
+// config_linux.go|client/internal/meshagent/v6/config_linux.go|rev 6.0.1
 //go:build linux && !android
 
-// Package v6 implements the direct IPv4 Linux device service.
+// Package v6 implements the IPv4 Linux device service.
 package v6
 
 import (
@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -43,6 +44,10 @@ type config struct {
 	Label        string `toml:"label"`
 	GatewaySite  *int   `toml:"gateway_site,omitempty"`
 	roots        *x509.CertPool
+	uid          uint32
+	paths        *paths
+	owner        string
+	ready        *atomic.Bool
 }
 
 type state struct {
@@ -51,6 +56,11 @@ type state struct {
 	Serial, Generation                                                    int64
 	Address, ReviewURL, DisplayCode                                       string
 	Expires                                                               time.Time
+	// Each explicitly authorized desktop login owns a separate enrollment.
+	// The host ID continues to identify the single kernel interface.
+	Enrollment, Owner string
+	Reauthorize       bool
+	Routes            []string
 }
 
 func secureFile(path string, allowGroup bool) ([]byte, error) {
@@ -144,6 +154,13 @@ func (c config) load(create bool) (*state, error) {
 			return nil, errConfig
 		}
 		s := &state{Installation: c.Installation, Origin: c.Origin, Role: c.Role, Label: c.Label, Endpoint: c.Endpoint, Operation: op, Secret: key}
+		if c.uid != 0 {
+			s.Owner = c.owner
+			s.Enrollment, err = network.NewID()
+			if err != nil {
+				return nil, errConfig
+			}
+		}
 		return s, c.save(s)
 	}
 	raw, err := secureFile(name, false)
@@ -151,6 +168,7 @@ func (c config) load(create bool) (*state, error) {
 	var s state
 	if err != nil || json.Unmarshal(raw, &s) != nil || s.Installation != c.Installation || s.Origin != c.Origin || s.Role != c.Role ||
 		s.Endpoint != c.Endpoint || s.Label != c.Label || s.Secret == (wgtypes.Key{}) || !network.ValidID(s.Operation) ||
+		c.uid != 0 && (!network.ValidID(s.Enrollment) || s.Owner == "") || c.uid == 0 && s.Enrollment != "" ||
 		s.Network != "" && !network.ValidID(s.Network) || s.Join != "" && !network.ValidID(s.Join) {
 		return nil, errConfig
 	}

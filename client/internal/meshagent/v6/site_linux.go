@@ -1,4 +1,4 @@
-// site_linux.go|client/internal/meshagent/v6/site_linux.go|rev 4.0.0
+// site_linux.go|client/internal/meshagent/v6/site_linux.go|rev 6.0.1
 //go:build linux && !android
 
 package v6
@@ -23,6 +23,7 @@ var errSite = errors.New("site gateway requires its assigned .254/24 on a dedica
 var safeLink = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,14}$`)
 
 type sitePlan struct {
+	uid    uint32                  // nonzero for the active attended desktop only
 	routes map[string]netip.Prefix // peer ID to remote LAN
 	local  netip.Prefix
 	device string

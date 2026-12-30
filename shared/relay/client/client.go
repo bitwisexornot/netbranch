@@ -1,3 +1,4 @@
+// client.go|shared/relay/client/client.go|rev 6.0.1
 package client
 
 import (
@@ -180,6 +181,8 @@ type Client struct {
 	hashedID       messages.PeerID
 	// authKey signs the proof presented with the auth token. Shared via the manager.
 	authKey ed25519.PrivateKey
+	// A restricted deployment can pin its own dialer instead of racing transports.
+	websocket4 dialer.DialeFn
 
 	bufPool *sync.Pool
 
@@ -346,8 +349,12 @@ func (c *Client) connect(ctx context.Context) (*session, error) {
 	defer dial.Release()
 	ctx = dial.Ctx()
 
-	mode := transportModeFromEnv()
-	dialers := c.getDialers(mode)
+	mode := TransportModeWS
+	dialers := []dialer.DialeFn{c.websocket4}
+	if c.websocket4 == nil {
+		mode = transportModeFromEnv()
+		dialers = c.getDialers(mode)
+	}
 
 	var conn net.Conn
 	if c.serverIP.IsValid() {

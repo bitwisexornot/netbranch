@@ -1,4 +1,4 @@
-// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 4.0.0
+// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.1
 //go:build linux && !android
 
 package v6
@@ -121,6 +121,43 @@ func TestKernel(t *testing.T) {
 	if err != nil || !strings.Contains(table, "100.64.0.2 timeout") {
 		t.Fatal("per-peer timeout", err)
 	}
+	// The renewal must retain the peer and restrict this workstation's
+	// application traffic to the active non-root UID before allowing it.
+	c.Role = "human"
+	c.uid = 1001
+	lease.Serial++
+	if err := c.apply(s, lease); err != nil {
+		t.Fatal("attended renewal", err)
+	}
+	table, err = nft("", "-n", "list", "table", "ip", "netbranch_lease")
+	if err != nil || !strings.Contains(table, "meta skuid 1001") || !strings.Contains(table, "echo-request") {
+		t.Fatal("missing attended UID gate", err, table)
+	}
+	c.uid = 0
+	lease.Serial++
+	if err := c.apply(s, lease); err == nil {
+		t.Fatal("human map allowed without an active UID")
+	}
+	c.Role = "machine"
+	site := 42
+	c.GatewaySite = &site
+	// A centrally disabled gateway should retain its ordinary enrollment
+	// without a LAN or a forwarding rule.
+	if err := c.apply(s, lease); err != nil {
+		t.Fatal("centrally withdrawn site", err)
+	}
+	table, err = nft("", "list", "table", "ip", "netbranch_lease")
+	if err != nil || strings.Contains(table, "snat") || strings.Contains(table, "skuid") {
+		t.Fatal("stale forwarding or user rule", err)
+	}
+	other := 43
+	lease.Self.GatewaySite = &other
+	lease.Serial++
+	if err := c.apply(s, lease); err == nil {
+		t.Fatal("accepted another gateway site")
+	}
+	lease.Self.GatewaySite = nil
+	c.GatewaySite = nil
 	lease.Serial++
 	lease.Generation++
 	lease.Peers = nil

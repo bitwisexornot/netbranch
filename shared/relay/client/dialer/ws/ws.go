@@ -1,3 +1,4 @@
+// ws.go|shared/relay/client/dialer/ws/ws.go|rev 6.0.1
 package ws
 
 import (
@@ -19,6 +20,9 @@ import (
 )
 
 type Dialer struct {
+	// HTTPClient, if set, owns transport and redirect policy. The ordinary
+	// dialer retains its existing platform-specific defaults.
+	HTTPClient *http.Client
 }
 
 func (d Dialer) Protocol() string {
@@ -37,7 +41,12 @@ func (d Dialer) Dial(ctx context.Context, address, serverName string) (net.Conn,
 	}
 
 	var underlying net.Conn
-	opts := createDialOptions(serverName, host, &underlying)
+	var opts *websocket.DialOptions
+	if d.HTTPClient != nil {
+		opts = &websocket.DialOptions{HTTPClient: d.HTTPClient, Host: host}
+	} else {
+		opts = createDialOptions(serverName, host, &underlying)
+	}
 
 	wsConn, resp, err := websocket.Dial(ctx, wsURL, opts)
 	if err != nil {

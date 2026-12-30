@@ -1,10 +1,11 @@
-// client_linux.go|client/internal/meshagent/v6/client_linux.go|rev 4.0.0
+// client_linux.go|client/internal/meshagent/v6/client_linux.go|rev 6.0.1
 //go:build linux && !android
 
 package v6
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -59,6 +61,9 @@ func (d *device) prepare(ctx context.Context, r *wire.Request) (*envelope.Encryp
 		return nil, errAuthority
 	}
 	r.Installation, r.Challenge, r.Network = s.Installation, info.Challenge, s.Network
+	if s.Enrollment != "" {
+		r.Installation = s.Enrollment
+	}
 	if r.Operation == "" {
 		r.Operation, err = network.NewID()
 		if err != nil {
@@ -93,7 +98,7 @@ var pending = errors.New("approval pending")
 
 func remoteError(err error) error {
 	switch status.Code(err) {
-	case codes.PermissionDenied, codes.Unauthenticated, codes.InvalidArgument:
+	case codes.PermissionDenied, codes.Unauthenticated, codes.InvalidArgument, codes.Aborted:
 		return errAuthority
 	case codes.FailedPrecondition:
 		return pending
@@ -169,7 +174,7 @@ func (d *device) enroll(ctx context.Context) error {
 		}
 	}
 	if s.ReviewURL != "" {
-		fmt.Fprintf(d.log, "Open %s and verify code %s for %s\n", s.ReviewURL, s.DisplayCode, s.Label)
+		fmt.Fprintln(d.log, "Waiting for confirmation in the enrolled user session.")
 		for {
 			_, err := d.call(ctx, wire.Request{Method: "FinishJoin", Join: s.Join})
 			if err == nil {
@@ -192,10 +197,12 @@ func (d *device) enroll(ctx context.Context) error {
 }
 
 func (d *device) follow(ctx context.Context) error {
-	if err := d.enroll(ctx); err != nil {
-		return err
+	if !d.paths.active() {
+		if err := d.enroll(ctx); err != nil {
+			return err
+		}
 	}
-	req := wire.Request{Method: "Sync", Join: d.state.Join}
+	req := wire.Request{Method: "Sync", Join: d.state.Join, TransportKey: d.paths.proof.Public().(ed25519.PublicKey)}
 	item, err := d.prepare(ctx, &req)
 	if err != nil {
 		return err
@@ -244,7 +251,7 @@ func (d *device) follow(ctx context.Context) error {
 				return remoteError(frame.err)
 			}
 			reply, err := d.decode(req, frame.packet)
-			if err != nil || reply.Lease == nil {
+			if err != nil || d.paths.verify(reply.Lease, req.Operation) != nil {
 				return errAuthority
 			}
 			lease := reply.Lease
@@ -280,6 +287,9 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 	}
 	if action == "check-v6" {
 		if c.Role == "machine" {
+			if existing, e := c.load(false); e == nil && existing.Join != "" {
+				return nil
+			}
 			_, err = c.invite()
 		}
 		return err
@@ -288,6 +298,9 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 		return errors.New("v6 networking requires root")
 	}
 	if action == "status-v6" {
+		if c.Role == "human" {
+			return activeStatus(c, out)
+		}
 		s, err := c.load(false)
 		if err != nil {
 			return err
@@ -320,10 +333,29 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 	if action == "run-v6" && !c.localEndpoint() {
 		return errors.New("assign the configured endpoint IPv4 address before starting v6")
 	}
+	if c.Role == "human" && action == "run-v6" {
+		return serveAttended(ctx, c, out)
+	}
 	s, err := c.load(action == "run-v6")
 	if err != nil {
 		return err
 	}
+	if c.Role == "human" && action == "logout-v6" {
+		// A pre-session enrollment has no provable local owner. Only the
+		// administrator can explicitly retire it while the service is down.
+		if s.Join != "" {
+			if err := c.run(ctx, s, action, out); err != nil {
+				return err
+			}
+		}
+		return os.Rename(filepath.Join(c.Directory, "device.json"), filepath.Join(c.Directory, "retired-"+s.Operation+".json"))
+	}
+	return c.run(ctx, s, action, out)
+}
+
+func (c config) run(parent context.Context, s *state, action string, out io.Writer) error {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
 	host := strings.TrimPrefix(c.Origin, "https://")
 	dial := func(child context.Context, address string) (net.Conn, error) {
 		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(child, "tcp4", address)
@@ -342,28 +374,62 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 		_, err = d.call(ctx, wire.Request{Join: s.Join, Method: "Logout"})
 		return err
 	}
+	d.paths, err = newPaths(ctx, c, s, conn)
+	if err != nil {
+		return err
+	}
+	// Loss of a control channel alone cannot extend or erase a still-valid
+	// map. Enforce both elapsed and UTC cutoffs, including while blocked in
+	// a retry, gRPC handshake, or after a wall clock change.
+	d.paths.jobs.Go(func() {
+		for wait(ctx, 500*time.Millisecond) {
+			if d.paths.expired() {
+				cancel()
+				return
+			}
+		}
+	})
+	defer d.paths.close()
+	defer cancel()
 	delay := 5
 	for {
 		before := s.Serial
-		err := d.follow(ctx)
-		if cleanup := c.withdraw(); cleanup != nil {
-			return cleanup
+		err = d.follow(ctx)
+		if ctx.Err() != nil || !errors.Is(err, errTransport) {
+			break
 		}
-		if ctx.Err() != nil {
-			return nil
-		}
-		if !errors.Is(err, errTransport) {
-			return err
+		if !d.paths.active() && !s.Expires.IsZero() {
+			if e := c.withdraw(); e != nil {
+				return e
+			}
 		}
 		if before != s.Serial {
 			delay = 5
 		}
-		fmt.Fprintln(out, "Coordinator unavailable. Interface withdrawn, retry scheduled.")
+		if d.paths.active() {
+			fmt.Fprintln(out, "Coordinator unavailable. Current map remains valid only until its original cutoff.")
+		} else {
+			fmt.Fprintln(out, "Coordinator unavailable. No active map.")
+		}
 		select {
 		case <-ctx.Done():
-			return nil
+			err = ctx.Err()
 		case <-time.After(time.Duration(min(60, delay+rand.IntN(6))) * time.Second):
+		}
+		if ctx.Err() != nil {
+			break
 		}
 		delay = min(60, delay*2)
 	}
+	cancel()
+	if cleanup := c.withdraw(); cleanup != nil {
+		return cleanup
+	}
+	if parent.Err() != nil {
+		return nil
+	}
+	if d.paths.expired() {
+		return errors.New("map expired during coordinator interruption")
+	}
+	return err
 }

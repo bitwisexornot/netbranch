@@ -1,4 +1,4 @@
-// wireguard_linux.go|client/internal/meshagent/v6/wireguard_linux.go|rev 4.0.0
+// wireguard_linux.go|client/internal/meshagent/v6/wireguard_linux.go|rev 6.0.1
 //go:build linux && !android
 
 package v6
@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -31,7 +32,7 @@ func validate(c config, s *state, l *wire.Lease) error {
 		l.Issued.After(time.Now().Add(5*time.Second)) || time.Until(l.Expires) < time.Second ||
 		l.Expires.Sub(l.Issued) > 600*time.Second || !l.Expires.After(l.Issued) ||
 		l.RefreshSeconds < 1 || l.RefreshSeconds > 120 || l.Self.Key != s.Secret.PublicKey() || l.Self.Endpoint != c.Endpoint ||
-		s.Address != "" && s.Address != l.Self.Address || !wire.SameSite(c.GatewaySite, l.Self.GatewaySite) {
+		s.Address != "" && s.Address != l.Self.Address || l.Self.GatewaySite != nil && !wire.SameSite(c.GatewaySite, l.Self.GatewaySite) {
 		return errAuthority
 	}
 	ids := map[string]bool{}
@@ -107,8 +108,18 @@ func guard(l *wire.Lease, remove bool, g sitePlan) error {
 		}
 		b.WriteString(` chain ingress {
   type filter hook input priority -15; policy accept;
-  iifname "netbranch6" ip saddr @live accept
 `)
+		owner := ""
+		if g.uid != 0 {
+			// A local desktop may initiate connections only as its enrolled
+			// Unix user. Do not deliver inbound application requests to
+			// unrelated local daemons. Keep authorized kernel ping replies.
+			b.WriteString(`  iifname "netbranch6" ip saddr @live icmp type echo-request accept
+  iifname "netbranch6" ct state != { established, related } drop
+`)
+			owner = fmt.Sprintf("meta skuid %d ", g.uid)
+		}
+		b.WriteString("  iifname \"netbranch6\" ip saddr @live accept\n")
 		if len(routed) > 0 {
 			b.WriteString("  iifname \"netbranch6\" ip saddr @sites ct state established,related accept\n")
 		}
@@ -116,10 +127,13 @@ func guard(l *wire.Lease, remove bool, g sitePlan) error {
  }
  chain egress {
   type filter hook output priority -15; policy accept;
-  oifname "netbranch6" ip daddr @live accept
 `)
+		if g.uid != 0 {
+			b.WriteString("  oifname \"netbranch6\" ip daddr @live icmp type echo-reply ct state established accept\n")
+		}
+		fmt.Fprintf(&b, "  oifname \"netbranch6\" %sip daddr @live accept\n", owner)
 		if len(routed) > 0 {
-			b.WriteString("  oifname \"netbranch6\" ip daddr @sites accept\n")
+			fmt.Fprintf(&b, "  oifname \"netbranch6\" %sip daddr @sites accept\n", owner)
 		}
 		b.WriteString(`  oifname "netbranch6" drop
  }
@@ -168,6 +182,9 @@ func (c config) link() (netlink.Link, error) {
 }
 
 func (c config) withdraw() error {
+	if c.ready != nil {
+		c.ready.Store(false)
+	}
 	l, err := c.link()
 	if err != nil {
 		return err
@@ -210,16 +227,40 @@ func (c config) apply(s *state, l *wire.Lease) error {
 		}
 		dst, err := netip.ParsePrefix(r.Dst.String())
 		if err != nil || pool.Overlaps(dst) {
-			return errors.New("Private conflicts with an existing IPv4 route")
+			name := fmt.Sprintf("ifindex %d", r.LinkIndex)
+			if other, e := netlink.LinkByIndex(r.LinkIndex); e == nil {
+				name = other.Attrs().Name
+			}
+			return fmt.Errorf("Private conflicts with IPv4 route %s on %s", r.Dst, name)
 		}
 	}
 	own := 0
 	if link != nil {
 		own = link.Attrs().Index
 	}
+	if c.GatewaySite != nil && l.Self.GatewaySite == nil {
+		// An authenticated administrative withdrawal disables transit,
+		// without retiring the machine or changing its original assignment.
+		if link != nil {
+			if os.WriteFile(forwarding(iface), []byte("0\n"), 0600) != nil {
+				return errSite
+			}
+		}
+		if err := c.restoreSite(); err != nil {
+			return err
+		}
+		c.GatewaySite = nil
+	}
 	plan, err := c.planSites(l, routes, own)
 	if err != nil {
 		return err
+	}
+	if c.Role == "human" && c.uid == 0 {
+		return errAuthority
+	}
+	plan.uid = c.uid
+	if c.ready != nil {
+		c.ready.Store(false)
 	}
 	if guard(nil, false, plan) != nil {
 		return fmt.Errorf("%w (initial firewall)", errDevice)
@@ -243,9 +284,40 @@ func (c config) apply(s *state, l *wire.Lease) error {
 			return fmt.Errorf("%w (IPv4 assignment)", errDevice)
 		}
 	}
+	// Constrain only our own interface. IPv6 may also be compiled out
+	// or disabled system-wide, in which case the knob is absent.
+	disable := "/proc/sys/net/ipv6/conf/" + iface + "/disable_ipv6"
+	if v, e := os.ReadFile(disable); e == nil {
+		if string(v) != "1\n" && os.WriteFile(disable, []byte("1\n"), 0600) != nil {
+			return fmt.Errorf("%w (IPv4-only interface)", errDevice)
+		}
+	} else if !errors.Is(e, os.ErrNotExist) {
+		return errDevice
+	}
 	port, _ := netip.ParseAddrPort(c.Endpoint)
 	listen := int(port.Port())
-	cfg := wgtypes.Config{PrivateKey: &s.Secret, ListenPort: &listen, ReplacePeers: true}
+	// Reconcile instead of resetting peer state on every lease renewal.
+	// In particular preserve the endpoint selected by ICE or the relay.
+	device, err := wgctrl.New()
+	if err != nil {
+		return fmt.Errorf("%w (WireGuard netlink)", errDevice)
+	}
+	defer device.Close()
+	existing, err := device.Device(iface)
+	if err != nil || existing.PublicKey != (wgtypes.Key{}) && existing.PublicKey != s.Secret.PublicKey() {
+		return errDevice
+	}
+	old := map[wgtypes.Key]bool{}
+	for _, p := range existing.Peers {
+		old[p.PublicKey] = true
+	}
+	cfg := wgtypes.Config{}
+	if existing.PublicKey == (wgtypes.Key{}) {
+		cfg.PrivateKey = &s.Secret
+	}
+	if existing.ListenPort != listen {
+		cfg.ListenPort = &listen
+	}
 	targets := map[string]*net.IPNet{}
 	for _, p := range l.Peers {
 		addr, _ := netip.ParseAddrPort(p.Endpoint)
@@ -257,13 +329,22 @@ func (c config) apply(s *state, l *wire.Lease) error {
 			allowed = append(allowed, *block)
 			targets[block.String()] = block
 		}
-		cfg.Peers = append(cfg.Peers, wgtypes.PeerConfig{PublicKey: p.Key, Endpoint: net.UDPAddrFromAddrPort(addr), ReplaceAllowedIPs: true, AllowedIPs: allowed})
+		interval := keepalive
+		peer := wgtypes.PeerConfig{PublicKey: p.Key, ReplaceAllowedIPs: true, AllowedIPs: allowed, PersistentKeepaliveInterval: &interval}
+		if !old[p.Key] {
+			peer.Endpoint = net.UDPAddrFromAddrPort(addr)
+		}
+		cfg.Peers = append(cfg.Peers, peer)
+		delete(old, p.Key)
 	}
-	device, err := wgctrl.New()
-	if err != nil {
-		return fmt.Errorf("%w (WireGuard netlink)", errDevice)
+	for key := range old {
+		cfg.Peers = append(cfg.Peers, wgtypes.PeerConfig{PublicKey: key, Remove: true})
 	}
-	defer device.Close()
+	if c.paths != nil {
+		if err := c.paths.update(l); err != nil {
+			return err
+		}
+	}
 	if device.ConfigureDevice(iface, cfg) != nil || netlink.LinkSetUp(link) != nil {
 		return fmt.Errorf("%w (WireGuard configuration)", errDevice)
 	}
@@ -287,9 +368,24 @@ func (c config) apply(s *state, l *wire.Lease) error {
 	if err := c.enableSite(plan); err != nil {
 		return err
 	}
+	if c.paths != nil && !c.paths.active() {
+		return errAuthority
+	}
 	if guard(l, false, plan) != nil {
 		return fmt.Errorf("%w (firewall deadline)", errDevice)
 	}
 	s.Address, s.Serial, s.Generation, s.Expires = l.Self.Address, l.Serial, l.Generation, l.Expires
-	return c.save(s)
+	s.Routes = []string{}
+	for _, p := range l.Peers {
+		if lan, ok := plan.routes[p.ID]; ok {
+			s.Routes = append(s.Routes, lan.String())
+		}
+	}
+	if err := c.save(s); err != nil {
+		return err
+	}
+	if c.ready != nil {
+		c.ready.Store(true)
+	}
+	return nil
 }
