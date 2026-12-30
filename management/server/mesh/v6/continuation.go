@@ -42,14 +42,8 @@ func (c *Coordinator) startStepUp(ctx context.Context, w http.ResponseWriter, a 
 	if err != nil {
 		return "", err
 	}
-	next, err := c.auth.StartLogin(ctx, browser.PostgresPending{DB: c.db}, c.binding, ck.Value, browser.Login{
-		Scope: browser.Manage, ExpectedSubject: a.Subject, StepUp: true, ContinuationID: id})
-	if err != nil {
-		c.cancelStepUp(ctx, ck.Value, id)
-		return "", ErrUnavailable
-	}
 	http.SetCookie(w, ck)
-	return next, nil
+	return "/continue/" + id, nil
 }
 
 func (c *Coordinator) cancelStepUp(ctx context.Context, attempt, id string) {

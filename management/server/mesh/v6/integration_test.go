@@ -96,7 +96,7 @@ func TestCoordinator(t *testing.T) {
 	if db.QueryRowContext(ctx, `SELECT ssl AND inet_client_addr()='127.0.0.1'::inet FROM pg_stat_ssl WHERE pid=pg_backend_pid()`).Scan(&tls) != nil || !tls {
 		t.Fatal("TLS fixture required")
 	}
-	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema, siteSchema, operationsSchema, deliverySchema} {
+	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema, siteSchema, operationsSchema, deliverySchema, resumeSchema} {
 		if _, err = db.ExecContext(ctx, ddl); err != nil {
 			t.Fatal(err)
 		}

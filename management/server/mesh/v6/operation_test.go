@@ -122,10 +122,41 @@ func exerciseOperations(t *testing.T, base, standby *Coordinator, db *sql.DB) {
 		t.Fatal("stale invitation", e)
 	}
 	w = httptest.NewRecorder()
-	if _, e = c.startStepUp(ctx, w, a, o); e != nil || !f.pending.StepUp || f.pending.ExpectedSubject != a.Subject {
-		t.Fatal("start step-up", e)
+	local, e := c.startStepUp(ctx, w, a, o)
+	if e != nil || !strings.HasPrefix(local, "/continue/") {
+		t.Fatal("local continuation", e)
 	}
 	attempt := w.Result().Cookies()[0].Value
+	stored, e := other.selectDraft(ctx, a, "", "")
+	if e != nil || local != "/continue/"+stored.ID {
+		t.Fatal("find draft on B", e)
+	}
+	if _, e = other.authorizationURL(ctx, a, stored.ID, "invalid"); e != ErrDenied {
+		t.Fatal("unbound draft")
+	}
+	if _, e = other.authorizationURL(ctx, a, stored.ID, attempt); e != nil || !f.pending.StepUp || f.pending.ExpectedSubject != a.Subject {
+		t.Fatal("authorize draft", e)
+	}
+	// Simulate losing the worker after code consumption. A new tab in the
+	// same signed-in session may review the operation and replace its nonce.
+	resume := httptest.NewRequest("POST", c.binding.Origin+"/resume/"+stored.ID, strings.NewReader("csrf="+csrf(binding, "admin")))
+	resume.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resume.Header.Set("Origin", c.binding.Origin)
+	resume.AddCookie(&http.Cookie{Name: adminCookie, Value: binding})
+	mux := http.NewServeMux()
+	other.RegisterWeb(mux)
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, resume)
+	if w.Code != 303 || w.Header().Get("Location") != local || len(w.Result().Cookies()) != 1 {
+		t.Fatal("failed continuation recovery", w.Code)
+	}
+	if _, e = c.authorizationURL(ctx, a, stored.ID, attempt); e != ErrDenied {
+		t.Fatal("replaced attempt survived")
+	}
+	attempt = w.Result().Cookies()[0].Value
+	if _, e = c.authorizationURL(ctx, a, stored.ID, attempt); e != nil {
+		t.Fatal("resume on original node", e)
+	}
 	grant.ContinuationID = f.pending.ContinuationID
 	grant.AccessToken = id(t)
 	grant.StepUp = true

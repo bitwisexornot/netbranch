@@ -45,6 +45,9 @@ var operationsSchema string
 //go:embed 007_delivery.sql
 var deliverySchema string
 
+//go:embed 008_resume.sql
+var resumeSchema string
+
 var errDatabase = errors.New("v6 requires a dedicated PostgreSQL 17.11+ writer, verified TLS and the correct database role")
 var errMigration = errors.New("v6 schema migration failed, verify owner rights, existing schemas and mesh_v6_runtime")
 
@@ -188,6 +191,7 @@ func Migrate(ctx context.Context, path string) error {
 	if !delivery {
 		scripts = append(scripts, deliverySchema)
 	}
+	scripts = append(scripts, resumeSchema)
 	for _, script := range scripts {
 		_, body, ok := strings.Cut(script, "BEGIN;")
 		body, tail, end := strings.Cut(body, "COMMIT;")
@@ -208,6 +212,8 @@ func Migrate(ctx context.Context, path string) error {
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.revocation','DELETE')
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.invite_delivery','DELETE')
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.continuation','DELETE')
+        AND has_column_privilege('mesh_v6_runtime','netbranch_v6.continuation','binding_digest','UPDATE')
+        AND NOT has_column_privilege('mesh_v6_runtime','netbranch_v6.continuation','draft','UPDATE')
         AND has_column_privilege('mesh_v6_runtime','netbranch_v6.web_session','last_mfa','UPDATE')
         AND NOT has_table_privilege('mesh_v6_runtime','netbranch_v6.network','DELETE')`).Scan(&valid); err != nil || !valid {
 		return errMigration

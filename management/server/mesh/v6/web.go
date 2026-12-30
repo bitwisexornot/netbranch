@@ -25,6 +25,7 @@ type webPeer struct {
 	ID, Label, Address, Site, Operation string
 }
 type webView struct {
+	Draft                                           webDraft
 	Peers                                           []webPeer
 	Title, Join, Code, Label, CSRF, Subject, Invite string
 	Operation, Invitation, Notice                   string
@@ -46,6 +47,11 @@ main{background:white;padding:2rem;border-radius:1rem}small{color:#14685f;font-w
 {{if not .ReadOnly}}<form action="/policy" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="generation" value="{{.Generation}}">
 <input type="hidden" name="operation_id" value="{{.Operation}}"><label><input type="checkbox" name="allow" value="yes" {{if .All}}checked{{end}}> Allow all peers to reach one another</label><p><button>Save</button></p></form>
 <form action="/invite" method="post"><input type="hidden" name="operation_id" value="{{.Invitation}}"><input type="hidden" name="generation" value="{{.Generation}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><label>Gateway site, if needed <input type="number" min="0" max="254" name="site"></label><p><button>Create server invitation</button></p></form>{{else}}<p>Inventory only. Sign out to use a management account.</p>{{end}}
+{{if .Draft.ID}}<section><h2>Pending approval</h2>
+<p>Review the saved change. Continuing opens a fresh sign-in for this action.</p>
+<p><code>{{.Draft.Description}}</code></p>
+<form action="/resume/{{.Draft.ID}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Resume approval</button></form>
+<form action="/discard/{{.Draft.ID}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Discard change</button></form></section>{{end}}
 <h2>Enrolled devices</h2>
 {{range .Peers}}<article><b>{{.Label}}</b> · <code>{{.Address}}</code>{{if .Site}} · Site {{.Site}}{{end}}
 {{if not $.ReadOnly}}<details><summary>Remove device</summary><form method="post" action="/withdraw">
@@ -110,7 +116,7 @@ func mutation(w http.ResponseWriter, r *http.Request, origin, value, path string
 func (c *Coordinator) RegisterWeb(mux *http.ServeMux) {
 	for _, pattern := range []string{"GET /{$}", "GET /join/{id}", "POST /join/{id}", "POST /auth/wave/start",
 		"GET " + browser.CallbackPath, "GET /approved", "GET /cancelled", "GET /changed", "GET /restart", "GET /result/{id}", "POST /auth/wave/read",
-		"GET /api/v6/{collection}", "GET /api/v6/operations/{id}", "POST /api/v6/operations", "POST /auth/logout", "POST /policy", "POST /invite", "POST /withdraw"} {
+		"POST /resume/{id}", "POST /discard/{id}", "GET /continue/{id}", "GET /api/v6/{collection}", "GET /api/v6/operations/{id}", "POST /api/v6/operations", "POST /auth/logout", "POST /policy", "POST /invite", "POST /withdraw"} {
 		mux.HandleFunc(pattern, c.web)
 	}
 }
@@ -135,6 +141,10 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	if strings.HasPrefix(p, "/api/v6/") {
 		c.api(ctx, w, r, admin)
+		return
+	}
+	if strings.HasPrefix(p, "/continue/") || strings.HasPrefix(p, "/resume/") || strings.HasPrefix(p, "/discard/") {
+		c.navigateDraft(w, r.WithContext(ctx), admin, attempt)
 		return
 	}
 	switch p {
@@ -292,6 +302,13 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				unavailable()
 				return
+			}
+			if !view.ReadOnly {
+				view.Draft, err = c.selectDraft(ctx, actor, "", "")
+				if err != nil && !errors.Is(err, ErrDenied) {
+					unavailable()
+					return
+				}
 			}
 			if err = c.fillPeers(ctx, &view); err != nil {
 				unavailable()
