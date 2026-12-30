@@ -55,9 +55,20 @@ public final class JoinActivity extends Activity {
         origin = new EditText(this);
         origin.setHint("https://connect.example.org");
         origin.setSingleLine();
+        origin.setSaveEnabled(false);
+        origin.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         origin.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         page.addView(origin);
-        button(page, "Connect", v -> start(origin.getText().toString().trim()));
+        button(page, "Connect", v -> {
+            String value = origin.getText().toString().trim();
+            // Do not copy arbitrary text, credentials or callback URLs into a
+            // service Intent or saved state. The binding checks canonical DNS.
+            if (value.length() > 261 || !value.matches("https://[a-z0-9.-]+\\.[a-z]{2,63}")) {
+                origin.setError("Use an HTTPS origin such as https://connect.example.org");
+                return;
+            }
+            start(value);
+        });
         button(page, "Resume", v -> start(""));
         status = new TextView(this);
         status.setTextSize(18);
@@ -78,7 +89,7 @@ public final class JoinActivity extends Activity {
                 new Intent(this, JoinService.class).setAction(JoinService.RETIRE)));
         if (state != null) {
             requested = state.getString("requested");
-            origin.setText(state.getString("origin", ""));
+            if (requested != null) origin.setText(requested);
         }
         setContentView(page);
     }
@@ -119,7 +130,6 @@ public final class JoinActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("requested", requested);
-        state.putString("origin", origin.getText().toString());
     }
 
     @Override protected void onResume() {
