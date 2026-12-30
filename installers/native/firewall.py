@@ -14,6 +14,7 @@ import sys
 NAME = 'netbranch_site'
 OWNER = 'netbranch-installer-v4'
 TABLE = ('ip', NAME)
+LEASE = ('ip', 'netbranch_lease')
 WAVE = {('ip', 'wave_site_lan'), ('ip', 'wave_site_edge')}
 SERVICE = 'netbranch-firewall.service'
 RULES = Path('/etc/netbranch/firewall.nft')
@@ -146,14 +147,14 @@ def inventory():
               if 'table' in entry}
     for key in WAVE & tables.keys():
         require(tables[key].get('comment') == 'wave-installer-v4', 'unrecognized WAVE firewall table')
-    if TABLE in tables:
-        require(tables[TABLE].get('comment') == OWNER, 'unrecognized NetBranch firewall table')
+    for key in {TABLE, LEASE} & tables.keys():
+        require(tables[key].get('comment') == OWNER, 'unrecognized NetBranch firewall table')
     for entry in entries:
         chain = entry.get('chain', {})
         if 'hook' not in chain or chain['family'] not in ('ip', 'inet', 'bridge', 'netdev'):
             continue
         key = (chain['family'], chain['table'])
-        require(key == TABLE or key in WAVE, f'unsupported firewall owner {key[0]} {key[1]}')
+        require(key in {TABLE, LEASE} or key in WAVE, f'unsupported firewall owner {key[0]} {key[1]}')
     return tables.get(TABLE)
 
 

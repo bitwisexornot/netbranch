@@ -116,6 +116,12 @@ def exercise(tmp):
     firewall.nft('delete', 'table', 'ip', 'external')
     firewall.nft('-f', '-', batch='create table ip wave_site_lan { comment "wave-installer-v4"; }\n'
                  'add chain ip wave_site_lan input { type filter hook input priority -11; policy accept; }\n')
+    firewall.nft('add','table','ip','netbranch_lease')
+    denied(firewall.inventory, 'unrecognized NetBranch firewall table')
+    firewall.nft('delete','table','ip','netbranch_lease')
+    firewall.nft('-f', '-', batch='create table ip netbranch_lease { comment "netbranch-installer-v4"; }\n'
+                 'add chain ip netbranch_lease output { type filter hook output priority -11; policy accept; }\n')
+    lease = firewall.nft('-j', '-a', 'list', 'table', 'ip', 'netbranch_lease')
     prior = firewall.nft('-j', '-a', 'list', 'table', 'ip', 'wave_site_lan')
     firewall.check_services(dict(CFG, dns_enabled=False, https_mode='existing'))
     for owner in ('wave-caddy.service', 'waveportald@cli.service'):
@@ -139,6 +145,7 @@ def exercise(tmp):
     traffic()
     firewall.rollback(rules, receipt)
     assert not receipt.exists() and firewall.inventory() is None
+    assert lease == firewall.nft('-j', '-a', 'list', 'table', 'ip', 'netbranch_lease')
     assert prior == firewall.nft('-j', '-a', 'list', 'table', 'ip', 'wave_site_lan')
     firewall.start(rules, receipt)
     firewall.nft('add', 'rule', 'ip', firewall.NAME, 'input', 'tcp', 'dport', '12345', 'return')

@@ -55,6 +55,9 @@ The installer owns one nftables table, `ip netbranch_site`, marked
 forwarding and other tables unchanged. No rule flushes a host ruleset.
 The table may coexist with the two WAVE tables `ip wave_site_lan` and
 `ip wave_site_edge` bearing the exact `wave-installer-v4` comment.
+The optional local agent maintains its own `ip netbranch_lease` table.
+It must bear the exact `netbranch-installer-v4` comment. Central restart
+and rollback preserve this table, including live lease changes.
 A different hooked IPv4 owner, legacy filter, active or boot-enabled
 firewall manager, occupied endpoint or existing managed unit stops the
 installation. The default Ubuntu UFW boot unit is tolerated only when
