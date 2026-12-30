@@ -45,6 +45,23 @@ modes. It also covers both join types in each dependency mode and checks
 the eight legacy package recipe names against the package roster. This is
 a rendering test. It does not install legacy packages or redeem credentials.
 
+## IPv4 policy and package tests
+
+Use a disposable Ubuntu guest with systemd, iproute2, nftables, util-linux
+and an empty initial NetBranch installation. The package tests inspect
+dpkg and use mocked APT calls. The root fixture requires the lab marker
+`/run/paired-lab` and separates both test endpoints into fresh network
+namespaces. It never installs its table in the guest's main namespace.
+
+```bash
+python3 -IB tests/installers/packages_test.py -v
+sudo python3 -IB tests/installers/firewall_test.py
+```
+
+The [central policy](../../installers/native/FIREWALL.md) test checks
+both sites, managed and external HTTPS, optional DNS, owner conflicts,
+traffic across paired veth links, replay, drift and scoped rollback.
+
 ## Offline Go toolchain fixture
 
 Use a verified official Go archive on the guest's own filesystem. The

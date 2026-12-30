@@ -46,10 +46,16 @@ CHECK_ROWS = """
 DO $$ BEGIN
 ASSERT (SELECT count(*) FROM tsigkeys)=1;
 ASSERT (SELECT count(*) FROM domainmetadata)=6;
+ASSERT NOT EXISTS(SELECT FROM domainmetadata m JOIN domains d ON m.domain_id=d.id
+ WHERE d.name NOT IN ('dhcp42.wave.lan','42.16.172.in-addr.arpa'));
+ASSERT (SELECT count(*) FROM domainmetadata WHERE kind='TSIG-ALLOW-DNSUPDATE'
+        AND content='site-42.wave.lan')=2;
+ASSERT (SELECT count(*) FROM records r JOIN domains d ON r.domain_id=d.id
+ WHERE r.name='42.waveaudio.wave.lan' AND r.type='A' AND d.name='wave.lan')=1;
 ASSERT (SELECT count(*) FROM records)=2564;
 ASSERT (SELECT count(*) FROM records WHERE name='23.42.16.172.in-addr.arpa' AND type='PTR'
-        AND content='waveaudio.42.wave.lan')=1;
-ASSERT (SELECT count(*) FROM records WHERE name='waveaudio.42.wave.lan' AND type='A'
+        AND content='42.waveaudio.wave.lan')=1;
+ASSERT (SELECT count(*) FROM records WHERE name='42.waveaudio.wave.lan' AND type='A'
         AND content='172.16.42.23')=1;
 ASSERT NOT EXISTS(SELECT FROM records WHERE type='AAAA' OR name LIKE '%.ip6.arpa');
 END $$;
@@ -70,14 +76,16 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     seed = dns.seed(255)
     execute(schema)
     execute(seed)
-    execute("UPDATE records SET content='ns0.wave.lan hostmaster.wave.lan 11 3600 600 604800 60' "
-            "WHERE name='42.wave.lan' AND type='SOA';")
+    execute("UPDATE records SET content='0.ns.wave.lan hostmaster.wave.lan 11 3600 600 604800 60' "
+            "WHERE name='dhcp42.wave.lan' AND type='SOA';")
     execute(seed)
     execute("""
     DO $$ BEGIN
     ASSERT (SELECT count(*) FROM domains)=512;
     ASSERT (SELECT count(*) FROM records)=2558;
-    ASSERT (SELECT count(*) FROM records WHERE name='42.wave.lan' AND type='SOA' AND content LIKE '% 11 %')=1;
+    ASSERT (SELECT count(*) FROM records WHERE name IN ('0.ns.wave.lan','1.ns.wave.lan') AND type='A')=2;
+    ASSERT NOT EXISTS(SELECT FROM domains WHERE name ~ '^[0-9]+[.]wave[.]lan$');
+    ASSERT (SELECT count(*) FROM records WHERE name='dhcp42.wave.lan' AND type='SOA' AND content LIKE '% 11 %')=1;
     END $$;
     """)
     print("PASS 512 zones, 2558 seed records, repeat seed preserves SOA serial", flush=True)
@@ -108,6 +116,24 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         execute(update)  # The original TSIG and records still match.
         print(f"PASS transaction rollback on {label}", flush=True)
 
+    reject("reused TSIG key", dns.site_sql(dict(site=43, hosts={"gateway": "172.16.43.254"}), key, 255))
+    for label in ("ns", "dhcp42", "dhcp43"):
+        try:
+            dns.site_sql(dict(site=42, hosts={label: "172.16.42.33"}), key, 255)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("accepted reserved DNS infrastructure label")
+    execute("INSERT INTO domainmetadata(domain_id,kind,content) SELECT id,'TSIG-ALLOW-DNSUPDATE','bad' FROM domains WHERE name='wave.lan';")
+    reject("unsafe parent authority", update)
+    execute("DELETE FROM domainmetadata WHERE content='bad';")
+    execute(CHECK_ROWS)
+    for zone, foreign_key in (("dhcp43.wave.lan", "SITE-42.wave.lan."), ("dhcp42.wave.lan", "site-43.wave.lan")):
+        execute(f"INSERT INTO domainmetadata(domain_id,kind,content) SELECT id,'TSIG-ALLOW-DNSUPDATE','{foreign_key}' FROM domains WHERE name='{zone}';")
+        reject("cross-site TSIG grant", update)
+        execute(f"DELETE FROM domainmetadata WHERE content='{foreign_key}';")
+        execute(CHECK_ROWS)
+    print("PASS site-first static records, dedicated dynamic grants, reservation labels and isolation", flush=True)
     keys = [base64.b64encode(secrets.token_bytes(32)).decode("ascii") for _ in range(3)]
     first = dns.reserve_sql("oak", keys[0], 255)
     second = dns.reserve_sql("pine", keys[1], 255)

@@ -13,11 +13,16 @@ import unittest
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO / 'examples/installers'
 NATIVE = REPO / 'installers/native/netbranch-install/netbranch-install'
-UNITS = 'usr/local/lib/systemd/system/netbranch-'
-DNS = {'etc/apt/sources.list.d/pdns.list', 'etc/apt/preferences.d/auth-51',
+SYSTEMD = 'usr/local/lib/systemd/system/'
+UNITS = SYSTEMD + 'netbranch-'
+ORDER = '.service.d/95-netbranch-firewall.conf'
+FIREWALL = {'etc/netbranch/firewall.nft', UNITS + 'firewall.service',
+            'usr/local/libexec/netbranch/netbranch-firewall.py',
+            *(UNITS + item + ORDER for item in ('mesh', 'signal', 'relay'))}
+DNS = {SYSTEMD + 'pdns' + ORDER, 'etc/apt/sources.list.d/pdns.list', 'etc/apt/preferences.d/auth-51',
        'etc/powerdns/pdns-netbranch.conf', 'etc/systemd/system/pdns.service.d/90-netbranch.conf',
        'usr/local/share/netbranch/dns/zones.sql'}
-HTTPS = {'etc/caddy/netbranch.Caddyfile', 'etc/systemd/system/netbranch-caddy.service'}
+HTTPS = {UNITS + 'caddy' + ORDER, 'etc/caddy/netbranch.Caddyfile', 'etc/systemd/system/netbranch-caddy.service'}
 CENTRAL = {'etc/netbranch/secrets/mesh/wave.link', 'etc/netbranch/secrets/mesh/transport.pem',
            'etc/netbranch/central.toml', 'etc/netbranch/signal.toml', 'etc/netbranch/relay.toml',
            UNITS + 'mesh.service', UNITS + 'signal.service', UNITS + 'relay.service'}
@@ -40,7 +45,7 @@ class FileMatrix(unittest.TestCase):
             p = dest / item
             if item.endswith('.toml'):
                 tomllib.loads(p.read_text())
-            if item == 'installer.toml' or '/secrets/' in item:
+            if item in ('installer.toml', 'etc/netbranch/firewall.nft') or '/secrets/' in item:
                 self.assertIn(stat.S_IMODE(p.stat().st_mode), (0o400, 0o600))
             elif item.endswith(('.conf', '.Caddyfile')) and (item in DNS or item in HTTPS):
                 if 'systemd/' not in item:
@@ -68,8 +73,14 @@ class FileMatrix(unittest.TestCase):
                     cfg.update(dependencies='offline', source_cache='/srv/offline/proxy')
                 if dns:
                     cfg.update(pg_host='db.example.org', pg_password='test-writer-fixture')
-                files = CENTRAL | (DNS if dns else set()) | (HTTPS if mode == 'auto' else {'etc/netbranch/proxy.Caddyfile'})
+                files = CENTRAL | FIREWALL | (DNS if dns else set()) | (HTTPS if mode == 'auto' else {'etc/netbranch/proxy.Caddyfile'})
                 dest = self.render(wd, cfg, files)
+                rules = (dest / 'etc/netbranch/firewall.nft').read_text()
+                self.assertIn('udp dport 3478 accept', rules)
+                self.assertEqual('tcp dport { 80, 443 } accept' in rules, mode == 'auto')
+                self.assertEqual(f'ip daddr 172.16.{site}.254' in rules, dns)
+                self.assertNotIn('5432', rules)
+                self.assertNotIn('flush', rules)
                 active = tomllib.loads((dest / 'etc/netbranch/central.toml').read_text())
                 self.assertEqual(active['issuer'], 'https://login.example.org')
                 self.assertEqual(active['site'], site)

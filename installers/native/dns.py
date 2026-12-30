@@ -86,7 +86,7 @@ webserver=no
 
 
 def zones(number):
-    return (f'{number}.wave.lan', f'{number}.16.172.in-addr.arpa')
+    return (f'dhcp{number}.wave.lan', f'{number}.16.172.in-addr.arpa')
 
 
 def records(count):
@@ -98,13 +98,13 @@ def records(count):
         names.extend(zones(n))
     rows = []
     for name in names:
-        rows.append((name, name, 'SOA', 'ns0.wave.lan hostmaster.wave.lan 1 3600 600 604800 60'))
-        for ns in ('ns0.wave.lan', 'ns1.wave.lan'):
+        rows.append((name, name, 'SOA', '0.ns.wave.lan hostmaster.wave.lan 1 3600 600 604800 60'))
+        for ns in ('0.ns.wave.lan', '1.ns.wave.lan'):
             rows.append((name, name, 'NS', ns))
             if name not in (parent, rev):
                 rows.append((parent if name.endswith('.wave.lan') else rev, name, 'NS', ns))
     for n in (0, 1):
-        rows.append((parent, f'ns{n}.wave.lan', 'A', f'172.16.{n}.254'))
+        rows.append((parent, f'{n}.ns.wave.lan', 'A', f'172.16.{n}.254'))
     return names, rows
 
 
@@ -122,6 +122,13 @@ DO $$ BEGIN IF pg_is_in_recovery() THEN RAISE EXCEPTION 'writable primary requir
 def seed(count):
     names, rows = records(count)
     return BEGIN + """
+DO $$ BEGIN
+IF EXISTS(SELECT FROM domains WHERE name ~ '^[0-9]+[.]wave[.]lan$')
+THEN RAISE EXCEPTION 'legacy numbered DNS zones need an explicit cutover'; END IF;
+IF EXISTS(SELECT FROM domainmetadata m JOIN domains d ON d.id=m.domain_id
+ WHERE d.name='wave.lan' AND m.kind IN ('TSIG-ALLOW-DNSUPDATE','ALLOW-DNSUPDATE-FROM'))
+THEN RAISE EXCEPTION 'the shared static parent must have no update grant'; END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS netbranch_lan (
     site smallint PRIMARY KEY CHECK (site BETWEEN 2 AND 254),
     label text UNIQUE NOT NULL,
@@ -165,7 +172,7 @@ BEGIN
     SELECT n INTO chosen FROM generate_series(2,{count-1}) n
     WHERE NOT EXISTS(SELECT FROM netbranch_lan WHERE site=n)
       AND NOT EXISTS(SELECT FROM tsigkeys WHERE name='site-'||n||'.wave.lan')
-      AND EXISTS(SELECT FROM domains WHERE name=n||'.wave.lan' AND type='NATIVE')
+      AND EXISTS(SELECT FROM domains WHERE name='dhcp'||n||'.wave.lan' AND type='NATIVE')
       AND EXISTS(SELECT FROM domains WHERE name=n||'.16.172.in-addr.arpa' AND type='NATIVE')
     ORDER BY n LIMIT 1;
     IF chosen IS NULL THEN RAISE EXCEPTION 'no unreserved branch LAN available'; END IF;
@@ -220,7 +227,7 @@ tsig_file = "{path}"
         with lan.open('x') as f:
             f.write(text)
     check(lan.read_text() == text, 'reservation changed, review files before continuing')
-    print(f'Reserved {n}.wave.lan. 172.16.{n}.0/24 in {lan}')
+    print(f'Reserved site {n}, 172.16.{n}.0/24 and dhcp{n}.wave.lan in {lan}')
 
 
 def site_sql(doc, key, count):
@@ -233,6 +240,7 @@ def site_sql(doc, key, count):
     rows, ips = [], set()
     for label, addr in sorted(doc['hosts'].items()):
         check(re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label), 'invalid host label')
+        check(label != 'ns' and not re.fullmatch('dhcp[0-9]+', label), 'reserved DNS infrastructure label')
         check(type(addr) is str, 'host address must be a dotted IPv4 string')
         ip = ipaddress.IPv4Address(addr)
         end = int(ip) & 255
@@ -240,8 +248,10 @@ def site_sql(doc, key, count):
               'host outside static allocation')
         check(ip not in ips, 'duplicate host address')
         ips.add(ip)
-        fqdn = label + '.' + forward
-        rows.extend([(forward, fqdn, 'A', str(ip)), (reverse, ip.reverse_pointer, 'PTR', fqdn)])
+        # Static names belong to the parent, which has no dynamic grant.
+        # D2 gets only its private DHCP child and corresponding reverse zone.
+        fqdn = f'{n}.{label}.wave.lan'
+        rows.extend([('wave.lan', fqdn, 'A', str(ip)), (reverse, ip.reverse_pointer, 'PTR', fqdn)])
     metadata = []
     for name in (forward, reverse):
         metadata += [(name, 'TSIG-ALLOW-DNSUPDATE', keyname),
@@ -251,7 +261,16 @@ def site_sql(doc, key, count):
 DO $$ BEGIN
 IF EXISTS(SELECT FROM netbranch_lan WHERE (site={n})<>(key_digest='{digest}'))
 THEN RAISE EXCEPTION 'site reservation and key disagree'; END IF;
-IF (SELECT count(*) FROM domains WHERE type='NATIVE' AND name IN ('{forward}','{reverse}'))<>2
+IF EXISTS(SELECT FROM domainmetadata m JOIN domains d ON d.id=m.domain_id
+ WHERE d.name='wave.lan' AND m.kind IN ('TSIG-ALLOW-DNSUPDATE','ALLOW-DNSUPDATE-FROM'))
+THEN RAISE EXCEPTION 'refusing a dynamic grant on the shared static parent'; END IF;
+IF EXISTS(SELECT FROM domainmetadata m JOIN domains d ON d.id=m.domain_id
+ WHERE m.kind='TSIG-ALLOW-DNSUPDATE'
+ AND ((lower(rtrim(m.content,'.'))='{keyname}') IS DISTINCT FROM (d.name IN ('{forward}','{reverse}'))))
+THEN RAISE EXCEPTION 'existing dynamic grant crosses site boundaries'; END IF;
+IF EXISTS(SELECT FROM tsigkeys WHERE name<>'{keyname}' AND secret='{key}')
+THEN RAISE EXCEPTION 'TSIG material is already in use'; END IF;
+IF (SELECT count(*) FROM domains WHERE type='NATIVE' AND name IN ('wave.lan','{forward}','{reverse}'))<>3
 THEN RAISE EXCEPTION 'initialize the site zones first'; END IF;
 IF EXISTS(SELECT 1 FROM tsigkeys WHERE name='{keyname}' AND
  (algorithm<>'hmac-sha256' OR secret<>'{key}'))
@@ -323,7 +342,7 @@ def acquire_packages(tmp):
     apt = ('apt-get', '-o', 'Acquire::ForceIPv4=true')
     if not (shutil.which('wget') or shutil.which('curl')) or not Path('/etc/ssl/certs/ca-certificates.crt').is_file():
         run(*apt, 'update')
-        run(*apt, 'install', '-y', 'wget', 'ca-certificates')
+        run(*apt, 'install', '--no-remove', '--no-install-recommends', '-y', 'wget', 'ca-certificates')
     key = tmp / 'key.asc'
     if shutil.which('wget'):
         run('wget', '-4', '--https-only', '-O', key, KEY)
@@ -337,7 +356,23 @@ def acquire_packages(tmp):
     for f in ('etc/apt/sources.list.d/pdns.list', 'etc/apt/preferences.d/auth-51'):
         run('install', '-D', '-m', '0644', tmp / f, '/' + f)
     run(*apt, 'update')
-    run(*apt, 'install', '-y', 'pdns-server', 'pdns-backend-pgsql', 'postgresql-client')
+    # Prevent package postinst from binding stock wildcard DNS before the
+    # site-specific profile has been verified. Preserve any previous mask.
+    state = subprocess.run(['systemctl', 'is-enabled', 'pdns.service'], text=True,
+                           capture_output=True, timeout=20)
+    check(state.returncode != 0 and state.stdout.strip() in ('disabled', 'not-found', ''),
+          'preserve the existing PowerDNS unit, inspect its owner')
+    check(subprocess.run(['systemctl', 'is-active', '--quiet', 'pdns.service']).returncode in (3, 4),
+          'preserve the running PowerDNS service')
+    mask = Path('/run/systemd/system/pdns.service')
+    check(not os.path.lexists(mask), 'preserve the current PowerDNS runtime override')
+    run('systemctl', 'mask', '--runtime', 'pdns.service')
+    try:
+        run(*apt, 'install', '--no-remove', '--no-install-recommends', '-y',
+            'pdns-server', 'pdns-backend-pgsql', 'postgresql-client')
+    finally:
+        if mask.is_symlink() and os.readlink(mask) == '/dev/null':
+            run('systemctl', 'unmask', '--runtime', 'pdns.service')
 
 
 def install(c, tmp):

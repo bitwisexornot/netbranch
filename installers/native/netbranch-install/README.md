@@ -17,19 +17,25 @@ remain on the host.
 
 ## 1. Compile from the checkout
 
-On a clean Ubuntu host, install the build tools and runtime dependencies.
+On a clean Ubuntu host, obtain the repository with Git. Bootstrap checks Ubuntu packages before compiling the installer.
 Review the checkout and intended revision before using sudo with it.
 
 ```bash
-sudo apt-get update
-sudo apt-get install --no-install-recommends git make g++ libssl-dev ca-certificates curl openssl python3
+sudo apt-get -o Acquire::ForceIPv4=true update
+sudo apt-get -o Acquire::ForceIPv4=true install --no-install-recommends --no-remove git ca-certificates
 git clone https://github.com/bitwisexornot/netbranch.git
 cd netbranch
 git rev-parse HEAD
 cd installers/native/netbranch-install
-make -j2
+bash bootstrap.sh
 ./netbranch-install --help
 ```
+
+[bootstrap.sh](bootstrap.sh) installs any missing prerequisites through
+Ubuntu APT, requests no package removals and builds as the invoking user.
+For a prepared offline machine run `bash bootstrap.sh --offline`. This
+requires all listed packages and the pinned header locally. The installer
+runs via `sudo` after the bootstrap completes.
 
 [Makefile](Makefile) builds with C++20 and `-O2`. On first build it
 downloads [toml++ v3.4.0](https://github.com/marzer/tomlplusplus/blob/v3.4.0/toml.hpp).
@@ -126,6 +132,12 @@ original `go.sum`. It fails on missing pins or modified lock files.
 sudo ./netbranch-install stage --config /root/central.toml --non-interactive
 sudo ./netbranch-install source-status --json
 ```
+
+The JSON plan lists build, runtime and PowerDNS package requirements. Review
+[firewall scope and service ownership](../FIREWALL.md) before activation.
+A central preview includes the IPv4 nftables policy, installer-owned
+systemd unit and service dependencies. Endpoint previews leave server
+ingress alone.
 
 The staging action compiles the selected programs as `nb-build` in
 `/netbranch-build`. It does not activate services. The

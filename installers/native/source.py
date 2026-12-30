@@ -493,6 +493,7 @@ def render(root, cfg, token, *, installation=None):
         write(etc / 'agent.toml', runtime_toml('agent', runtime))
     for binary in PROGRAMS[cfg['role']]:
         write(root / UNITS.relative_to('/') / (binary + '.service'), unit(binary, etc), 0o644)
+    integration('firewall').stage(root, cfg, write)
     return runtime['installation_id']
 
 
@@ -503,9 +504,47 @@ def preview(root, cfg, token):
     write(root / 'installer.toml', recipe(cfg, token_path))
 
 
+# Bootstrapping the C++ installer and building the selected source revision
+# need different packages from starting the Linux endpoint or DNS service.
+BUILD_PACKAGES = ('build-essential', 'git', 'pkg-config', 'ca-certificates', 'curl', 'coreutils',
+                  'tar', 'gzip', 'openssl', 'libssl-dev', 'passwd', 'python3', 'systemd')
+APT = ('apt-get', '-o', 'Acquire::ForceIPv4=true')
+
+
+def packages(cfg):
+    runtime = ['iproute2', 'nftables']
+    if cfg['role'] == 'join':
+        runtime += ['wireguard-tools', 'kmod', 'unbound']
+    elif cfg['https_mode'] == 'auto':
+        runtime.append('wget')
+    dns = ['pdns-server', 'pdns-backend-pgsql', 'postgresql-client'] if cfg.get('dns_enabled') else []
+    return dict(build=list(BUILD_PACKAGES), runtime=runtime, powerdns=dns)
+
+
+def missing_packages(names):
+    if not shutil.which('dpkg-query'):
+        return list(names)
+    result = subprocess.run(['dpkg-query', '-W', '-f=${Package} ${db:Status-Status}\n', *names],
+                            text=True, capture_output=True, timeout=30)
+    installed = {line.split()[0] for line in result.stdout.splitlines() if line.endswith(' installed')}
+    return [name for name in names if name not in installed]
+
+
+def provision_packages(cfg, names):
+    missing = missing_packages(names)
+    if not missing:
+        return
+    check(cfg['dependencies'] == 'apt', 'missing offline Ubuntu packages: ' + ', '.join(missing))
+    subprocess.run([*APT, 'update'], check=True)
+    subprocess.run([*APT, 'install', '--no-install-recommends', '--no-remove', '-y', *missing], check=True)
+    check(not missing_packages(names), 'Ubuntu package installation incomplete')
+
+
 def plan(cfg):
     central = cfg['role'] == 'central'
-    ports = [33073, 33074, 33075, 33080, 33090, 33091, 33092] if central else []
+    fw = integration('firewall')
+    required = packages(cfg)
+    ports = list(fw.BACKENDS) if central else []
     if cfg.get('https_mode') == 'auto':
         ports.extend([80, 443])
     if cfg.get('dns_enabled'):
@@ -530,6 +569,9 @@ def plan(cfg):
                 build_free_bytes=shutil.disk_usage(BUILD if BUILD.is_dir() else '/').free,
                 go_archive=str(go_cache_path(cfg) or (GO_URL if cfg['dependencies'] == 'apt' else 'offline')),
                 caddy_archive=str(caddy_archive(cfg)) if cfg.get('https_mode') == 'auto' else None,
+                packages=required, missing_packages=missing_packages(required['build'] + required['runtime']),
+                firewall=('ip ' + fw.NAME if central else 'no central listeners'),
+                dns_destination=(f"172.16.{cfg['site']}.254" if cfg.get('dns_enabled') else None),
                 missing=missing, tcp_ports=ports, udp_ports=([3478] + ([53] if cfg['dns_enabled'] else [])) if central else [],
                 tcp_unavailable_or_privileged=conflicts)
 
@@ -754,7 +796,9 @@ def deploy(release, tx, role, installation, revision):
     choices = [(release / 'rootfs', item) for item in inventory(release / 'rootfs')]
     for item in inventory(tx):
         name = item['path']
-        if name.startswith(('etc/netbranch/', 'usr/local/lib/systemd/system/netbranch-')):
+        if (name.startswith(('etc/netbranch/', 'usr/local/lib/systemd/system/netbranch-'))
+                or name in ('usr/local/libexec/netbranch/netbranch-firewall.py',
+                            'usr/local/lib/systemd/system/pdns.service.d/95-netbranch-firewall.conf')):
             choices.append((tx, item))
     for base, item in choices:
         dest = Path('/') / item['path']
@@ -897,10 +941,7 @@ def install_sources(cfg, token, stage_only):
     check(not git('status', '--porcelain', '--untracked-files=normal'), 'use a clean verified Git checkout')
     verify_caddy_cache(cfg)
     if cfg['dependencies'] == 'apt':
-        subprocess.run(['apt-get', '-o', 'Acquire::ForceIPv4=true', 'update'], check=True)
-        deps = ['build-essential', 'git', 'pkg-config', 'ca-certificates', 'curl', 'wget', 'unzip',
-                'iproute2', 'nftables', 'wireguard-tools', 'openssl', 'libssl-dev']
-        subprocess.run(['apt-get', '-o', 'Acquire::ForceIPv4=true', 'install', '--no-install-recommends', '--no-remove', '-y', *deps], check=True)
+        provision_packages(cfg, packages(cfg)['build'])
     provision_go(cfg)
     builder = ensure_account('nb-build')
     for binary in PROGRAMS[role]:
@@ -932,6 +973,11 @@ def install_sources(cfg, token, stage_only):
         if stage_only:
             return dict(state='staged', release=str(release_dir), transaction=str(tx))
         check_runtime(release_dir, root, role)
+        provision_packages(cfg, packages(cfg)['runtime'])
+        if role == 'central':
+            fw = integration('firewall')
+            fw.preflight((root / fw.RULES.relative_to('/')).read_text())
+            fw.check_services(cfg)
         receipt = deploy(release_dir, root, role, deployment, revision)
     except BaseException:
         # This transaction was created exclusively by this run.
@@ -940,7 +986,10 @@ def install_sources(cfg, token, stage_only):
         raise
     try:
         shutil.rmtree(root)
-        activate(role, cfg, tx)
+        if role == 'central':
+            fw.activate(cfg, lambda: activate(role, cfg, tx))
+        else:
+            activate(role, cfg, tx)
     except BaseException:
         receipt['state'] = 'activation-failed'
         save_receipt(receipt)
@@ -976,6 +1025,9 @@ def main():
             receipt = json.loads(read_file(RECEIPT))
             units = {name: subprocess.run(['systemctl', 'is-active', '--quiet', name + '.service']).returncode == 0
                      for name in PROGRAMS[receipt['role']]}
+            if receipt['role'] == 'central' and any(f['path'] == 'etc/netbranch/firewall.nft' for f in receipt['files']):
+                fw = integration('firewall')
+                units[fw.SERVICE] = fw.healthy()
             state = receipt['state']
             if state == 'services-active' and not all(units.values()):
                 state = 'service-stopped'

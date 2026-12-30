@@ -1,0 +1,13 @@
+# firewall.nft|/etc/netbranch/firewall.nft|rev 4.0.0
+# Atomic create. Other ports, forwarding and the SSH policy stay with the host.
+create table ip netbranch_site { comment "netbranch-installer-v4"; }
+add chain ip netbranch_site input { type filter hook input priority -10; policy accept; }
+add rule ip netbranch_site input iifname "lo" return
+add rule ip netbranch_site input ct state established,related return
+add rule ip netbranch_site input tcp dport { 33073, 33074, 33075, 33080, 33090, 33091, 33092 } drop comment "Loopback backends only"
+add rule ip netbranch_site input tcp dport { 80, 443 } accept comment "Caddy HTTP-01 and HTTPS"
+add rule ip netbranch_site input udp dport 3478 accept comment "Relay STUN"
+add rule ip netbranch_site input ip daddr 172.16.0.254 tcp dport 53 ip saddr { 172.16.0.0-172.16.254.255, 100.64.0.0/10 } accept comment "Sites and overlay"
+add rule ip netbranch_site input ip daddr 172.16.0.254 tcp dport 53 drop comment "Private authority only"
+add rule ip netbranch_site input ip daddr 172.16.0.254 udp dport 53 ip saddr { 172.16.0.0-172.16.254.255, 100.64.0.0/10 } accept comment "Sites and overlay"
+add rule ip netbranch_site input ip daddr 172.16.0.254 udp dport 53 drop comment "Private authority only"

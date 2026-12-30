@@ -1,0 +1,22 @@
+# netbranch-firewall.service|/usr/local/lib/systemd/system/netbranch-firewall.service|rev 4.0.0
+[Unit]
+Description=NetBranch central IPv4 service policy
+After=local-fs.target nftables.service ufw.service firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=netbranch-firewall
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -IB /usr/local/libexec/netbranch/netbranch-firewall.py start
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

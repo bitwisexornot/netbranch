@@ -147,7 +147,7 @@ def install(cfg, archive):
         else:
             if not shutil.which('wget'):
                 run('apt-get', '-o', 'Acquire::ForceIPv4=true', 'update')
-                run('apt-get', '-o', 'Acquire::ForceIPv4=true', 'install', '-y', 'wget', 'ca-certificates')
+                run('apt-get', '-o', 'Acquire::ForceIPv4=true', 'install', '--no-remove', '--no-install-recommends', '-y', 'wget', 'ca-certificates')
             run('wget', '-4', '--https-only', '-O', src, LOCK['url'])
         verify(src)
         project = root / ('caddy-' + LOCK['version'])

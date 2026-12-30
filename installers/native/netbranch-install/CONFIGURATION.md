@@ -106,6 +106,7 @@ a network UUID.
 | Endpoint | `/etc/netbranch/agent.toml`, optional `secrets/agent/build.invite`, and `/var/lib/netbranch/agent`. |
 | systemd | Source binaries under `/usr/local/libexec/netbranch`. Role units under `/usr/local/lib/systemd/system`. Central service identities are separate from the builder and privileged endpoint agent. |
 | HTTPS | Managed `/etc/caddy/netbranch.Caddyfile` and `/etc/systemd/system/netbranch-caddy.service`, or `/etc/netbranch/proxy.Caddyfile` for the existing ingress owner. |
+| Central IPv4 | [Rules and package ownership](../FIREWALL.md). Derived from role, HTTPS owner, DNS mode, network, count and site. Renders `/etc/netbranch/firewall.nft`, `/usr/local/libexec/netbranch/netbranch-firewall.py`, the firewall unit and per-service drop-ins under `/usr/local/lib/systemd/system/`. The unit writes `/run/netbranch-firewall/active.json`. |
 | DNS | `/etc/apt/sources.list.d/pdns.list`, `/etc/apt/preferences.d/auth-51`, `/etc/apt/keyrings/auth-51-pub.asc`, packaged gpgsql schema, generated zone seed, `/etc/powerdns/pdns-netbranch.conf` and `/etc/systemd/system/pdns.service.d/90-netbranch.conf`. |
 
 See [generated examples](../../../examples/installers/generated/README.md).

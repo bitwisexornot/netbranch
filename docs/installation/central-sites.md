@@ -11,10 +11,34 @@ The source installer targets Ubuntu 26.04. It stages releases under `/netbranch-
 | Branches | Sites 2 through 254 |
 | LAN | `172.16.N.0/24` with interface .254 and DHCP .100 through .199 |
 | DNS | PowerDNS Authoritative on both central .254 addresses, with one PostgreSQL writer |
-| Site authority | `N.wave.lan.` and `N.16.172.in-addr.arpa.` |
+| Static service names | `N.SERVICE.wave.lan.` under the operator-managed parent |
+| Dynamic update zones | `dhcpN.wave.lan.` and `N.16.172.in-addr.arpa.` |
 | Enrollment | Each site receives its own update key. Public HTTPS uses a separate registered hostname. |
 
 Use separate control, overlay and LAN addresses. Resolve database and coordinator bootstrap names independently of the zones being commissioned. Never install a competing PostgreSQL primary during failover. Test site allocation, zone authorization, failover and withdrawal before release.
+
+## Site number first
+
+The leftmost DNS label is the decimal site number. For example,
+`42.portal-cli.wave.lan.` is a static A record in `wave.lan.`. Its PTR
+contains that exact name. The authoritative servers are `0.ns.wave.lan.`
+and `1.ns.wave.lan.`. Reserve `ns` and every `dhcp` plus decimal number
+label for infrastructure.
+
+Kea at site 42 prefixes lease names with `42.lease` and uses the qualifying
+suffix `dhcp42.wave.lan.`. An example owner is
+`42.lease-172-16-42-100.dhcp42.wave.lan.`. Only the zone
+`dhcp42.wave.lan.` and the reverse zone `42.16.172.in-addr.arpa.`
+receive this site's TSIG grant. The key identity `site-42.wave.lan.`
+is independent of the owner name. A site key must never have update rights
+on the shared parent.
+
+Before moving an older database, back it up and prepare a new fenced writer
+or a reviewed SQL migration. Seed and re-enroll in isolation, regenerate
+DNS names in service configuration and certificates, verify both authorities
+and refresh lease registrations. Switch only after testing. The installer
+rejects old numbered forward zones and a dynamically writable parent,
+preserving the old DNS data for rollback.
 
 ## Prepare the two authorities
 
@@ -92,7 +116,7 @@ beside the original key. Do not import unknown inventory.
 ```bash
 sudo python3 -IB installers/native/dns.py enroll \
     --config /root/central.toml --hosts /root/cedar/hosts.json --tsig /root/cedar/tsig.key
-dig -4 @172.16.0.254 postgresql.2.wave.lan A +norecurse
+dig -4 @172.16.0.254 2.postgresql.wave.lan A +norecurse
 dig -4 @172.16.1.254 -x 172.16.2.1 +norecurse
 ```
 
