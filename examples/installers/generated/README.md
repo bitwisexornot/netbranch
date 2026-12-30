@@ -13,6 +13,7 @@ during rendering, staging and deployment. Inspect the actual output of
 | [signal.toml](signal.toml), [relay.toml](relay.toml) | Local listener settings and verifier key used to generate unit arguments. |
 | [agent.toml](agent.toml), [workstation.toml](workstation.toml) | Alternative generated contents of `/etc/netbranch/agent.toml`. A machine references a private invitation. A human confirms enrollment in the browser. |
 | [gateway.toml](gateway.toml) | Site gateway variant of `/etc/netbranch/agent.toml`. Use a site-bound invitation and the matching directly attached `.254/24` interface. |
+| [netbranch](netbranch) | Attended CLI installed in `/usr/local/bin`. Run from the local desktop session. |
 | [netbranch-mesh-agent.service](netbranch-mesh-agent.service) | Linux agent and withdrawal action during service shutdown. |
 | [netbranch-mesh.service](netbranch-mesh.service), [netbranch-signal.service](netbranch-signal.service), [netbranch-relay.service](netbranch-relay.service) | Management and transport service templates. Only the illustrated public verifier is included. |
 | [transport.pem](transport.pem) | Deliberately invalid placeholder for a locally generated Ed25519 signing key. |

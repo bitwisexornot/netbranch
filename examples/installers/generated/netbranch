@@ -1,0 +1,6 @@
+#!/bin/sh
+# netbranch|/usr/local/bin/netbranch|rev 6.0.0
+case "$1" in
+    up|down|status|doctor|logout) exec /usr/local/libexec/netbranch/netbranch-mesh-agent "$@" ;;
+    *) echo "Usage: netbranch up|status [--json]|down|logout|doctor" >&2; exit 2 ;;
+esac

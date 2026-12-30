@@ -1,4 +1,4 @@
-# source.py|installers/native/source.py|rev 4.0.0
+# source.py|installers/native/source.py|rev 6.0.0
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
@@ -357,6 +357,7 @@ def write(path, data, mode=0o600):
             stream.write(data.encode() if isinstance(data, str) else data)
             stream.flush()
             os.fchmod(stream.fileno(), mode)
+            os.fsync(stream.fileno())
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -494,10 +495,21 @@ def transport_args(etc, service):
             " --metrics-port=33091 --metrics-listen-host=127.0.0.1" + trust)
 
 
+CLI = '''#!/bin/sh
+# netbranch|/usr/local/bin/netbranch|rev 6.0.0
+case "$1" in
+    up|down|status|doctor|logout) exec /usr/local/libexec/netbranch/netbranch-mesh-agent "$@" ;;
+    *) echo "Usage: netbranch up|status [--json]|down|logout|doctor" >&2; exit 2 ;;
+esac
+'''
+
+
 def unit(binary, etc):
     user = ACCOUNTS[binary]
     role = 'agent' if binary == 'netbranch-mesh-agent' else binary.removeprefix('netbranch-')
     args = UNIT_ARGS[binary] if binary in UNIT_ARGS else transport_args(etc, role)
+    console = (role == 'agent' and tomllib.loads((etc / 'agent.toml').read_text())['role'] == 'human')
+    login = 'After=systemd-logind.service dbus.service\nWants=systemd-logind.service dbus.service' if console else ''
     cleanup = (f'ExecStopPost=-{LIB}/{binary} -action withdraw-v6 -config /etc/netbranch/agent.toml'
                if role == 'agent' else '')
     return f"""# {binary}.service|/usr/local/lib/systemd/system/{binary}.service|rev 4.0.0
@@ -505,6 +517,7 @@ def unit(binary, etc):
 Description=NetBranch {role}
 After=network-online.target
 Wants=network-online.target
+{login}
 
 [Service]
 Type=exec
@@ -608,6 +621,8 @@ def render(root, cfg, token, *, installation=None):
             runtime['invitation_file'] = '/etc/netbranch/secrets/agent/build.invite'
             write(etc / 'secrets/agent/build.invite', token + '\n')
         write(etc / 'agent.toml', runtime_toml('agent', runtime))
+        if not token:
+            write(root / 'usr/local/bin/netbranch', CLI, 0o755)
     for binary in PROGRAMS[cfg['role']]:
         write(root / UNITS.relative_to('/') / (binary + '.service'), unit(binary, etc), 0o644)
     integration('firewall').stage(root, cfg, write)
@@ -632,6 +647,8 @@ def packages(cfg):
     runtime = ['iproute2', 'nftables']
     if cfg['role'] == 'join':
         runtime += ['wireguard-tools', 'kmod', 'unbound']
+        if not cfg.get('invitation_file'):
+            runtime += ['libpam-systemd', 'dbus', 'systemd']
     elif cfg['https_mode'] == 'auto':
         runtime.append('wget')
     dns = ['pdns-server', 'pdns-backend-pgsql', 'postgresql-client'] if cfg.get('dns_enabled') else []
@@ -894,6 +911,22 @@ def inventory(root):
     return rows
 
 
+def sync_dir(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def matches(path, row):
+    st = path.lstat()
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != row['uid'] or st.st_gid != row['gid'] or oct(stat.S_IMODE(st.st_mode)) != row['mode']:
+        return False
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest() == row['sha256']
+
+
 def save_receipt(receipt, *, new=False):
     # A crash before promotion retains the last complete state.
     trusted_dir(RECEIPT.parent, 0o700)
@@ -906,26 +939,68 @@ def save_receipt(receipt, *, new=False):
         else:
             os.link(stream.name, stream.name + '.new')
             os.replace(stream.name + '.new', RECEIPT)
+    sync_dir(RECEIPT.parent)
 
 
-def deploy(release, tx, role, installation, revision):
+def disk_budget(requests):
+    # Reserve once per filesystem even when /var and /usr are separate mounts.
+    totals = {}
+    for path, size in requests:
+        while not path.exists() and path != path.parent:
+            path = path.parent
+        info = path.stat()
+        dev = info.st_dev
+        needed = totals.get(dev, 0) + size
+        totals[dev] = needed
+        check(shutil.disk_usage(path).free >= needed + 16 * 1024**2,
+              f'insufficient free space on {path} (need {needed} bytes and a 16 MiB reserve)')
+
+
+def version():
+    value = (REPO / 'VERSION').read_text().strip()
+    check(re.fullmatch(r'6\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', value),
+          'incompatible NetBranch source series')
+    return value
+
+
+def source_locks():
+    return {name: hashlib.sha256((REPO / name).read_bytes()).hexdigest()
+            for name in ('go.mod', 'go.sum', 'installers/native/sources.lock.json')}
+
+
+def manifest(role, revision, compiler, files):
+    return dict(schema=1, revision=revision, tree=git('rev-parse', revision + '^{tree}'),
+                os='ubuntu-26.04', architecture='x86_64', compiler=compiler, role=role,
+                version=version(), dependencies=source_locks(), files=files)
+
+
+def deploy(release, tx, role, installation, revision, *, resume=False, prepare=None):
     # Do not silently reinterpret site configurations or replace unrelated files.
     choices = [(release / 'rootfs', item) for item in inventory(release / 'rootfs')]
     for item in inventory(tx):
         name = item['path']
         if (name.startswith(('etc/netbranch/', 'usr/local/lib/systemd/system/netbranch-'))
-                or name in ('usr/local/libexec/netbranch/netbranch-firewall.py',
+                or name in ('usr/local/bin/netbranch', 'usr/local/libexec/netbranch/netbranch-firewall.py',
                             'usr/local/lib/systemd/system/pdns.service.d/95-netbranch-firewall.conf')):
             choices.append((tx, item))
+    disk_budget([(Path('/') / i['path'], (b / i['path']).stat().st_size) for b, i in choices])
     for base, item in choices:
         dest = Path('/') / item['path']
-        if 'secrets' in dest.parts:
+        if resume and os.path.lexists(dest):
+            check(matches(dest, item), f'interrupted installation differs at {dest}')
+            continue
+        if 'secrets' in dest.parts and not resume:
             check(not os.path.lexists(dest.parent), f'credential directory exists at {dest.parent}')
         check(not os.path.lexists(dest), f'existing file {dest}, inspect the installation first')
+    if prepare is not None:
+        prepare()
     saved = []
     try:
         for base, item in choices:
             dest = Path('/') / item['path']
+            if resume and os.path.lexists(dest):
+                check(matches(dest, item), f'interrupted installation differs at {dest}')
+                continue
             if 'secrets' in dest.parts:
                 trusted_dir(dest.parent.parent, 0o711)
                 trusted_dir(dest.parent, 0o700)
@@ -935,14 +1010,16 @@ def deploy(release, tx, role, installation, revision):
                 os.chown(dest.parent, 0, item['gid'])
                 dest.parent.chmod(0o750)
             with tempfile.NamedTemporaryFile(dir=dest.parent) as stream:
-                stream.write((base / item['path']).read_bytes())
+                with (base / item['path']).open('rb') as src:
+                    shutil.copyfileobj(src, stream)
                 stream.flush()
                 os.fchown(stream.fileno(), item['uid'], item['gid'])
                 os.fchmod(stream.fileno(), int(item['mode'], 8))
                 os.fsync(stream.fileno())
                 os.link(stream.name, dest)
                 saved.append(dest)
-            check(hashlib.sha256(dest.read_bytes()).hexdigest() == item['sha256'], 'copy verification failed')
+            sync_dir(dest.parent)
+            check(matches(dest, item), 'copy verification failed')
         receipt = dict(schema=1, role=role, installation_id=installation, revision=revision,
                        release=release.name, state='installed-inactive', files=[item for _, item in choices])
         save_receipt(receipt, new=True)
@@ -1042,57 +1119,153 @@ def activate(role, cfg, transaction):
         raise
 
 
-def install_sources(cfg, token, stage_only):
+def rollout_digest(cfg, token):
+    # Local, root-only comparison. Never disclose settings or the digest in logs.
+    settings = {k:v for k,v in cfg.items() if k not in ('pairing_file','invitation_file')}
+    return hashlib.sha256(json.dumps([settings, token], sort_keys=True).encode()).hexdigest()
+
+
+def progress_path():
+    return RECEIPT.parent / 'commissioning.json'
+
+
+def finish_install(cfg, tx, receipt):
+    role = receipt['role']
+    helper = integration('release')
+    candidate = dict(receipt, state='services-active')
+    helper.verify_live(candidate)
+    try:
+        if role == 'central':
+            fw = integration('firewall')
+            if fw.healthy():
+                activate(role, cfg, tx)
+            else:
+                fw.activate(cfg, lambda: activate(role, cfg, tx))
+        else:
+            activate(role, cfg, tx)
+        helper.healthy(candidate, None)
+    except BaseException:
+        save_receipt(dict(receipt, state='activation-failed'))
+        raise
+    save_receipt(candidate)
+    # Recovery no longer needs to retain any copies of personal enrollment
+    # inputs. Keep only immutable source releases for verified rollback.
+    shutil.rmtree(tx)
+    progress_path().unlink()
+    sync_dir(RECEIPT.parent)
+    return {k: candidate[k] for k in ('state', 'role', 'installation_id', 'revision', 'release')}
+
+
+def resume_install(cfg, token):
+    helper = integration('release')
+    state = helper.read_json(progress_path())
+    check(state['schema'] == 1 and state['role'] == cfg['role'] and
+          state['digest'] == rollout_digest(cfg, token), 'repair requires the original approved settings and enrollment inputs')
+    tx = BUILD / 'transactions' / helper.uuid4(state['transaction'])
+    release = BUILD / 'releases' / helper.uuid4(state['release'])
+    verified = helper.release(release, state['role'])
+    check(verified['revision'] == state['revision'], 'repair release changed')
+    if os.path.lexists(RECEIPT):
+        receipt = helper.read_json(RECEIPT)
+        check(all(receipt[k] == state[k] for k in ('revision','installation_id','release','role')) and
+              receipt['state'] in ('installed-inactive','activation-failed','services-active'), 'repair receipt mismatch')
+        helper.verify_live(dict(receipt, state='services-active'))
+        if receipt['state'] == 'services-active':
+            helper.healthy(receipt, None)
+            if tx.exists():
+                shutil.rmtree(tx)
+            progress_path().unlink()
+            sync_dir(RECEIPT.parent)
+            return {k: receipt[k] for k in ('state','role','installation_id','revision','release')}
+    else:
+        root = tx / 'rootfs'
+        helper.trusted(root / 'placeholder')
+        check(inventory(root) == state['configuration'], 'recovery configuration has changed')
+        receipt = deploy(release, root, state['role'], helper.uuid4(state['installation_id']), state['revision'], resume=True)
+    return finish_install(cfg, tx, receipt)
+
+
+def checked_stage(path, role, revision):
+    data = integration('release').release(path, role)
+    check(data['revision'] == revision and data.get('tree') == git('rev-parse', revision + '^{tree}')
+          and data.get('dependencies') == source_locks() and data.get('version') == version()
+          and data.get('compiler') in ('go1.26.10', 'go1.26.12'),
+          'staged source, compiler or dependency inputs do not match the current checkout')
+    return data
+
+
+def install_sources(cfg, token, stage_only, staged=None, repair=False, migrate_only=False):
     release = platform.freedesktop_os_release()
     check(release['ID'] == 'ubuntu' and release['VERSION_ID'] == '26.04'
           and platform.machine() == 'x86_64', 'source deployment currently requires Ubuntu 26.04 amd64')
     check(Path('/run/systemd/system').is_dir(), 'systemd is required')
     role = cfg['role']
-    check(not RECEIPT.exists() or stage_only, 'already installed, inspect source-status')
-    if not stage_only:
+    if repair:
+        check(not stage_only and not staged and not migrate_only, 'repair selects the saved transaction')
+        return resume_install(cfg, token)
+    check(not os.path.lexists(progress_path()), 'interrupted deployment, use resume-install with the original recipe')
+    if not stage_only and not migrate_only:
+        check(not os.path.lexists(RECEIPT), 'already installed, inspect source-status')
         check(not token.endswith('.' + EXAMPLE_SECRET), 'replace the example enrollment input')
         if cfg.get('https_mode') == 'auto':
             check(all(cfg[key] != EXAMPLES[key] for key in ('email', 'zerossl_eab_kid', 'zerossl_eab_hmac')),
                   'replace the example ZeroSSL contact and EAB credentials')
-    if not stage_only and cfg.get('dns_enabled'):
-        check(cfg['pg_password'], 'provide the shared writer password for DNS activation')
-        if cfg['dependencies'] == 'offline':
-            integration('dns').verify_packages()
+        if cfg.get('dns_enabled'):
+            check(cfg['pg_password'], 'provide the shared writer password for DNS activation')
+            if cfg['dependencies'] == 'offline':
+                integration('dns').verify_packages()
     revision = git('rev-parse', '--verify', 'HEAD')
     check(not git('status', '--porcelain', '--untracked-files=normal'), 'use a clean verified Git checkout')
+    if staged:
+        data=checked_stage(staged,role,revision)
+    if migrate_only:
+        check(role=='central' and staged and cfg.get('mesh_owner'), 'schema upgrade requires a central source release and migration owner')
+        owner = integration('release')
+        receipt=owner.read_json(RECEIPT)
+        owner.verify_live(receipt)
+        check(receipt['role']=='central', 'use a central installation')
+        live=tomllib.loads((ETC/'secrets/mesh/database.toml').read_text())
+        check(live == mesh_database(cfg), 'use the approved central database')
+        owner.check_forward(receipt, data)
+        migrate(cfg, staged/'rootfs'/LIB.relative_to('/')/'netbranch-mesh', RECEIPT.parent)
+        return dict(state='schema-current', revision=revision)
     verify_caddy_cache(cfg)
-    if cfg['dependencies'] == 'apt':
-        provision_packages(cfg, packages(cfg)['build'])
-    provision_go(cfg)
-    builder = ensure_account('nb-build')
+    # Bound the expensive Go work before creating accounts or altering services.
+    if not staged:
+        disk_budget([(BUILD, (1700 if role == 'central' else 1150) * 1024**2)])
+    if not staged or cfg.get('https_mode')=='auto':
+        if cfg['dependencies'] == 'apt':
+            provision_packages(cfg, packages(cfg)['build'])
+        provision_go(cfg)
+        builder = ensure_account('nb-build')
     for binary in PROGRAMS[role]:
         if ACCOUNTS[binary] != 'root':
             ensure_account(ACCOUNTS[binary])
     txid = str(uuid.uuid4())
-    release_dir = BUILD / 'releases' / txid
+    release_dir = staged or (BUILD / 'releases' / txid)
     tx = BUILD / 'transactions' / txid
-    check(not os.path.lexists(release_dir) and not os.path.lexists(tx), 'transaction ID collision')
-    trusted_dir(release_dir / 'rootfs')
+    check((staged or not os.path.lexists(release_dir)) and not os.path.lexists(tx), 'transaction ID collision')
+    trusted_dir(BUILD / 'work')
+    if not staged:
+        trusted_dir(release_dir / 'rootfs')
     trusted_dir(tx, 0o700)
     trusted_dir(tx / 'rootfs')
     root = tx / 'rootfs'
     try:
+        if not staged:
+            compiler = compile_sources(cfg, revision, release_dir / 'rootfs', builder)
+            for path in (release_dir / 'rootfs').rglob('*'):
+                if path.is_dir():
+                    path.chmod(0o755)
+            files = inventory(release_dir / 'rootfs')
+            data = manifest(role, revision, compiler, files)
+            write(release_dir / 'metadata/manifest.json', json.dumps(data, indent=2)+'\n', 0o644)
+            (release_dir / 'metadata').chmod(0o755)
+        if stage_only:
+            shutil.rmtree(tx)
+            return dict(state='staged', release=str(release_dir), revision=revision, version=data['version'])
         deployment = render(root, cfg, token)
         own_configs(root, role)
-        compiler = compile_sources(cfg, revision, release_dir / 'rootfs', builder)
-        for path in (release_dir / 'rootfs').rglob('*'):
-            if path.is_dir():
-                path.chmod(0o755)
-        files = inventory(release_dir / 'rootfs')
-        deps = {name: hashlib.sha256((REPO / name).read_bytes()).hexdigest()
-                for name in ('go.mod', 'go.sum', 'installers/native/sources.lock.json')}
-        write(release_dir / 'metadata/manifest.json', json.dumps(
-            dict(schema=1, revision=revision, tree=git('rev-parse', revision + '^{tree}'),
-                 os='ubuntu-26.04', architecture=platform.machine(), compiler=compiler, role=role,
-                 dependencies=deps, files=files), indent=2) + '\n', 0o644)
-        (release_dir / 'metadata').chmod(0o755)
-        if stage_only:
-            return dict(state='staged', release=str(release_dir), transaction=str(tx))
         check_runtime(release_dir, root, role)
         provision_packages(cfg, packages(cfg)['runtime'])
         if role == 'central':
@@ -1100,31 +1273,26 @@ def install_sources(cfg, token, stage_only):
             fw.preflight((root / fw.RULES.relative_to('/')).read_text())
             fw.check_services(cfg)
         migrate(cfg, release_dir / 'rootfs' / LIB.relative_to('/') / 'netbranch-mesh', tx)
-        receipt = deploy(release_dir, root, role, deployment, revision)
+        def prepare():
+            trusted_dir(RECEIPT.parent, 0o700)
+            record=dict(schema=1, revision=revision, role=role, release=release_dir.name, transaction=txid,
+                        installation_id=deployment, configuration=inventory(root), digest=rollout_digest(cfg,token))
+            integration('release').publish(progress_path(),record)
+        receipt = deploy(release_dir, root, role, deployment, revision, prepare=prepare)
     except BaseException:
-        # This transaction was created exclusively by this run.
-        shutil.rmtree(tx, ignore_errors=True)
-        shutil.rmtree(release_dir, ignore_errors=True)
+        if not os.path.lexists(progress_path()):
+            shutil.rmtree(tx, ignore_errors=True)
+            if not staged:
+                shutil.rmtree(release_dir, ignore_errors=True)
         raise
-    try:
-        shutil.rmtree(root)
-        if role == 'central':
-            fw.activate(cfg, lambda: activate(role, cfg, tx))
-        else:
-            activate(role, cfg, tx)
-    except BaseException:
-        receipt['state'] = 'activation-failed'
-        save_receipt(receipt)
-        raise
-    receipt['state'] = 'services-active'
-    save_receipt(receipt)
-    return dict(state='services-active', role=role, installation_id=deployment)
+    return finish_install(cfg, tx, receipt)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['configure-source', 'plan', 'render', 'stage', 'central', 'join', 'source-status'])
+    parser.add_argument('action', choices=['configure-source', 'plan', 'render', 'stage', 'central', 'join', 'source-status','resume-install','migrate-coordinator'])
     parser.add_argument('--config', type=absolute)
+    parser.add_argument('--release', type=absolute)
     parser.add_argument('--role', choices=['central', 'join'], help='role for a partial recipe or guided configuration')
     parser.add_argument('--output', type=absolute)
     parser.add_argument('--json', action='store_true')
@@ -1133,6 +1301,8 @@ def main():
     os.umask(0o077)
     os.environ['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
     check((args.action == 'render') == bool(args.output), 'render alone requires --output /absolute/new-root')
+    check(not args.release or args.action in ('central','join','migrate-coordinator'), 'use --release with central, join or migrate-coordinator')
+    check(args.action != 'migrate-coordinator' or args.release, 'supply the matching --release')
     configuring = args.action == 'configure-source'
     check(not args.role or args.action in ('configure-source', 'render', 'plan', 'stage'),
           'use --role with configure-source, render, plan or stage')
@@ -1141,7 +1311,9 @@ def main():
         check(args.role and args.config, 'configure-source requires --role and --config /absolute/file.toml')
     if args.action == 'source-status':
         check(os.geteuid() == 0, 'use sudo')
-        if not os.path.lexists(RECEIPT):
+        if os.path.lexists(progress_path()):
+            result = dict(state='commissioning-interrupted', units={}, recovery='resume-install')
+        elif not os.path.lexists(RECEIPT):
             result = dict(state='no-source-receipt', units={})
         else:
             receipt = json.loads(read_file(RECEIPT))
@@ -1182,7 +1354,8 @@ def main():
             check(os.geteuid() == 0, 'install packages and create service accounts with sudo')
             with os.fdopen(os.open('/run/netbranch-install.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+b') as lock:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                result = install_sources(cfg, token, args.action == 'stage')
+                result = install_sources(cfg, token, args.action == 'stage', args.release,
+                                          args.action=='resume-install',args.action=='migrate-coordinator')
     print(json.dumps(result) if args.json else '\n'.join(f'{k}: {v}' for k, v in result.items()))
 
 

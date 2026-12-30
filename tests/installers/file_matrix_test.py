@@ -109,6 +109,7 @@ class FileMatrix(unittest.TestCase):
                     cfg.update(invitation_file=str(path))
                     files.add('etc/netbranch/secrets/agent/build.invite')
                 else:
+                    files.add('usr/local/bin/netbranch')
                     cfg.update(coordinator='https://connect.example.org')
                 if offline:
                     cfg.update(dependencies='offline', source_cache='/srv/offline/proxy')

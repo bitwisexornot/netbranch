@@ -39,9 +39,12 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 | `render --role join --output /root/agent-preview` | Enter an origin for an attended workstation. Leave it blank to supply a server invitation. There is one host configuration for either role. |
 | `render --config FILE --output DIR` | Use [commented examples](../examples/installers/README.md) as unattended inputs. Create a new private directory without changing live services. |
 | `plan --config FILE --json` | Show the selected components, addressing, expected ports, port availability, missing tools and available storage. No credentials are redeemed. |
-| `stage --config FILE` | Install prerequisites if selected, create service users, build the Git revision and verify modules. Stage the release and private transaction on disk without deploying them. |
+| `stage --config FILE` | Install prerequisites if selected, create service users, build the Git revision and verify modules. Stage programs and notices without saving any new enrollment material. |
 | `central --config FILE` or `join --config FILE` | Verify the staged runtime contract, perform a fresh installation, install integrations and start the corresponding services. Does not replace an existing installation. |
 | Native `upgrade --release DIR` | Verify the active installation and staged candidate, then restart the current role with replacement binaries. |
+| `migrate-coordinator --config FILE --release DIR` | Apply the staged coordinator migrations using the owner profile before binary replacement. |
+| `resume-install --config FILE` | Continue the original first installation after verifying the protected transaction. |
+| `repair` | Repair release executables while preserving identity and reviewed configuration. |
 | Native `rollback` | Recover an interrupted transition or restore the immediately preceding binary release. |
 | `source-status` | Read the local receipt and inspect the current systemd units. A running unit alone does not demonstrate enrollment or reachability. |
 
@@ -150,7 +153,7 @@ sudo ./installers/install stage --config /root/central.toml --non-interactive --
 | `/netbranch-build/work/<temporary>/` | `nb-build`, 0700. Extract the reviewed Git tree and build with four jobs. Remove after compilation. |
 | `/netbranch-build/releases/<id>/rootfs/usr/local/` | Root-owned executables and license files. No enrollment inputs. |
 | `/netbranch-build/releases/<id>/metadata/manifest.json` | Revision, tree, OS, compiler, dependency digests and file inventory. |
-| `/netbranch-build/transactions/<id>/rootfs/` | Private configuration and systemd units. Enclosing transaction mode 0700. Destroy unused staged copies when the review finishes. |
+| `/netbranch-build/transactions/<id>/rootfs/` | Private configuration and systemd units. Enclosing transaction mode 0700. Created only during deployment. The installer removes its copy after successful activation. |
 | `/etc/netbranch/` | Central configuration 0640 for each service group. Agent configuration 0600 for root. Credentials are isolated below `secrets/`. |
 | `/var/lib/netbranch/install/receipt.json` | Root-only file inventory and activation state. No enrollment string or private key. |
 

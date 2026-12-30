@@ -324,7 +324,7 @@ struct Options {
 
     Options(int argc,char** argv): action(argv[1]) {
         const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
-            "source-status","upgrade","rollback","reserve-site","enroll-site","enroll-central","export-hosts"};
+            "source-status","upgrade","rollback","repair","resume-install","migrate-coordinator","reserve-site","enroll-site","enroll-central","export-hosts"};
         require(actions.contains(action),"unknown action, see --help");
         std::set<std::string> seen;
         for(int i=2;i<argc;i++){
@@ -360,9 +360,11 @@ struct Options {
             if(!handoff.empty())verify_path(handoff/"hosts.json",true);
             require(!json,"site administration returns a human-readable receipt");
         }
-        const bool lifecycle=action=="upgrade"||action=="rollback";
-        require((action=="upgrade")==!release.empty() && (release.empty() || release.is_absolute()),
-                "upgrade requires an absolute --release directory");
+        const bool lifecycle=action=="upgrade"||action=="rollback"||action=="repair";
+        const bool must_stage=action=="upgrade"||action=="migrate-coordinator";
+        require((!must_stage || !release.empty()) && (release.empty() ||
+                (release.is_absolute() && (must_stage || action=="central" || action=="join"))),
+                "use an absolute --release directory for upgrade, migrate-coordinator or staged deployment");
         require(!lifecycle || role.empty(),"the installed receipt selects the role");
         require((action!="source-status"&&!lifecycle)==!config.empty(),"choose --config /absolute/file.toml for this action");
         if(action=="configure-source")require(!role.empty(),"configure-source requires --role central or join");
@@ -374,7 +376,7 @@ struct Options {
 
 int run(const Options& opts) {
     const bool configuring=opts.action=="configure-source";
-    if(opts.action=="upgrade"||opts.action=="rollback"){
+    if(opts.action=="upgrade"||opts.action=="rollback"||opts.action=="repair"){
         Args args{opts.action};
         if(opts.action=="upgrade") args.insert(args.end(),{"--release",opts.release.string()});
         if(opts.json) args.emplace_back("--json");
@@ -447,6 +449,7 @@ int run(const Options& opts) {
         if(rc) return rc;
     }
     Args args{opts.action,"--config",recipe.string(),"--non-interactive"};
+    if(!opts.release.empty())args.insert(args.end(),{"--release",opts.release.string()});
     if(opts.action=="render")args.insert(args.end(),{"--output",opts.output.string()});
     if(opts.json)args.emplace_back("--json");
     return helper("source.py",args);
@@ -464,7 +467,10 @@ int main(int argc,char** argv) {
             "  export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv\n"
             "  reserve-site|enroll-site --config /root/central.toml --request /root/cedar.toml\n"
             "  upgrade --release /netbranch-build/releases/<uuid>\n"
-            "  rollback\n"
+            "  rollback | repair\n"
+            "  central | join --config /absolute/recipe.toml [--release /netbranch-build/releases/<uuid>]\n"
+            "  resume-install --config /absolute/original.toml\n"
+            "  migrate-coordinator --config /absolute/central.toml --release /netbranch-build/releases/<uuid>\n"
             "  source-status\n"
             "Use --non-interactive to require file inputs. --json applies to source commands.\n";
         return argc<2?2:0;

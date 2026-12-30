@@ -141,6 +141,68 @@ class Release(unittest.TestCase):
         with self.assertRaises(ValueError):r.transaction('upgrade',other)
         r.command.assert_not_called()
 
+    def test_version_upgrade_rejects_direct_downgrade(self):
+        path=self.after/'metadata/manifest.json'
+        r.publish(path,dict(r.read_json(path),version='6.1.0'))
+        r.transaction('upgrade',self.after)
+        r.command.reset_mock()
+        with self.assertRaisesRegex(ValueError,'downgrade'):
+            r.transaction('upgrade',self.before)
+        r.command.assert_not_called()
+        self.assertEqual(r.transaction('rollback',None),self.receipt)
+
+    def test_unrelated_protocol_is_rejected(self):
+        path=self.after/'metadata/manifest.json'
+        r.publish(path,dict(r.read_json(path),version='5.9.0'))
+        with self.assertRaisesRegex(ValueError,'different protocol'):
+            r.transaction('upgrade',self.after)
+        r.command.assert_not_called()
+
+    def test_space_refusal_precedes_stop(self):
+        with patch.object(source.shutil,'disk_usage') as usage:
+            usage.return_value.free=1024
+            with self.assertRaisesRegex(ValueError,'insufficient free space'):
+                r.transaction('upgrade',self.after)
+        r.command.assert_not_called()
+        self.assertFalse(r.JOURNAL.exists())
+
+    def test_repair_from_recorded_release(self):
+        (self.root/self.binary).unlink()
+        secret=self.root/'etc/netbranch/secrets/agent/build.invite'
+        inode=secret.stat().st_ino
+        self.assertEqual(r.transaction('repair',None),self.receipt)
+        self.assertEqual((self.root/self.binary).read_bytes(),b'original')
+        self.assertEqual(secret.stat().st_ino,inode)
+        (self.root/self.binary).write_bytes(b'damaged')
+        self.assertEqual(r.transaction('repair',None),self.receipt)
+        self.assertEqual((self.root/self.binary).read_bytes(),b'original')
+        r.command.reset_mock()
+        secret.write_bytes(b'different')
+        with self.assertRaisesRegex(ValueError,'configuration drift'):
+            r.transaction('repair',None)
+        r.command.assert_not_called()
+
+    def test_repair_refuses_symlink(self):
+        binary=self.root/self.binary
+        binary.unlink()
+        binary.symlink_to(self.root/'etc/netbranch/agent.toml')
+        with self.assertRaisesRegex(ValueError,'unsafe file'):
+            r.transaction('repair',None)
+        r.command.assert_not_called()
+
+    def test_interruption_cannot_be_repaired_as_current(self):
+        r.publish(r.JOURNAL,{'old':self.receipt,'new':r.target_receipt(self.receipt,self.after)})
+        with self.assertRaisesRegex(ValueError,'rollback first'):
+            r.transaction('repair',None)
+        self.assertEqual(r.transaction('rollback',None),self.receipt)
+
+    def test_recovery_digest_does_not_follow_temporary_enrollment_path(self):
+        a=source.rollout_digest(dict(role='join',invitation_file='/run/a'),'test')
+        b=source.rollout_digest(dict(role='join',invitation_file='/run/b'),'test')
+        self.assertEqual(a,b)
+        self.assertNotEqual(a,source.rollout_digest(dict(role='join'),'different'))
+
+
     def test_wrong_role_or_receipt(self):
         manifest=self.after/'metadata/manifest.json'
         data=r.read_json(manifest)

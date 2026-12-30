@@ -13,10 +13,11 @@ uses a PostgreSQL writer and a WAVE browser authority. The first
 registration creates Private on `100.64.0.0/10`. All enrolled peers can
 communicate by default. Check `all_to_all` and carrier network conflicts
 before activation. A [Linux endpoint](../../../client/internal/meshagent/v6/README.md)
-needs a local IPv4 address and UDP port reachable by the other peers.
-Plan direct WireGuard traffic even when the central Signal and Relay
-units are running. The v6 endpoint does not use those services to
-traverse NAT. Keep earlier package installations on their existing
+uses a local IPv4 address and a WireGuard UDP port. The coordinator
+issues short-lived credentials for Signal and Relay. Allow outbound
+HTTPS, HTTP/2, WebSocket, UDP and STUN on UDP 3478. Upgrade both central
+members before enabling the new agent. Verify direct and relayed operation
+independently. Keep earlier package installations on their existing
 schema and protocol. There is no in-place v5 migration.
 
 ## 1. Compile from the checkout
@@ -170,15 +171,19 @@ Review the JSON plan, [IPv4 rules](../FIREWALL.md) and package requirements.
 A preview renders private service files and settings. Staging additionally
 builds the application under `nb-build` in `/netbranch-build`. It may
 install prerequisites and create accounts. It leaves application units
-inactive. Protect the private transaction directory and retain the reviewed
+inactive. No live application configuration is staged. Retain the reviewed
 [release manifest](../../README.md#3-stage).
 
 ```bash
 sudo ./netbranch-install stage --config /root/central.toml --non-interactive --json
 ```
 
-The stage command is optional for a new host. The live action runs its own
-plan, build and deployment checks. On the central host, run the following
+For a new host, use `central` or `join` alone to build and install in one
+run. To reuse a reviewed source build, append `--release` and the absolute
+directory returned by `stage`. The revision, tree, dependency digests,
+compiler, version, role and files must match the current checkout. Keep the
+release root under `/netbranch-build/releases` and root-owned. Live secrets
+are rendered on the destination and are absent from the source release. On the central host, run the following
 once the issuer, writer, address and proxy prerequisites are ready.
 
 ```bash
@@ -228,6 +233,7 @@ permitted site service. Verify the expected source address on the LAN.
 A successful peer handshake alone cannot validate forwarding.
 
 On the endpoint, use the join recipe created in step 2. A workstation
+runs `netbranch up` from its signed-in, unlocked local console. It
 reports an approval URL and display code. Check the device label and code
 before completing WAVE sign-in in one tab. The tab can close after
 confirmation. The agent renews its authorization in the background.
@@ -235,6 +241,10 @@ confirmation. The agent renews its authorization in the background.
 ```bash
 sudo ./netbranch-install join --config /root/join.toml --non-interactive
 sudo ./netbranch-install source-status --json
+# For an attended endpoint, run both commands as the desktop user
+netbranch up
+netbranch status --json
+# For a machine endpoint, run only the following status command as root
 sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml
 ip -4 route show dev netbranch6
 sudo nft list table ip netbranch_lease
@@ -292,6 +302,37 @@ sudo ./netbranch-install export-hosts --config /root/central.toml --site 42 --ou
 ```
 
 ## 6. Upgrade or roll back binaries
+
+Run `source-status --json` first. A `commissioning-interrupted` result
+requires `sudo ./netbranch-install resume-install --config /root/central.toml --non-interactive`
+or the original endpoint recipe. Keep the original inputs. Recovery checks
+the protected transaction record, destination inventory, installation ID
+and staged release. Any conflicting file stops recovery. After a healthy
+startup the installer removes the private configuration copy. A service
+can still need human sign-in after its control socket becomes ready.
+
+To recover a damaged or missing executable on a completed installation,
+run `sudo ./netbranch-install repair`. It can replace only executables
+from the matching root-owned release. It refuses changed configuration,
+unrelated links, new credentials and uncompleted transitions. Preserve any
+changed service profile until its owner has reconciled the difference.
+
+Before a central upgrade, apply additive migrations once through the
+dedicated owner on the current writer. Keep the previous binary release
+available. Stop if the current database profile differs from the recipe.
+
+```bash
+sudo ./netbranch-install stage --config /root/central.toml --non-interactive --json
+sudo ./netbranch-install migrate-coordinator --config /root/central.toml \
+    --release /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab
+```
+
+Use that actual release for `upgrade`. The command checks the version and
+reserves enough free space for either executable set before service stop.
+A lower version requires an explicit rollback. Do not roll back a central
+member while a newer client still depends on its extended Sync fields.
+Stop those clients first. Retain the database, pending actions, active
+identities, certificates and current withdrawal state.
 
 Stage a reviewed revision for the same role on a healthy enrolled host.
 Use the exact release directory from the JSON result. The UUID below is an

@@ -377,7 +377,10 @@ def main():
         os.environ.clear()
         os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
         os.execv(sys.executable, [sys.executable, "-IB", str(dns), site_actions[sys.argv[1]], *sys.argv[2:]])
-    source_actions = {"configure-source", "central", "join", "stage", "render", "source-status"}
+    if len(sys.argv)>1 and sys.argv[1] in {"upgrade","rollback","repair"}:
+        helper = Path(__file__).resolve().parent / "native/release.py"
+        os.execv(sys.executable, [sys.executable, "-IB", str(helper), *sys.argv[1:]])
+    source_actions = {"resume-install", "migrate-coordinator", "configure-source", "central", "join", "stage", "render", "source-status"}
     if len(sys.argv) > 1 and (sys.argv[1] in source_actions or
                               (sys.argv[1] == "plan" and "--config" in sys.argv)):
         source = Path(__file__).resolve().parent / "native/source.py"

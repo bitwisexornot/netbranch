@@ -1,4 +1,4 @@
-# release.py|installers/native/release.py|rev 4.0.0
+# release.py|installers/native/release.py|rev 6.0.0
 """Reversible binary-only replacement of a staged, matching v6 source release."""
 import argparse
 import fcntl
@@ -139,6 +139,7 @@ def release(path, role):
     check(data['schema'] == 1 and data['role'] == role and data['os'] == 'ubuntu-26.04'
           and data['architecture'] == 'x86_64' and re.fullmatch('[0-9a-f]{40}([0-9a-f]{24})?', data['revision']),
           'incompatible release')
+    semver(data)
     files = entries(data['files'])
     required = programs(role)
     docs = {str(DOCS / name) for name in ('LICENSE', 'management/LICENSE',
@@ -201,8 +202,81 @@ def verify_live(receipt, alternate=None):
             check('etc/netbranch/secrets/agent/build.invite' in files, 'missing protected enrollment record')
 
 
+def semver(data):
+    # Manifests from the first 6.0.0 source installers predate the version field.
+    value = data.get('version', '6.0.0')
+    check(isinstance(value, str) and re.fullmatch(r'6\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', value),
+          'unsupported NetBranch release, use a separate installation for a different protocol')
+    return tuple(int(n) for n in value.split('.'))
+
+
+def check_forward(current, candidate):
+    old = release(RELEASES / uuid4(current['release']), current['role'])
+    check(semver(candidate) >= semver(old), 'refusing a downgrade, use the recorded rollback')
+
+
+def human(receipt):
+    return receipt['role']=='join' and tomllib.loads((ROOT/'etc/netbranch/agent.toml').read_text())['role']=='human'
+
+
+def check_console():
+    location = ROOT / 'run/netbranch-v6/agent.sock'
+    owner = location.lstat()
+    if not stat.S_ISSOCK(owner.st_mode) or owner.st_uid != 0:
+        raise OSError('local console socket unavailable')
+    # Report daemon readiness separately from a user having signed in.
+    import socket
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(3)
+        sock.connect(str(location))
+
+
+def admit(receipt, alternate=None):
+    # Binary replacement and recovery use one adjacent temporary file at a time.
+    # Do not stop a healthy service without room to restore the largest file.
+    sizes = [(RELEASES / item['release'] / 'rootfs' / name).stat().st_size
+             for item in (receipt, alternate) if item for name in programs(item['role'])]
+    source.disk_budget([(ROOT / LIB, max(sizes)), (RECEIPT.parent, 2*1024**2)])
+
+
+def repair(receipt):
+    """Restore missing or damaged release executables without changing enrollments."""
+    files = validate(receipt)
+    role = receipt['role']
+    names = programs(role)
+    needed = []
+    for name, row in files.items():
+        path = ROOT / name
+        if name in names:
+            trusted(path)
+            if os.path.lexists(path):
+                st = regular(path)
+                check(st.st_uid == st.st_gid == 0, 'unexpected live executable owner')
+                if inspect_file(path,name)==row:
+                    continue
+            needed.append(name)
+        else:
+            check(inspect_file(path,name)==row, f'preserve configuration drift at {name}')
+    staged=RELEASES/receipt['release']
+    admit(receipt)
+    source.check_runtime(staged,ROOT,role)
+    before=device_identity(receipt)
+    units=[p+'.service' for p in source.PROGRAMS[role]]
+    if needed:
+        command('systemctl','stop',*reversed(units))
+        # No other release or mutable state is touched. A failed replacement
+        # can always resume from the same verified receipt.
+        for name in needed:
+            replace_binary(staged/'rootfs'/name, ROOT/name, files[name], missing_ok=True)
+    verify_live(receipt)
+    command('systemctl','start',*units)
+    healthy(receipt,before if needed else None)
+    return receipt
+
+
 def target_receipt(current, path):
     data = release(path, current['role'])
+    check_forward(current, data)
     staged = entries(data['files'])
     names = programs(current['role'])
     original = entries(release(RELEASES / current['release'], current['role'])['files'])
@@ -214,7 +288,7 @@ def target_receipt(current, path):
 
 
 def device_identity(receipt):
-    if receipt['role'] != 'join':
+    if receipt['role'] != 'join' or human(receipt):
         return None
     state = read_json(ROOT / 'var/lib/netbranch/agent/device.json')
     check(state['Installation'] == receipt['installation_id'] and state['Network'] and state['Join']
@@ -237,7 +311,9 @@ def healthy(receipt, before):
         try:
             for unit in units:
                 command('systemctl', 'is-active', '--quiet', unit)
-            if role == 'join':
+            if human(receipt):
+                check_console()
+            elif role == 'join':
                 command(str(source.LIB / 'netbranch-mesh-agent'), '-action', 'status-v6',
                         '-config', '/etc/netbranch/agent.toml')
                 after = device_identity(receipt)
@@ -260,8 +336,11 @@ def healthy(receipt, before):
     raise ValueError('readiness deadline exceeded')
 
 
-def replace_binary(src, dest, row):
-    regular(dest)
+def replace_binary(src, dest, row, *, missing_ok=False):
+    if not missing_ok or os.path.lexists(dest):
+        regular(dest)
+    else:
+        trusted(dest)
     check(inspect_file(src, row['path']) == row, 'staged binary changed')
     tmp = None
     try:
@@ -308,6 +387,8 @@ def transaction(action, target):
         JOURNAL.unlink()
         sync_parent(JOURNAL)
         return old
+    if action == 'repair':
+        return repair(current)
     verify_live(current)
     if action == 'upgrade':
         next_receipt = target_receipt(current, target)
@@ -317,6 +398,7 @@ def transaction(action, target):
         next_receipt = history['old']
         verify_live(current, next_receipt)
     role = current['role']
+    admit(current,next_receipt)
     if action == 'upgrade':
         healthy(current, None)
     source.check_runtime(RELEASES / next_receipt['release'], ROOT, role)
@@ -343,7 +425,7 @@ def transaction(action, target):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('action', choices=['upgrade','rollback'])
+    cli.add_argument('action', choices=['upgrade','rollback','repair'])
     cli.add_argument('--release', type=source.absolute)
     cli.add_argument('--json', action='store_true')
     args = cli.parse_args()
@@ -354,6 +436,7 @@ def main():
     os.environ['PATH']='/usr/sbin:/usr/bin:/sbin:/bin'
     with os.fdopen(os.open(LOCK,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600),'r+b') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        check(not os.path.lexists(source.progress_path()), 'resume-install must finish before a release transition')
         receipt=transaction(args.action,args.release)
     report={k:receipt[k] for k in ('state','role','revision','release')}
     print(json.dumps(report) if args.json else '\n'.join(f'{key}: {value}' for key,value in report.items()))

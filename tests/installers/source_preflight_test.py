@@ -39,6 +39,7 @@ exit 2
                   patch.object(source, 'RECEIPT', work / 'receipt.json'),
                   patch.object(source, 'git', fake_git),
                   patch.object(source, 'ensure_account'),
+                  patch.object(source, 'disk_budget'),
                   patch.object(source, 'compile_sources', stage_agent),
                   patch.object(source, 'deploy') as deploy,
                   patch.object(source, 'activate') as activate):
