@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.5 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.6 -->
 # NetBranch C++20 source installer
 
 Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -87,7 +87,10 @@ deployment helpers and example templates.
 
 ### Short commands
 
-Run `./setup --help` after building. Use canonical absolute paths. For
+Run `./setup --help` before building for the task list, prerequisites and
+examples. After building, the same command adds the native command reference.
+For the optional gateway link, `./setup entry --help` works without the build.
+Use canonical absolute paths. For
 privileged actions, protect recipes and enrollment inputs as single-link,
 root-owned regular files with mode 0600 or 0400 under root-owned private
 directories. Keep the checkout free of unreviewed changes.

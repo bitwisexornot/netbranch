@@ -1,7 +1,7 @@
-<!-- README.md|README.md|rev 6.0.6 -->
+<!-- README.md|README.md|rev 6.0.7 -->
 # NetBranch 6.0.0
 
-Start with the [setup runbook](SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
+**Set up Ubuntu 26.04.** From the root of a reviewed checkout, run `./setup` in a terminal as an ordinary user with sudo access. Run `./setup --help` for the inputs even before building. The [setup runbook](SETUP_RUNBOOK.md) explains the TOML settings for each role and how to verify or resume an installation. For a new host, [get the source and start the guide](#build-and-install-from-source).
 
 **NetBranch is an independently maintained fork of [NetBird](https://github.com/netbirdio/netbird).**
 It started from [NetBird v0.85.1](docs/governance/licenses-v0.85.1.md).
@@ -292,7 +292,7 @@ git rev-parse HEAD
 ./setup
 ```
 
-Choose `central` for the coordinator, `join` for a workstation or server, or `companion` for an agent on a coordinator. Use `status` to inspect the primary installation. The [guide](installers/native/netbranch-install/README.md#guided-installation) offers to build a missing installer, checks the existing installation, suggests a private recipe and asks for missing inputs. Review the plan. Type `install` to build and activate, or press Enter to leave the recipe ready for later. For a reviewed staged build, type `release`, enter its directory, then confirm with `install`. Type `?` at a guide prompt for help.
+Choose `central` for the coordinator, `join` for a workstation or server, or `companion` for an agent on a coordinator. Use `status` to inspect the primary installation. The [guide](installers/native/netbranch-install/README.md#guided-installation) offers to build a missing installer, checks the existing installation, suggests a private recipe and asks for missing inputs. Review the plan. Type `install` to build and activate, or press Enter to leave the recipe ready for later. For a reviewed staged build, type `release`, enter its directory, then confirm with `install`. Type `?` at a guide prompt for help or `q` to stop.
 
 **For scripted deployment**, build once as the ordinary user.
 Choose the central host or endpoint recipe on each machine. On the first
@@ -335,7 +335,9 @@ before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
 System packages supply prerequisites. No prebuilt NetBranch installer
 package is needed.
 
-The optional [browser shortcuts](examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
+**Browser access.** People use WAVE sign-in for Site Manager and attended device approval. A server with a one-use invitation can join from the terminal. On a configured LAN, `https://nb-auth.lan/` redirects to the registered Site Manager. Keep its registered origin in the recipe.
+
+To offer [optional browser shortcuts](examples/installers/private-entry/README.md), run `./setup entry --help` on the separate gateway. Specify the manager URL, LAN hostname and private address in [the entry configuration](examples/installers/private-entry/entry.toml) at `/etc/nb-auth/entry.toml`. For public access, add the public DNS name, assigned IP address, receiving interface and optional port. After DNS and certificate preparation, run `sudo ./setup entry install` once. The public shortcut starts closed and defaults to TCP 9443. Use `sudo ./setup entry open`, `sudo ./setup entry status` and `sudo ./setup entry close` to control it. Clients still need HTTPS access to both registered origins.
 
 Check the receipt separately when diagnosing deployment. A local readiness
 response verifies the registered network and writer. Complete
