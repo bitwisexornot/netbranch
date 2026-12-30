@@ -209,6 +209,8 @@ Build on the approved source host with the repository toolchain.
 ```bash
 go test -c -p 2 -mod=readonly -o /tmp/coordinator.test ./management/server/mesh/v6
 go build -p 2 -mod=readonly -o /tmp/netbranch-mesh ./management/tools/mesh
+go test -c -p 2 -mod=readonly -o /tmp/agent-v6.test ./client/internal/meshagent/v6
+go build -p 2 -mod=readonly -o /tmp/netbranch-mesh-agent ./client/cmd/mesh-agent
 ```
 
 Transfer to guest-local storage. Run only inside a disposable Ubuntu 26.04
@@ -224,3 +226,21 @@ The fixture creates temporary roles, databases and synthetic identities.
 The PostgreSQL check is skipped without the harness-supplied DSN. The
 separate [browser tests](../browser/) exercise the actual HTTPS client
 against a disposable test authority.
+
+
+For isolated kernel qualification use the guest's privilege boundary.
+The privileged test refuses to run in the guest's initial network namespace.
+
+```bash
+sudo unshare --net /tmp/agent-v6.test -test.v -v6-kernel
+```
+
+To check a deployment, launch the HTTPS coordinator with the dedicated
+writer and issuer, enroll two machines with separate invitations and
+confirm matching generation numbers and reciprocal /32 routes. Probe both
+peer addresses via `ping -I netbranch6`. Stop one agent, verify interface
+removal and start it again. Its address must remain stable and its serial
+must increase. On disposable devices only, stop and log out one enrollment.
+Verify the other host drops the withdrawn route and the retired key cannot
+reconnect. Capture journal status, generation, serial and interface names.
+Exclude pairing input, invitations, device state and database credentials.

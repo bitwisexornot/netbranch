@@ -5,9 +5,12 @@ This package implements the **NetBranch server side** of the proposed v1
 authorization protocol. It includes an HTTPS client and PostgreSQL storage
 for pending callbacks. The [v6 coordinator library](../v6/) uses this
 client for registration, callback redemption, protected grant storage
-and device map checkout. The authority endpoints, browser routes, live
-agent transport and administrative sessions still need integration. The existing
-v5 protocol and its listener are unchanged. Never point the v5 listener
+and device map checkout. The [coordinator HTTP handlers](../v6/web.go)
+implement browser approval, administrative sessions and the callback.
+A separate WAVE issuer must expose the matching endpoints. The
+[Linux agent](../../../../client/internal/meshagent/v6/) receives only a
+device receipt and encrypted map. The existing v5 protocol and its
+listener are unchanged. Never point the v5 listener
 at this package's URLs.
 
 | File | Responsibility |

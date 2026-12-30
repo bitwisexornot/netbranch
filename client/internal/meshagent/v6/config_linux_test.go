@@ -4,8 +4,12 @@
 package v6
 
 import (
+	"flag"
+	"github.com/vishvananda/netlink"
+	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,4 +84,58 @@ func TestBoundedMap(t *testing.T) {
 			t.Fatal("invalid, repeated or stale map was accepted")
 		}
 	}
+}
+
+// A fresh network namespace inside an Ubuntu QEMU guest is required.
+var kernel = flag.Bool("v6-kernel", false, "exercise the WireGuard controller inside an empty guest network namespace")
+
+func TestKernel(t *testing.T) {
+	if !*kernel {
+		t.Skip("requires isolated privileged network namespace")
+	}
+	current, e := os.Readlink("/proc/self/ns/net")
+	initial, e2 := os.Readlink("/proc/1/ns/net")
+	interfaces, e3 := net.Interfaces()
+	if os.Geteuid() != 0 || e != nil || e2 != nil || e3 != nil || current == initial || len(interfaces) != 1 || interfaces[0].Name != "lo" {
+		t.Fatal("fresh isolated network namespace required")
+	}
+	id, _ := network.NewID()
+	otherID, _ := network.NewID()
+	key, _ := wgtypes.GeneratePrivateKey()
+	remote, _ := wgtypes.GeneratePrivateKey()
+	c := config{Installation: id, Directory: t.TempDir(), Endpoint: "10.77.0.11:51820"}
+	s := &state{Network: id, Secret: key}
+	lease := &wire.Lease{Network: id, Issued: time.Now(), Generation: 1, Serial: 1, RefreshSeconds: 120,
+		Self:  wire.Peer{ID: id, Address: "100.64.0.1", Endpoint: c.Endpoint, Key: key.PublicKey()},
+		Peers: []wire.Peer{{ID: otherID, Address: "100.64.0.2", Endpoint: "10.77.0.12:51820", Key: remote.PublicKey()}}}
+	lease.Expires = lease.Issued.Add(600 * time.Second)
+	if err := c.apply(s, lease); err != nil {
+		t.Fatal("install", err)
+	}
+	defer c.withdraw()
+	routes, err := netlink.RouteList(nil, netlink.FAMILY_V4)
+	if err != nil || len(routes) != 1 || routes[0].Dst.String() != "100.64.0.2/32" {
+		t.Fatal("host route", err)
+	}
+	table, err := nft("", "list", "table", "ip", "netbranch_lease")
+	if err != nil || !strings.Contains(table, "100.64.0.2 timeout") {
+		t.Fatal("per-peer timeout", err)
+	}
+	lease.Serial++
+	lease.Generation++
+	lease.Peers = nil
+	if err := c.apply(s, lease); err != nil {
+		t.Fatal("withdraw peer", err)
+	}
+	routes, err = netlink.RouteList(nil, netlink.FAMILY_V4)
+	if err != nil || len(routes) != 0 {
+		t.Fatal("stale route", err)
+	}
+	if err := c.withdraw(); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := c.link(); l != nil || err != nil {
+		t.Fatal("interface left behind")
+	}
+	t.Log("PASS real kernel WireGuard, timed peer guard, replacement, route and interface withdrawal")
 }

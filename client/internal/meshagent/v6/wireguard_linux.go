@@ -55,7 +55,7 @@ func nft(script string, args ...string) (string, error) {
 	cmd.Stdin = strings.NewReader(script)
 	out, err := cmd.Output()
 	if err != nil {
-		return "", errDevice
+		return "", fmt.Errorf("%w (nftables)", errDevice)
 	}
 	return string(out), nil
 }
@@ -71,7 +71,7 @@ func guard(l *wire.Lease, remove bool) error {
 	if strings.Contains("\n"+tables, "\ntable ip netbranch_lease\n") {
 		old, err := nft("", "list", "table", "ip", "netbranch_lease")
 		if err != nil || !strings.Contains(old, `comment "netbranch-installer-v4"`) {
-			return errDevice
+			return fmt.Errorf("%w (unrecognized firewall owner)", errDevice)
 		}
 		b.WriteString("delete table ip netbranch_lease\n")
 	}
@@ -126,7 +126,7 @@ func (c config) link() (netlink.Link, error) {
 		return nil, nil
 	}
 	if err != nil || l.Type() != "wireguard" || l.Attrs().Alias != marker+":"+c.Installation {
-		return nil, errDevice
+		return nil, fmt.Errorf("%w (unrecognized interface owner)", errDevice)
 	}
 	return l, nil
 }
@@ -139,7 +139,7 @@ func (c config) withdraw() error {
 	if l != nil {
 		if netlink.LinkDel(l) != nil {
 			_ = guard(nil, false)
-			return errDevice
+			return fmt.Errorf("%w (link deletion)", errDevice)
 		}
 	}
 	return guard(nil, true)
@@ -159,7 +159,7 @@ func (c config) apply(s *state, l *wire.Lease) error {
 	}
 	routes, err := netlink.RouteList(nil, netlink.FAMILY_V4)
 	if err != nil {
-		return errDevice
+		return fmt.Errorf("%w (IPv4 inventory)", errDevice)
 	}
 	for _, r := range routes {
 		if link != nil && r.LinkIndex == link.Attrs().Index || r.Dst == nil {
@@ -175,19 +175,25 @@ func (c config) apply(s *state, l *wire.Lease) error {
 		}
 	}
 	if guard(nil, false) != nil {
-		return errDevice
+		return fmt.Errorf("%w (initial firewall)", errDevice)
 	}
 	if link == nil {
 		link = &netlink.GenericLink{LinkAttrs: netlink.LinkAttrs{Name: iface, Alias: marker + ":" + c.Installation, MTU: 1380}, LinkType: "wireguard"}
-		if netlink.LinkAdd(link) != nil {
-			return errDevice
+		if err := netlink.LinkAdd(link); err != nil {
+			return fmt.Errorf("%w (link creation: %v)", errDevice, err)
+		}
+		// WireGuard's rtnl_newlink handler can ignore IFLA_IFALIAS on
+		// creation. Set and verify the marker by the new interface index.
+		if err := netlink.LinkSetAlias(link, marker+":"+c.Installation); err != nil {
+			_ = netlink.LinkDel(link)
+			return fmt.Errorf("%w (interface marker: %v)", errDevice, err)
 		}
 		link, err = c.link()
 		if err != nil || link == nil {
-			return errDevice
+			return fmt.Errorf("%w (interface identity)", errDevice)
 		}
 		if netlink.AddrAdd(link, &netlink.Addr{IPNet: hostNet(l.Self.Address)}) != nil {
-			return errDevice
+			return fmt.Errorf("%w (IPv4 assignment)", errDevice)
 		}
 	}
 	port, _ := netip.ParseAddrPort(c.Endpoint)
@@ -201,11 +207,11 @@ func (c config) apply(s *state, l *wire.Lease) error {
 	}
 	device, err := wgctrl.New()
 	if err != nil {
-		return errDevice
+		return fmt.Errorf("%w (WireGuard netlink)", errDevice)
 	}
 	defer device.Close()
 	if device.ConfigureDevice(iface, cfg) != nil || netlink.LinkSetUp(link) != nil {
-		return errDevice
+		return fmt.Errorf("%w (WireGuard configuration)", errDevice)
 	}
 	for _, r := range routes {
 		if r.LinkIndex != link.Attrs().Index || r.Dst == nil {
@@ -215,17 +221,17 @@ func (c config) apply(s *state, l *wire.Lease) error {
 		if targets[ip] {
 			delete(targets, ip)
 		} else if netlink.RouteDel(&r) != nil {
-			return errDevice
+			return fmt.Errorf("%w (route deletion)", errDevice)
 		}
 	}
 	for ip := range targets {
 		route := netlink.Route{LinkIndex: link.Attrs().Index, Dst: hostNet(ip), Scope: netlink.SCOPE_LINK}
 		if netlink.RouteAdd(&route) != nil {
-			return errDevice
+			return fmt.Errorf("%w (route creation)", errDevice)
 		}
 	}
 	if guard(l, false) != nil {
-		return errDevice
+		return fmt.Errorf("%w (firewall deadline)", errDevice)
 	}
 	s.Address, s.Serial, s.Generation, s.Expires = l.Self.Address, l.Serial, l.Generation, l.Expires
 	return c.save(s)
