@@ -7,7 +7,6 @@ import fcntl
 import getpass
 import grp
 import hashlib
-import ipaddress
 import json
 import os
 from pathlib import Path
@@ -110,53 +109,113 @@ def parse_token(value, prefix):
     return origin(decode(address).decode('ascii')), value
 
 
-def inputs(raw, role, interactive):
+def prompt(label, default=''):
+    suffix = f' [{default}]' if default != '' else ''
+    print(label + suffix + ': ', file=sys.stderr, end='', flush=True)
+    line = sys.stdin.readline()
+    if not line:
+        raise EOFError('input ended before configuration was complete')
+    return line.strip() or str(default)
+
+
+def guide(raw, cfg, central):
+    def ask(key, label):
+        if key in raw and cfg[key] != '':
+            return
+        default = cfg[key]
+        if isinstance(default, bool):
+            answer = prompt(label, 'yes' if default else 'no').lower()
+            check(answer in ('yes', 'y', 'no', 'n'), f'answer yes or no for {key}')
+            cfg[key] = answer in ('y', 'yes')
+        elif isinstance(default, int):
+            answer = prompt(label, default)
+            check(answer.isdecimal(), f'enter a number for {key}')
+            cfg[key] = int(answer)
+        else:
+            cfg[key] = prompt(label, default)
+
+    if central:
+        ask('public_url', 'Public coordinator HTTPS origin, e.g. https://connect.example.org')
+        ask('site', 'Central site number, 0 for A or 1 for B')
+        ask('https_mode', 'HTTPS owner, auto for Caddy or existing for your proxy')
+        if cfg['https_mode'] == 'auto':
+            ask('email', 'ZeroSSL ACME contact email')
+            if 'zerossl_eab_kid' not in raw or cfg['zerossl_eab_hmac']:
+                ask('zerossl_eab_kid', 'ZeroSSL EAB key ID, blank if unnecessary')
+            if cfg['zerossl_eab_kid'] and not cfg['zerossl_eab_hmac']:
+                cfg['zerossl_eab_hmac'] = getpass.getpass('ZeroSSL EAB HMAC key: ')
+        ask('dns_enabled', 'Configure authoritative PowerDNS on this central host?')
+        if cfg['dns_enabled']:
+            ask('pg_host', 'Shared writable PostgreSQL endpoint on the database certificate')
+            ask('pg_port', 'PostgreSQL TCP port')
+            ask('pg_database', 'Dedicated PowerDNS database')
+            ask('pg_user', 'Database role for PowerDNS')
+            ask('pg_ca', 'Absolute path to the PostgreSQL CA bundle')
+            if not cfg['pg_password']:
+                cfg['pg_password'] = getpass.getpass('PowerDNS PostgreSQL password: ')
+    elif not cfg['coordinator'] and not cfg['invitation_file']:
+        cfg['coordinator'] = prompt('Coordinator HTTPS origin, blank for a server invitation')
+    if not cfg['source_cache']:
+        ask('dependencies', 'System prerequisites, apt or offline')
+    ask('go_bin', 'Absolute path to Go 1.26.10 or 1.26.12')
+    if 'source_cache' not in raw or (cfg['dependencies'] == 'offline' and not cfg['source_cache']):
+        ask('source_cache', 'Local Go file proxy directory, blank for online APT builds')
+
+
+def inputs(raw, role, interactive, *, complete=False):
     check(role in ('central', 'join') and raw.get('role', role) == role, 'expected role central or join')
     central = role == 'central'
     cfg = dict(COMMON, role=role, **(CENTRAL if central else JOIN))
     for key, value in raw.items():
         check(key in cfg and type(value) == type(cfg[key]), f'unknown or incorrectly typed setting {key}')
         cfg[key] = value
+    if interactive:
+        guide(raw, cfg, central)
     check(cfg['schema'] == 1 and cfg['dependencies'] in ('apt', 'offline'), 'invalid schema or dependencies')
-    absolute(cfg['go_bin'])
     if cfg['source_cache']:
         absolute(cfg['source_cache'])
         cfg['dependencies'] = 'offline'
-    if interactive:
-        if central:
-            if not cfg['public_url']:
-                cfg['public_url'] = input('Public coordinator HTTPS origin: ').strip()
-            if 'site' not in raw:
-                cfg['site'] = int(input('Central site 0 or 1 [0]: ') or '0')
-            if cfg['https_mode'] == 'auto' and not cfg['email']:
-                cfg['email'] = input('ZeroSSL ACME email: ').strip()
-            if cfg['dns_enabled'] and 'pg_host' not in raw:
-                cfg['pg_host'] = input('PowerDNS PostgreSQL writer [pg-writer.internal]: ') or cfg['pg_host']
-                cfg['pg_password'] = getpass.getpass('PowerDNS PostgreSQL password: ')
-        elif not cfg['coordinator'] and not cfg['invitation_file']:
-            cfg['coordinator'] = input('Coordinator HTTPS origin, blank for a server invitation: ').strip()
+
+    missing = []
+    if not cfg['go_bin']:
+        missing.append('go_bin')
+    if complete and cfg['dependencies'] == 'offline' and not cfg['source_cache']:
+        missing.append('source_cache')
+    if central:
+        required = ['public_url']
+        if cfg['https_mode'] == 'auto':
+            required.append('email')
+        if cfg['dns_enabled'] and complete:
+            required.extend(['pg_host', 'pg_database', 'pg_user', 'pg_ca', 'pg_password'])
+        if cfg['zerossl_eab_hmac'] or cfg['zerossl_eab_kid']:
+            required.extend(['zerossl_eab_kid', 'zerossl_eab_hmac'])
+        missing.extend(key for key in required if not cfg[key])
+
     token_name = 'pairing_file' if central else 'invitation_file'
     prefix = 'WAV1' if central else 'NBI1'
     value = ''
-    if cfg[token_name]:
-        value = read_file(absolute(cfg[token_name]))
-    elif interactive and (central or not cfg['coordinator']):
+    path = absolute(cfg[token_name]) if cfg[token_name] else None
+    if path and os.path.lexists(path):
+        value = read_file(path)
+    elif interactive and (central or path or not cfg['coordinator']):
         value = getpass.getpass(f'Paste {prefix} enrollment string: ')
+    if not value and (central or path or not cfg['coordinator']):
+        missing.append(token_name if central or path else 'coordinator or invitation_file')
+    check(not missing, 'missing required inputs: ' + ', '.join(missing))
+    absolute(cfg['go_bin'])
     target = 'issuer' if central else 'coordinator'
     if value:
         addr, value = parse_token(value, prefix)
         check(not cfg[target] or cfg[target] == addr, 'enrollment origin mismatch')
         cfg[target] = addr
     if central:
-        check(value, 'a fresh central installation requires pairing_file or a WAV1 prompt')
         origin(cfg['public_url'])
         check(cfg['issuer'] != cfg['public_url'], 'use separate site and issuer origins')
         check(cfg['site'] in (0, 1) and 2 <= cfg['dns_site_count'] <= 255, 'invalid central site count')
         check(cfg['https_mode'] in ('auto', 'existing'), 'unknown HTTPS mode')
         if cfg['https_mode'] == 'auto':
             check(re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', cfg['email']), 'ACME email required')
-        check(bool(cfg['zerossl_eab_kid']) == bool(cfg['zerossl_eab_hmac']), 'supply both ZeroSSL EAB values')
-        check(cfg['network'] == str(ipaddress.IPv4Network('100.64.0.0/10')), 'expected overlay 100.64.0.0/10')
+        check(cfg['network'] == '100.64.0.0/10', 'expected overlay 100.64.0.0/10')
         check(1 <= cfg['pg_port'] <= 65535, 'invalid database port')
         absolute(cfg['pg_ca'])
     else:
@@ -198,8 +257,92 @@ def recipe(cfg, token_path=None):
         lines.append(toml({key: fields.pop(key)}).strip() + ('  #' + comment if comment else ''))
     for key, value in fields.items():
         if value != '':
-            lines.append(toml({key: value}).strip())
+            note = '  # Exact origin decoded from the invitation.' if key == 'coordinator' else ''
+            lines.append(toml({key: value}).strip() + note)
     return '\n'.join(lines) + '\n'
+
+
+def comments(previous, generated):
+    """Keep operator notes while refreshing the canonical field explanations."""
+    if not previous:
+        return generated
+    known = {line.strip() for line in generated.splitlines() if line.strip().startswith('#')}
+    notes = []
+    for line in previous.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('#'):
+            if stripped not in known and '|rev ' not in stripped:
+                notes.append(stripped)
+            continue
+        if '=' not in line:
+            continue
+        for marker in re.finditer('#', line):
+            # Ignore '#' inside a quoted TOML value.
+            try:
+                entry = tomllib.loads(line[:marker.start()])
+            except tomllib.TOMLDecodeError:
+                continue
+            if len(entry) == 1:
+                key = next(iter(entry))
+                note = line[marker.start():].strip()
+                if note not in generated:
+                    notes.append(f'# {key} {note}')
+                break
+    if not notes:
+        return generated
+    return generated + '\n' + '\n'.join(dict.fromkeys(notes)) + '\n'
+
+
+def configure(path, previous, cfg, token):
+    """Publish one complete recipe. No host installation or remote enrollment."""
+    trusted_dir(path.parent, 0o700)
+    check(path.suffix == '.toml', 'select a .toml settings file')
+    key = 'pairing_file' if cfg['role'] == 'central' else 'invitation_file'
+    name = 'wave.link' if cfg['role'] == 'central' else 'build.invite'
+    owned = temporary = None
+    committed = False
+    try:
+        # Exercise the same role-specific parsers as deployment before replacing
+        # a previous recipe. All generated credentials here are disposable.
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            render(Path(tmp), cfg, token)
+        token_path = None
+        if token:
+            original = absolute(cfg[key]) if cfg[key] else None
+            if original and original.exists() and original.stat().st_uid == 0:
+                check(original != path and read_file(original).removesuffix('\n') == token,
+                      'enrollment file changed while configuring')
+                token_path = original
+            else:
+                owned = Path(tempfile.mkdtemp(prefix='.' + path.stem + '.inputs-', dir=path.parent))
+                os.chown(owned, 0, 0)
+                token_path = owned / name
+                write(token_path, token + '\n')
+                os.chown(token_path, 0, 0)
+        text = comments(previous, recipe(cfg, token_path))
+        check(len(text.encode()) < 65536, 'generated recipe exceeds the input size limit')
+        # Check that the new recipe can be consumed without another prompt.
+        inputs(tomllib.loads(text), cfg['role'], False, complete=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            os.fchown(stream.fileno(), 0, 0)
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(text.encode())
+            stream.flush()
+            os.fsync(stream.fileno())
+        if previous is None:
+            os.link(temporary, path)
+        else:
+            check(read_file(path) == previous, 'configuration changed during prompts, retry')
+            os.replace(temporary, path)
+        committed = True
+        return dict(state='configured', role=cfg['role'], config=str(path),
+                    coordinator=cfg.get('public_url', cfg.get('coordinator')), issuer=cfg.get('issuer'))
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+        if owned and not committed:
+            shutil.rmtree(owned)
 
 
 def signing_key(etc):
@@ -636,9 +779,9 @@ def install_sources(cfg, token, stage_only):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['plan', 'render', 'stage', 'central', 'join', 'source-status'])
+    parser.add_argument('action', choices=['configure-source', 'plan', 'render', 'stage', 'central', 'join', 'source-status'])
     parser.add_argument('--config', type=absolute)
-    parser.add_argument('--role', choices=['central', 'join'], help='interactive render only')
+    parser.add_argument('--role', choices=['central', 'join'], help='role for a partial recipe or guided configuration')
     parser.add_argument('--output', type=absolute)
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--non-interactive', action='store_true')
@@ -646,7 +789,12 @@ def main():
     os.umask(0o077)
     os.environ['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
     check((args.action == 'render') == bool(args.output), 'render alone requires --output /absolute/new-root')
-    check(not args.role or (args.action == 'render' and not args.config), '--role is for interactive rendering only')
+    configuring = args.action == 'configure-source'
+    check(not args.role or args.action in ('configure-source', 'render', 'plan', 'stage'),
+          'use --role with configure-source, render, plan or stage')
+    if configuring:
+        check(os.geteuid() == 0, 'configure-source requires sudo')
+        check(args.role and args.config, 'configure-source requires --role and --config /absolute/file.toml')
     if args.action == 'source-status':
         check(os.geteuid() == 0, 'use sudo')
         if not os.path.lexists(RECEIPT):
@@ -660,10 +808,19 @@ def main():
                 state = 'service-stopped'
             result = dict(state=state, revision=receipt['revision'], units=units)
     else:
-        raw = tomllib.loads(read_file(args.config)) if args.config else {}
+        interactive = not args.non_interactive and sys.stdin.isatty()
+        previous = None
+        if args.config and (os.path.lexists(args.config) or not (interactive or configuring)):
+            previous = read_file(args.config)
+        raw = tomllib.loads(previous or '')
         role = args.action if args.action in ('central', 'join') else args.role or raw.get('role')
-        cfg, token = inputs(raw, role, not args.non_interactive and not args.config and sys.stdin.isatty())
-        if args.action == 'plan':
+        if not role and interactive:
+            role = prompt('Select role, central or join')
+        cfg, token = inputs(raw, role, interactive,
+                            complete=args.action in ('configure-source', 'central', 'join'))
+        if configuring:
+            result = configure(args.config, previous, cfg, token)
+        elif args.action == 'plan':
             result = plan(cfg)
         elif args.action == 'render':
             check(args.output.resolve() == args.output, 'use a real directory path')

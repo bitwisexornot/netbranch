@@ -20,6 +20,8 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 
 | Command | What is created |
 | --- | --- |
+| `configure-source --role central --config /root/central.toml` | Start a new central recipe or complete an existing partial file. Preserve comments and explicit settings. |
+| `configure-source --role join --config /root/join.toml` | Prepare an attended workstation or an unattended server from a hidden invitation. |
 | `render --role central --output /root/central-preview` | Ask for the public origin, central site, ACME email, DNS database and one-use pairing string. Generate a private TOML recipe, key material, units, proxy and DNS configuration. |
 | `render --role join --output /root/agent-preview` | Enter an origin for an attended workstation. Leave it blank to supply a server invitation. There is one host configuration for either role. |
 | `render --config FILE --output DIR` | Use [commented examples](../examples/installers/README.md) as unattended inputs. Create a new private directory without changing live services. |
@@ -34,15 +36,44 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 git clone https://github.com/bitwisexornot/netbranch.git
 cd netbranch
 git rev-parse HEAD
-sudo ./installers/install render --role central --output /root/central-preview
-sudo ./installers/install plan --config /root/central-preview/installer.toml --json
+sudo ./installers/install configure-source --role central --config /root/central.toml
+sudo ./installers/install plan --config /root/central.toml --non-interactive --json
+sudo ./installers/install render --config /root/central.toml --output /root/central-preview
 ```
 
 Check the revision against the reviewed commit before running sudo. Python
-3.11 or later, Git and OpenSSL are needed for central rendering. The
-generated `installer.toml` can be reused without a terminal. Keep it and
-its private preview folder intact while the file points to enrollment data
-in that folder. The default overlay spans `100.64.0.0/10` and all enrolled
+3.11 or later, Git and OpenSSL are needed for central rendering. Give
+`configure-source` an absolute path in a trusted root-owned directory.
+The file can be missing, empty, partially filled or complete. Use mode 0600
+for any file you supply. The installer prompts for missing settings on a
+terminal, accepts defaults with Enter and conceals passwords, EAB keys and
+enrollment strings. No manual TOML editing or UUID entry is necessary.
+
+Central setup asks for a public HTTPS origin, site 0 or 1, HTTPS owner,
+ACME contact and optional EAB, then the DNS writer hostname, port, database,
+role, CA file and password. It asks for the system dependency source,
+Go executable and optional Go file proxy before requesting the one-use
+pairing. On a workstation or server use the following command.
+
+```bash
+sudo ./installers/install configure-source --role join --config /root/join.toml
+```
+
+Enter a coordinator origin for browser login. A blank origin requests a
+server invitation at the hidden prompt. Guided configuration renders
+disposable outputs for validation before atomically publishing the recipe
+as root:root 0600. New hidden inputs reside beside it in a private 0700
+directory. The recipe references them by absolute path. Keep that directory
+in place until registration succeeds. Existing root-owned enrollment files
+can be referenced directly. Validation failures preserve the previous file.
+
+With a partial recipe, `plan`, `render`, `central` and `join` can also ask
+questions on a terminal. Only `configure-source` updates the input recipe.
+Use `--non-interactive` for unattended runs. Guided configuration reports
+missing required fields together when no terminal is available. A preview
+can omit the database password. Live DNS activation requires it.
+
+The default overlay spans `100.64.0.0/10` and all enrolled
 peers can communicate with each other by default. This setting does not
 export a site's LAN. Central LAN addresses are `172.16.0.254` and
 `172.16.1.254`. Reserve the overlay on every participant and check for
@@ -62,7 +93,7 @@ for offline source staging. Public ACME issuance and APT-backed PowerDNS
 installation require separate network access.
 
 ```bash
-sudo ./installers/install stage --config /root/central-preview/installer.toml --non-interactive --json
+sudo ./installers/install stage --config /root/central.toml --non-interactive --json
 ```
 
 | Path | Owner and handling |
@@ -91,8 +122,19 @@ site's `.254` address before activation. A site import uses the helper below.
 Use its actual site files instead of the [illustrations](../examples/installers/generated/README.md).
 
 ```bash
-sudo /usr/bin/python3 -IB installers/native/dns.py enroll \
-  --config /root/central-preview/installer.toml --hosts /root/hosts.json --tsig /root/tsig.key
+sudo ./installers/install reserve-site --config /root/central.toml \
+  --label cedar --interface enp2s0 --output /root/cedar
+```
+
+Reservation records the chosen label, destination interface, LAN number and
+per-site update key. Reuse the same directory and settings to recover a
+prior assignment. Deliver `lan.toml` and `tsig.key` privately to the site at
+the same path. After the site provisions its static addresses, return its
+`hosts.json` to the coordinator and import the records.
+
+```bash
+sudo ./installers/install enroll-site --config /root/central.toml \
+  --hosts /root/cedar/hosts.json --tsig /root/cedar/tsig.key
 ```
 
 [edge.py](native/edge.py) builds the [pinned Caddy source](../third_party/caddy/source.toml)

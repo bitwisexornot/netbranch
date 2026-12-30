@@ -368,7 +368,15 @@ def execute(cfg, phase):
 
 def main():
     # Retain the standalone v5 dispatcher for previously packaged deployments.
-    source_actions = {"central", "join", "stage", "render", "source-status"}
+    site_actions = {"reserve-site": "reserve", "enroll-site": "enroll"}
+    if len(sys.argv) > 1 and sys.argv[1] in site_actions:
+        require(os.geteuid() == 0 or sys.argv[2:] in (["-h"], ["--help"]), "use sudo for site administration")
+        dns = Path(__file__).resolve().parent / "native/dns.py"
+        require(dns.is_file(), "run site actions in a complete Git checkout")
+        os.environ.clear()
+        os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+        os.execv(sys.executable, [sys.executable, "-IB", str(dns), site_actions[sys.argv[1]], *sys.argv[2:]])
+    source_actions = {"configure-source", "central", "join", "stage", "render", "source-status"}
     if len(sys.argv) > 1 and (sys.argv[1] in source_actions or
                               (sys.argv[1] == "plan" and "--config" in sys.argv)):
         source = Path(__file__).resolve().parent / "native/source.py"

@@ -24,11 +24,15 @@ services, database replication, certificates or enrollment.
 
 ## Runtime checks in an isolated guest
 
+The guided setup regression uses a pseudo-terminal to complete a partial
+central recipe, produce an unattended join invitation file and verify that
+missing or invalid input is handled without replacing the original recipe.
 The preflight regression runs a local fixture that rejects the proposed
 agent contract and verifies that deployment and activation are never
 called. Run it as root in a disposable QEMU guest.
 
 ```bash
+sudo /usr/bin/python3 -IB tests/installers/configure_test.py -v
 sudo /usr/bin/python3 -IB tests/installers/source_preflight_test.py -v
 ```
 

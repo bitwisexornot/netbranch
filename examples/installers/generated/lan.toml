@@ -1,14 +1,14 @@
-# lan.toml|examples/installers/generated/lan.toml|rev 4.0.0
-# Reservation for the first branch on a new instance.
+# lan.toml|lan.toml|rev 4.0.0
+# Branch reservation. Preserve this file and its companion key at the same absolute path.
 schema = 1
-# The coordinator reserves 0 and 1. Use its generated number as-is.
-site = 2
-# The dynamic allocator only issues branch reservations.
+# Central assigned this number. The IPv4 LAN is 172.16.42.0/24.
+site = 42
+# Central sites use 0 and 1. Branches use 2 through 254.
 role = "branch"
-# A dedicated Ethernet port. Keep management on another interface.
-interface = "ens18"
-# Preserve the absolute path and owner when delivering this private file.
+# Dedicated LAN device at the destination. Keep management on a different link.
+interface = "enp2s0"
+# HMAC-SHA256 key for this site's forward and reverse DNS updates.
 tsig_file = "/root/cedar/tsig.key"
 
-# Optional additional host labels and their static IPv4 last octets.
+# Extra static labels can be added in a local copy for the gateway.
 [hosts]

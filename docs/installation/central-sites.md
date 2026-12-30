@@ -42,6 +42,25 @@ Do not point these examples at an existing production database.
 
 ## Reserve a branch
 
+The guided form keeps answers for retries. Start with no file or an incomplete
+[site request](../../examples/installers/site-request.toml) in a root-only directory.
+On a terminal the installer asks for missing label and interface values. For
+automation add `--non-interactive`. It reports missing fields before allocating.
+The default handoff path is a directory named after the label beside the request.
+
+```bash
+sudo ./installers/install reserve-site --config /root/central.toml --request /root/cedar.toml
+```
+
+Return the generated `hosts.json` beside the protected key in the handoff folder.
+Then run the second command with the same input file.
+
+```bash
+sudo ./installers/install enroll-site --config /root/central.toml --request /root/cedar.toml
+```
+
+### Direct helper inputs
+
 Once the shared writer is initialized, run on either central host as root.
 Use the destination gateway's dedicated interface. The label identifies this
 operation across retries. Pick a fresh private directory below `/root`.

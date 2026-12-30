@@ -34,18 +34,21 @@ consumption and binding to the intended deployment.
 
 ## Generate the files
 
-On Ubuntu 26.04 with Python 3.11 or later, run the guided renderer from a
-verified checkout. Use a new absolute output path. Keep its contents private.
+On Ubuntu 26.04 with Python 3.11 or later and OpenSSL, run guided setup
+from a verified checkout. Supply a missing or partially populated file in
+a private root-owned directory. Keep its contents private.
 
 ```bash
-sudo ./installers/install render --role central --output /root/central-preview
-sudo ./installers/install plan --config /root/central-preview/installer.toml --json
+sudo ./installers/install configure-source --role central --config /root/central.toml
+sudo ./installers/install plan --config /root/central.toml --non-interactive --json
+sudo ./installers/install render --config /root/central.toml --output /root/central-preview
 ```
 
 For a workstation use `--role join` and enter the coordinator origin. For
 a server leave the coordinator prompt blank and paste the invitation at the
-hidden prompt. The generated installer TOML can be edited for non-default
-settings. The renderer creates a protected enrollment file for pasted values.
+hidden prompt. Setup prompts for missing settings and keeps explicit
+values. The wizard generates a commented installer TOML and stores pasted
+values in a private file beside it, such as `/root/.central.inputs-XXXX/wave.link`.
 It never redeems enrollment material. Stage and install render fresh outputs
 from the normalized recipe, so generated UUIDs differ between previews.
 
@@ -56,13 +59,12 @@ same permissions on external enrollment files. Symlinks, hard links,
 multiple lines in an enrollment string and unknown TOML keys are rejected.
 
 ```bash
-sudo install -m 0600 examples/installers/join.toml /root/join.toml
-sudoedit /root/join.toml
+sudo ./installers/install configure-source --role join --config /root/join.toml
 sudo ./installers/install render --config /root/join.toml --output /root/join-preview
 sudo ./installers/install plan --config /root/join.toml --json
 ```
 
-An unattended command with `--config` never prompts. Read the
+Pass `--non-interactive` to suppress prompts and list missing inputs. Read the
 [activation boundary](../../installers/README.md) before installing.
 Keep all preview and staging directories private. Delete obsolete previews
 when no installer still references a link or invitation inside them.

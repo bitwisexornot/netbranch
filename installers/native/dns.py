@@ -9,7 +9,9 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -24,6 +26,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+RestrictAddressFamilies=
 RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
 ExecStart=
 ExecStart=/usr/sbin/pdns_server --config-name=netbranch --guardian=no --daemon=no --disable-syslog --write-pid=no
@@ -329,12 +332,76 @@ def install(c, tmp):
     run('systemctl', 'is-active', '--quiet', 'pdns.service')
 
 
+def request_options(args):
+    """Complete a branch recipe once. The returned inventory belongs beside its reserved key."""
+    path = args.request
+    check(args.action in ('reserve', 'enroll') and not any((args.label, args.interface, args.output,
+                                                           args.hosts, args.tsig)),
+          'use --request alone with --config for site reservation or enrollment')
+    check(path.is_absolute() and path.resolve() == path and path.suffix == '.toml'
+          and path != args.config.resolve(), 'choose a separate absolute request TOML path')
+    parent = path.parent.stat()
+    check(parent.st_uid == 0 and parent.st_mode & 0o022 == 0, 'use a private root-owned parent')
+    data = {}
+    if os.path.lexists(path):
+        info = path.lstat()
+        check(info.st_uid == 0 and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
+              stat.S_IMODE(info.st_mode) == 0o600 and info.st_size <= 65536, 'expected a private root-owned recipe')
+        data = tomllib.loads(path.read_text())
+    check(set(data) <= {'schema', 'label', 'interface', 'output'} and
+          type(data.get('schema', 1)) == int and data.get('schema', 1) == 1, 'unknown field or schema')
+    missing = [field for field in ('label', 'interface') if not data.get(field)]
+    if missing and (args.non_interactive or not sys.stdin.isatty()):
+        raise ValueError('missing settings: ' + ', '.join(missing))
+    for field in missing:
+        question = 'Unique branch label' if field == 'label' else 'Dedicated IPv4 Ethernet port on the destination'
+        data[field] = input(question + ': ').strip()
+    check(all(isinstance(data[k], str) for k in data if k != 'schema'), 'expected text settings')
+    label, interface = data['label'], data['interface']
+    check(re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
+    check(re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface) and interface not in ('lo','all','default'),
+          'invalid site interface')
+    folder = Path(data.get('output') or path.parent / label)
+    check(folder.is_absolute() and folder.resolve() == folder and re.fullmatch('/[A-Za-z0-9_./-]+', str(folder))
+          and folder not in (path.parent, path, Path('/')), 'use a new absolute handoff directory')
+    body = f"""# site-request.toml|site-request.toml|rev 4.0.0
+# Format version. Keep 1 for the current branch allocator.
+schema = 1
+# Stable label. The same label and its original key resume the same allocation.
+label = "{label}"
+# Destination LAN port. Keep the public and management interfaces separate.
+interface = "{interface}"
+# Root-owned handoff directory. Deliver lan.toml and tsig.key privately at this path.
+# Return the gateway-generated hosts.json here before enrolling the site.
+output = "{folder}"
+"""
+    if args.action == 'reserve':
+        with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as tmp:
+            tmp.write(body)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        try:
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+        args.label, args.interface, args.output = label, interface, folder
+    else:
+        check(folder.stat().st_uid == 0 and stat.S_IMODE(folder.stat().st_mode) == 0o700, 'private handoff required')
+        check(json.loads((folder / 'request.json').read_text()) == dict(label=label, interface=interface),
+              'handoff does not match this request')
+        args.hosts, args.tsig = folder / 'hosts.json', folder / 'tsig.key'
+        expected = tomllib.loads((folder / 'lan.toml').read_text())['site']
+        check(json.loads(args.hosts.read_text())['site'] == expected, 'returned site number changed')
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['render', 'install', 'reserve', 'enroll'])
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--root', type=Path)
+    parser.add_argument('--request', type=Path)
+    parser.add_argument('--non-interactive', action='store_true')
     parser.add_argument('--label')
     parser.add_argument('--interface')
     parser.add_argument('--output', type=Path)
@@ -347,6 +414,8 @@ def main():
         stage(args.root, c)
         return
     check(os.geteuid() == 0, 'use sudo for activation')
+    if args.request:
+        request_options(args)
     check(c['pg_password'], 'supply credentials for the existing shared database writer')
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
@@ -362,4 +431,11 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (OSError, EOFError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        if isinstance(error, (UnicodeError, tomllib.TOMLDecodeError, json.JSONDecodeError)):
+            raise SystemExit('invalid configuration encoding or format') from None
+        if isinstance(error, subprocess.CalledProcessError):
+            raise SystemExit('DNS operation failed, inspect the service status') from None
+        raise SystemExit(str(error)) from None
