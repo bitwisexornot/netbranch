@@ -3,6 +3,7 @@
 """Exercise a failing staged agent on a disposable Ubuntu 26.04 guest."""
 import importlib.util
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -40,7 +41,7 @@ class Preflight(unittest.TestCase):
             root = work / 'build'
             (root / 'work').mkdir(parents=True)
             cfg, token = source.inputs(dict(role='join', coordinator='https://connect.example.org',
-                                           dependencies='offline', go_bin='/usr/bin/false'), 'join', False)
+                                           dependencies='offline', endpoint='192.0.2.11:51820', go_bin='/usr/bin/false'), 'join', False)
             def stage_agent(cfg, rev, root, account):
                 binary = root / 'usr/local/libexec/netbranch/netbranch-mesh-agent'
                 source.write(binary, """#!/bin/sh
