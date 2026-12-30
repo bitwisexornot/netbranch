@@ -37,6 +37,7 @@ have separate build and enrollment contracts.
 | Reserve a branch, import its inventory or check DNS | [Central sites](docs/installation/central-sites.md) and [generated files](examples/installers/generated/README.md) |
 | Allow the required listeners and verify HTTPS ownership | [Packages and central firewall](installers/native/FIREWALL.md) |
 | Start a local session, check a gateway or retire an endpoint | [Linux client](client/README.md) and [agent runbook](client/internal/meshagent/v6/README.md) |
+| Build the Android VPN and resume browser approval | [Android v6 application](client/android/app-integration/v6/README.md) and [mobile Go binding](client/android/mobilejoin/) |
 | Trace an IPv4 route, private peer name or fallback path | [Transport and split DNS](client/internal/meshagent/v6/TRANSPORT.md) |
 | Build, test or inspect the repository | [Development](CONTRIBUTING.md), [QEMU lab](tests/labs/README.md) and [source map](#repository-map) |
 
@@ -47,6 +48,7 @@ have separate build and enrollment contracts.
 | Central A | `central`, site 0 | Commission the first network and register the approved issuer. Bind local DNS at `172.16.0.254` when enabled. |
 | Central B | `central`, site 1 | Use the same approved origins, securely transferred identity material and a common fenced database writer. DNS uses `172.16.1.254`. |
 | Attended Linux host | `join`, human | Enter the HTTPS coordinator origin. Run `netbranch up` from an unlocked local session and confirm the label and code at WAVE sign-in. |
+| Android application | Separate v6 application build | Enter the coordinator origin, grant VPN permission and check the code in the system browser. This client uses direct IPv4 peer endpoints. Android builds and device tests are outside Ubuntu qualification. |
 | Unattended Linux host | `join`, machine | Leave the guided origin blank and supply the server invitation when prompted. The installer reads the coordinator origin from the invitation. |
 | Site gateway | `join`, machine with `gateway_site` | Request an invitation bound to the assigned site. Select that number on the host with its local `172.16.N.254/24` interface. |
 | Peer on a central host | `join --companion` after `central` | Use a separate join recipe and enrollment. The local agent and coordinator each have their own release receipt. |

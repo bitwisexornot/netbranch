@@ -1,5 +1,18 @@
-<!-- README.md | client/android/app-integration/README.md | rev 4.1.0 -->
+<!-- README.md|client/android/app-integration/README.md|rev 6.1.0 -->
 # Android client integration
+
+For NetBranch v6, use the [Android VPN application](v6/README.md) and the
+[mobilejoin Go binding](../mobilejoin/). The operator supplies one HTTPS
+coordinator origin and grants Android VPN permission. WAVE handles sign-in
+in the system browser. The private service keeps the pending operation,
+validates the management response and applies approved IPv4 routes.
+
+The v6 app has a separate application ID, key alias and enrollment.
+It neither imports legacy credentials nor updates an installed v5 app.
+The Linux tests exercise the Go protocol and state machine. Android SDK
+builds and device tests are outside Ubuntu qualification.
+
+## Retained native portal integration for older clients
 
 The Android app is a separate upstream project. This directory contains a source patch for [netbirdio/android-client at 2370dfa80de8906dd445ea81c40c8d89931b8cea](https://github.com/netbirdio/android-client/tree/2370dfa80de8906dd445ea81c40c8d89931b8cea) and its upstream GPLv3 license. The patch does not include an app binary or third party vendor implementation. Keep this distribution separate from the Go library.
 
@@ -21,7 +34,7 @@ git clone --no-local "$fork" netbranch
 ./gradlew :app:assembleDebug
 ```
 
-## Binding contract
+### Legacy binding contract
 
 The Go module pins the mobile tooling. `abi.sha256` records selected generated Java sources. Their signatures were generated with `gobind` for Android arm64. These hashes concern generated interfaces only. They do not establish an AAR build, APK build or device test.
 
@@ -37,10 +50,10 @@ The Activity supplies a short-lived input interface through the in-process servi
 
 The Application registers an Android Keystore bridge before reading profiles. A non-exportable AES key wraps the local WireGuard, peer signing, SSH and pre-shared keys together with AES-GCM and a fresh IV. The app checks the Keystore wrapping key's hardware security status before use. It records `hardware` or `software` with a trailing newline in the private `key-custody` file. Software wrapping requires explicit site approval through an ordinary no-backup `allow-software-wrap` file containing exactly `approved` followed by LF. Omit that file on sites requiring hardware wrapping. The peer key still enters the running VPN process. Hardware custody of the WireGuard key is not implied. The manifest and rules exclude backups and device transfers.
 
-## Source verification
+### Legacy source verification
 
 The SHA-256 of `native-portal.patch` is `a678f03871a384f57a929ff5c90bc18da32b8af11cabde41be4833bbb2604838`. In the Debian Trixie QEMU guest, Git checked the patch against the pinned donor, applied it and verified that it could be reversed. All nine file hashes matched the patch's expected output. All five regenerated Java API hashes matched `abi.sha256`. No SDK, NDK, AAR, APK or physical-device result is asserted. The framework receives the system VPN revoke channel. The app's own binder accepts only direct same-process calls. Withdrawal-sensitive deployments remain unavailable on Android until a separately qualified OS enforcement mechanism is provided.
 
-## Required qualification
+### Legacy qualification
 
 Exercise initial provisioning and consent, foreground login, an expired factor and a fresh second submission, process death during each write, Activity rotation, lock and unlock, switching profiles while waiting, interrupted logout, Wi-Fi to mobile transition, long suspend, stale or withdrawn signing keys, system backup and restore, missing or invalid Keystore data, denied VPN permission and TV refusal. Verify no secrets in logs, history, screenshots, notifications, restored UI state or unencrypted profile files. Record exact operating systems, SDK, NDK, app build, binding hashes and test results before distribution.

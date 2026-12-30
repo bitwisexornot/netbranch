@@ -1,4 +1,4 @@
-<!-- README.md|client/README.md|rev 6.0.2 -->
+<!-- README.md|client/README.md|rev 6.0.3 -->
 # Endpoint software
 
 The [Linux v6 agent](internal/meshagent/v6/README.md) joins an Ubuntu
@@ -101,6 +101,7 @@ earlier agents and other platform products.
 | [Network interface](iface/) and [firewall](firewall/) | WireGuard, packet filters and OS-specific backends. `net/` holds socket hooks and `netevents/` observes link state. |
 | [Daemon](server/), [gRPC](grpc/), [protocols](proto/) | Standalone client RPC surface and generated local bindings. |
 | [Applications](ui/) | Desktop frontend, tray assets, services, translations and updater. See also [Android](android/), [iOS](ios/), [mobile](mobile/), [WebAssembly](wasm/) and [embedded](embed/) targets. |
+| [Android VPN](android/app-integration/v6/README.md) and [mobilejoin](android/mobilejoin/) | Separate Android v6 build, browser approval, resumable enrollment, encrypted maps and direct IPv4 WireGuard. The service owns VPN consent and key storage. |
 | [SSH](ssh/), [VNC](vnc/), [link](link/README.md) and [jobs](jobexec/) | Standalone client services. Enabling the routed endpoint does not start them. |
 | [System](system/), [MDM](mdm/), [configuration](configs/) and [fixtures](testdata/) | Platform detection, policy, defaults and package-local test inputs. |
 
