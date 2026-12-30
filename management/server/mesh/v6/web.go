@@ -1,4 +1,4 @@
-// web.go|management/server/mesh/v6/web.go|rev 6.0.0
+// web.go|management/server/mesh/v6/web.go|rev 6.0.1
 package v6
 
 import (
@@ -124,7 +124,9 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' "+c.binding.Issuer)
+	// Permit the documented same-origin JSON API. Scripts remain blocked by
+	// default-src and only the sign-in form may navigate to the WAVE issuer.
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' "+c.binding.Issuer)
 	deny := func() {
 		http.Error(w, "Request expired or not authorized. Return to the initiating device or sign in again.", 403)
 	}

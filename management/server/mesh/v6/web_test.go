@@ -1,4 +1,4 @@
-// web_test.go|management/server/mesh/v6/web_test.go|rev 4.0.0
+// web_test.go|management/server/mesh/v6/web_test.go|rev 6.0.1
 package v6
 
 import (
@@ -23,6 +23,10 @@ func TestAnonymousSiteManager(t *testing.T) {
 		return w
 	}
 	view := request(httptest.NewRequest(http.MethodGet, origin+"/", nil))
+	const policy = "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://login.example.org"
+	if view.Header().Get("Content-Security-Policy") != policy {
+		t.Fatal("expected same-origin API access, blocked scripts and issuer-only external form destination")
+	}
 	if view.Code != http.StatusOK || view.Header().Get("Cache-Control") != "no-store" ||
 		view.Header().Get("Referrer-Policy") != "strict-origin" || !strings.Contains(view.Body.String(), "Sign in with WAVE") ||
 		strings.Contains(view.Body.String(), "/policy") || strings.Contains(view.Body.String(), "/invite") {
