@@ -1,4 +1,4 @@
-// attended_linux.go|client/internal/meshagent/attended_linux.go|rev 5.0.0
+// attended_linux.go|client/internal/meshagent/attended_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package meshagent
@@ -6,6 +6,7 @@ package meshagent
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -13,11 +14,15 @@ import (
 )
 
 const (
-	loginService = "org.freedesktop.login1"
-	loginManager = loginService + ".Manager"
-	loginSession = loginService + ".Session"
-	loginPath    = dbus.ObjectPath("/org/freedesktop/login1")
-	properties   = "org.freedesktop.DBus.Properties"
+	// logind performs two independent D-Bus lookups. Under load either
+	// may require more than a scheduler tick. Revocations are independent
+	// of this deadline and interrupt outstanding reads.
+	attendanceTimeout = 4 * time.Second
+	loginService      = "org.freedesktop.login1"
+	loginManager      = loginService + ".Manager"
+	loginSession      = loginService + ".Session"
+	loginPath         = dbus.ObjectPath("/org/freedesktop/login1")
+	properties        = "org.freedesktop.DBus.Properties"
 )
 
 var errForeground = errors.New("an active unlocked local session is required")
@@ -80,13 +85,36 @@ func activeUser(s map[string]dbus.Variant, uid uint32) bool {
 	}
 }
 func (m *attendance) active() bool {
-	query, cancel := context.WithTimeout(m.ctx, 750*time.Millisecond)
+	ctx, cancel := context.WithTimeout(m.ctx, attendanceTimeout)
 	defer cancel()
+	return m.check(ctx) == nil
+}
+
+var (
+	errLoginQuery    = errors.New("logind session check unavailable")
+	errLoginBus      = errors.New("system bus closed")
+	errLoginDeadline = errors.New("logind liveness check timed out")
+	errLoginEvent    = errors.New("logind session ended, locked, switched or preparing for sleep")
+)
+
+func (m *attendance) check(ctx context.Context) error {
 	var props map[string]dbus.Variant
 	var sleep dbus.Variant
-	return m.bus.Object(loginService, m.path).CallWithContext(query, properties+".GetAll", 0, loginSession).Store(&props) == nil &&
-		activeUser(props, m.uid) && m.bus.Object(loginService, loginPath).CallWithContext(query, properties+".Get", 0, loginManager, "PreparingForSleep").Store(&sleep) == nil && sleep.Value() == false
+	if m.bus.Object(loginService, m.path).CallWithContext(ctx, properties+".GetAll", 0, loginSession).Store(&props) != nil {
+		return errLoginQuery
+	}
+	if !activeUser(props, m.uid) {
+		return errForeground
+	}
+	if m.bus.Object(loginService, loginPath).CallWithContext(ctx, properties+".Get", 0, loginManager, "PreparingForSleep").Store(&sleep) != nil {
+		return errLoginQuery
+	}
+	if sleep.Value() != false {
+		return errForeground
+	}
+	return nil
 }
+
 func (m *attendance) close() {
 	m.cancel()
 	if m.inhibitor >= 0 {
@@ -164,24 +192,68 @@ func ended(s *dbus.Signal, session dbus.ObjectPath) bool {
 	return false
 }
 func (m *attendance) monitor(events <-chan *dbus.Signal) {
-	defer m.cancel()
 	poll := time.NewTicker(time.Second)
 	defer poll.Stop()
+	reason := watchForeground(m.ctx, m.path, m.bus.Context().Done(), poll.C, events, m.check)
+	m.cancel()
+	if reason != nil {
+		// Use only local reason constants. Never log D-Bus replies or enrollment state.
+		log.Printf("Withdrawing attended network: %v", reason)
+	}
+}
+
+// Keep at most one bounded query in flight. Login activity from unrelated
+// users must not queue extra queries. The event loop stays responsive to
+// a lock or VT switch even if a previous liveness read is still pending.
+func watchForeground(parent context.Context, path dbus.ObjectPath, disconnected <-chan struct{},
+	ticks <-chan time.Time, events <-chan *dbus.Signal, check func(context.Context) error) (reason error) {
+	var pending <-chan error
+	var deadline <-chan struct{}
+	var stop context.CancelFunc
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+		if parent.Err() != nil {
+			reason = nil
+		}
+	}()
 	for {
 		select {
-		case <-m.ctx.Done():
-			return
-		case <-m.bus.Context().Done():
-			return
+		case <-parent.Done():
+			return nil
+		case <-disconnected:
+			return errLoginBus
 		case sig := <-events:
-			if ended(sig, m.path) {
-				return
+			if ended(sig, path) {
+				return errLoginEvent
 			}
-		case <-poll.C:
+			if sig.Name != properties+".PropertiesChanged" {
+				continue
+			}
+		case <-ticks:
+		case <-deadline:
+			return errLoginDeadline
+		case err := <-pending:
+			select {
+			case <-deadline:
+				return errLoginDeadline
+			default:
+			}
+			stop()
+			stop, pending, deadline = nil, nil, nil
+			if err != nil {
+				return err
+			}
+			continue
 		}
-		if !m.active() {
-			return
+		if pending != nil {
+			continue
 		}
+		ctx, cancel := context.WithTimeout(parent, attendanceTimeout)
+		reply := make(chan error, 1)
+		stop, pending, deadline = cancel, reply, ctx.Done()
+		go func() { reply <- check(ctx) }()
 	}
 }
 

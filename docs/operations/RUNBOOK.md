@@ -1,5 +1,15 @@
 <!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.0.0 -->
-# Operate a NetBranch 5.0 site
+# Operate NetBranch
+
+## Protocol 6 on Ubuntu 26.04
+
+1. Build from the reviewed checkout and follow the [source installer](../../installers/native/netbranch-install/README.md). Check the active role with `sudo ./installers/native/netbranch-install/netbranch-install source-status --json`. Compare its revision to the release inventory. Inspect service-specific logs without copying private inputs.
+2. On Central, verify the [database owner and runtime separation](../../management/server/mesh/v6/README.md). Test `curl --fail http://127.0.0.1:33080/readyz`, then verify the [public HTTPS route](../installation/managed-https.md) and sign in to Site Manager. Check the correct organization before changing the All policy or issuing invitations.
+3. On endpoints inspect the [current agent](../../client/internal/meshagent/v6/README.md) and the assigned address. Check `ip -4 route show dev netbranch6`. Confirm actual packet delivery and test denial after withdrawal. Verify [site routes](../../tests/installers/site-lan.md) independently from DNS enrollment. A direct peer requires UDP reachability.
+4. For a planned writer handoff, fence writers, confirm standby replay, stop the old writer and verify that it cannot accept writes. Promote exactly one replacement. Check writer TLS identity, DNS update acceptance and Management database access. Reconnect, confirm the same network, peers and policy and issue a fresh test enrollment before resuming traffic. A database promotion does not transfer a public listener.
+5. Keep prior release files and receipts. Use `upgrade --release DIR` only after checking schema compatibility. Use `rollback` to restore binaries. Restore a database solely under a separate reviewed recovery plan. Keep enrollment keys, DNS signing material and ACME state outside routine logs and source control.
+
+## Protocol 5 sites
 
 ## Commission a fresh host
 

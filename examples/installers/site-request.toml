@@ -1,0 +1,10 @@
+# site-request.toml|site-request.toml|rev 4.0.0
+# Format version. Keep 1 for the current branch allocator.
+schema = 1
+# Stable label. The same label and its original key resume the same allocation.
+label = "cedar"
+# Destination LAN port. Keep the public and management interfaces separate.
+interface = "enp2s0"
+# Root-owned handoff directory. Deliver lan.toml and tsig.key privately at this path.
+# Return the gateway-generated hosts.json here before enrolling the site.
+output = "/root/cedar"

@@ -1,0 +1,76 @@
+# migration.toml|examples/installers/migration.toml|rev 6.1.0
+# Example only. Copy to a root-only directory. Use the public identifiers
+# from one consistent v5 inventory. Never add a key, proof or approval here.
+schema = 1
+
+# Private root-owned copy of a v5 coordinator or site-bound runtime profile.
+# No file referenced by the profile will be opened.
+profile = "/root/branch-migration/runtime.toml"
+# New public HTTPS origin. Omit port, path, credentials and trailing slash.
+coordinator = "https://connect.example.org"
+
+# Include all five collections, even when one is empty. For an empty
+# collection use, for example, rules = [] above the first array of tables.
+[[sites]]
+# The existing NetBranch site ID. Copy the UUID exactly. Do not generate it.
+id = "ab252ac6-5c09-427e-862e-e2c2fb00b025"
+# Only central numbers 0 and 1 are reserved for the management pair.
+kind = "central"
+number = 0
+# Unique lowercase DNS label, then the dedicated LAN interface.
+label = "headquarters"
+interface = "enp2s0"
+
+[[sites]]
+id = "3345795d-87db-4e47-8011-41b5f1298899"
+# A branch requires a number between 2 and 254. Preserve the LAN number.
+kind = "branch"
+number = 204
+label = "cedar"
+interface = "enp3s0"
+
+[[allocations]]
+# Name the owning site above, the service and its existing static address.
+site = "3345795d-87db-4e47-8011-41b5f1298899"
+label = "waveauthserver"
+address = "172.16.204.4"
+# Require the exact address in the gateway's returned inventory.
+approved = true
+# Keep false for an existing WAVE service. Use true only for extra hosts.
+extra = false
+
+[[allocations]]
+site = "3345795d-87db-4e47-8011-41b5f1298899"
+label = "old-client"
+address = "100.64.0.27"
+# Keep a record without reserving an old device address. The new
+# coordinator allocates each overlay address after fresh enrollment.
+approved = false
+
+[[routes]]
+# One exact IPv4 LAN per routing site. Approval produces a gateway recipe.
+# A fresh, site-scoped invitation is still required to advertise the route.
+site = "3345795d-87db-4e47-8011-41b5f1298899"
+prefix = "172.16.204.0/24"
+approved = true
+
+[[rules]]
+# Record the existing rule ID, effect and optional traffic restrictions.
+# Any old rules leave peer traffic disabled pending a fresh policy review.
+id = "beeabc99-72a4-485e-9b08-4b09fe706f29"
+action = "allow"
+# Optional source and destination are site IDs from the same inventory.
+source = "ab252ac6-5c09-427e-862e-e2c2fb00b025"
+destination = "3345795d-87db-4e47-8011-41b5f1298899"
+# Use any, tcp or udp. A port requires tcp or udp.
+protocol = "tcp"
+port = 8443
+
+[[principals]]
+# The old inventory ID and site identify a record for review only.
+id = "ec745b45-63c5-4c59-b0b4-07e64567686e"
+site = "3345795d-87db-4e47-8011-41b5f1298899"
+# Human, machine and station are recorded in lowercase.
+kind = "human"
+# Retain all revocations. A non-revoked record still needs fresh enrollment.
+revoked = true

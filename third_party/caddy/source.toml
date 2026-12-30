@@ -1,0 +1,7 @@
+# source.toml|third_party/caddy/source.toml|rev 4.0.0
+# To build offline, place the verified source ZIP beside this lock file.
+version = "2.11.9"
+archive = "caddy-2.11.9.zip"
+url = "https://github.com/caddyserver/caddy/archive/refs/tags/v2.11.9.zip"
+sha256 = "b0207798078c03a25936469c1645eb393a0ed32d2879e34f1cb22f7658513248"
+commit = "0d98caea58f794f88e709b1bef2880996a471bca"

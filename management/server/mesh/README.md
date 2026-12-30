@@ -1,6 +1,8 @@
 <!-- README.md|management/server/mesh/README.md|rev 5.0.2 -->
 # NetBranch 5.0 coordinator and Site Manager
 
+For protocol 6 go to the [current source-built coordinator](v6/README.md). The remainder of this document covers schema 5 only.
+
 This is a fresh installation profile. Keep existing installations, databases,
 keys and Redis bindings separate. These commands never import or reset them.
 All hostnames, addresses and prefixes in examples are illustrative. Replace them
@@ -14,6 +16,8 @@ Select the issuing authority and target site separately at approval.
 
 | Directory | Responsibility |
 | --- | --- |
+| [`browser/`](browser/) | V1 issuer HTTPS client and pending authorization storage, independent of the v5 Exchange. |
+| [`v6/`](v6/) | Preview coordinator core, separate PostgreSQL migrations, profile inspection and authenticated peer-only map checkout. No live v6 listener. |
 | `exchange/` | Private approval, issuance and machine decisions over the authenticated exchange. |
 | `feed/` | Stream readers, snapshot recovery and durable acknowledgments. |
 | `internal/txguard/` | Transaction cleanup shared by the coordinator and feed code. |

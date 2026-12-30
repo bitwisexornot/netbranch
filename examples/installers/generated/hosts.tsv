@@ -1,0 +1,5 @@
+# hosts.tsv|hosts.tsv|rev 4.0.0
+172.16.42.21	42.portal-cli.wave.lan	portal-cli
+172.16.42.252	42.postgresql.wave.lan	postgresql
+172.16.42.253	42.resolver.wave.lan	resolver	42.unbound.wave.lan	unbound
+172.16.42.254	42.gateway.wave.lan	gateway

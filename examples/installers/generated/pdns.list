@@ -1,0 +1,1 @@
+deb [signed-by=/etc/apt/keyrings/auth-51-pub.asc] https://repo.powerdns.com/ubuntu resolute-auth-51 main

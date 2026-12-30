@@ -1,5 +1,164 @@
-<!-- README.md|tests/installers/README.md|rev 5.0.1 -->
-# Native installer checks
+<!-- README.md|tests/installers/README.md|rev 5.2.0 -->
+# Installer checks
+
+For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
+
+## Source setup
+
+In a disposable Ubuntu 26.04 amd64 QEMU guest, copy the source checkout to
+a guest-local directory. From its root, run the unprivileged test suite.
+
+```bash
+/usr/bin/python3 -IB tests/installers/source_test.py -v
+```
+
+Add `--native` to this command and to `configure_test.py` below to select the
+[compiled C++20 installer](../../installers/native/netbranch-install/README.md)
+in the checkout. The same assertions cover both clients.
+
+This exercises the CLI, validates example TOML and origin bindings, reads
+test enrollment files, renders private directories and rejects unsafe inputs.
+It needs no Internet access or live credentials. Empty output directories
+must be new. A failing renderer must leave no partial root.
+
+Source staging separately requires a clean Git checkout, a compatible compiler
+and Go module cache in the guest, and a writable disk at `/netbranch-build`.
+Use [the staging procedure](../../installers/README.md) and inspect the manifest,
+owners, modes, absence of credentials from the release, and unit files in the
+transaction. A renderer pass does not establish a successful build, installed
+services, database replication, certificates or enrollment.
+
+## Required file matrix
+
+Use the matching compiled C++ installer in the guest. Run these from the
+checkout root. Neither test enables a service or accesses a public CA.
+
+```sh
+python3 -IB tests/installers/edge_test.py -v
+python3 -IB tests/installers/file_matrix_test.py -v
+```
+
+The edge tests compare the catalog to the actual renderer. They exercise
+missing and malformed external account bindings, account placeholders,
+external proxy ownership, package version checks and both downloader paths.
+The file matrix compares exact relative paths for both central numbers,
+two HTTPS owners, DNS on and off, both default policies and two dependency
+modes. It also covers both join types in each dependency mode and checks
+the eight legacy package recipe names against the package roster. This is
+a rendering test. It does not install legacy packages or redeem credentials.
+
+## IPv4 policy and package tests
+
+Use a disposable Ubuntu guest with systemd, iproute2, nftables, util-linux
+and an empty initial NetBranch installation. The package tests inspect
+dpkg and use mocked APT calls. The root fixture requires the lab marker
+`/run/paired-lab` and separates both test endpoints into fresh network
+namespaces. It never installs its table in the guest's main namespace.
+
+```bash
+python3 -IB tests/installers/packages_test.py -v
+sudo python3 -IB tests/installers/firewall_test.py
+```
+
+The [central policy](../../installers/native/FIREWALL.md) test checks
+both sites, managed and external HTTPS, optional DNS, owner conflicts,
+traffic across paired veth links, replay, drift and scoped rollback.
+
+## Coordinator and device envelope
+
+Run the [v6 coordinator qualification](../../management/server/mesh/v6/README.md#qualification)
+with the dedicated PostgreSQL harness. The [profile test](coordinator_profile_test.py)
+runs a real Management binary, accepts the generated local configuration and
+checks both activation commands remain unavailable.
+
+## Offline Go toolchain fixture
+
+Use a verified official Go archive on the guest's own filesystem. The
+fixture extracts it into temporary space under `/tmp` and leaves the
+existing host compiler untouched. It also tests digest mismatch, a
+symlinked archive, an invalid executable and refusal to replace a compiler.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/toolchain_test.py \
+  --archive /srv/seed/toolchain/go1.26.12.linux-amd64.tar.gz
+```
+
+## Runtime checks in an isolated guest
+
+The guided setup regression uses a pseudo-terminal to complete a partial
+central recipe, produce an unattended join invitation file and verify that
+missing or invalid input is handled without replacing the original recipe.
+The preflight regression runs a local fixture that rejects the proposed
+agent contract and verifies that deployment and activation are never
+called. Run it as root in a disposable QEMU guest.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/configure_test.py -v
+sudo /usr/bin/python3 -IB tests/installers/source_preflight_test.py -v
+```
+
+[transport_test.py](transport_test.py) requires the paired laboratory's
+`/run/paired-lab` marker, systemd, a fresh guest and an absolute directory
+holding the four reviewed target binaries. It creates the service accounts
+and installs only the two temporary transport units. The test stops the
+units and removes their binaries and files before exit. Discard the overlay
+afterward to discard accounts and service state.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/transport_test.py --bindir /tmp/qa-go
+```
+
+The fixture expects both v5 application binaries to decline the v6 startup
+contract. It independently verifies and starts the rendered Signal and Relay
+units. It checks local listeners, metrics, Relay readiness and an IPv4 STUN
+binding request, then repeats the checks after a systemd restart. There
+is no external network or peer enrollment in this test. Replace the expected
+rejections with positive v6 startup tests when actual v6 entry points land.
+
+The [authorization client](../../management/server/mesh/browser/README.md)
+describes its standalone TLS and PostgreSQL tests. The tagged binary runs
+through [browser_postgresql_test.py](browser_postgresql_test.py) using the
+same temporary cluster lifecycle as the DNS fixture.
+
+## PostgreSQL DNS fixture
+
+In the same isolated guest, make the PostgreSQL 17 server programs and
+`psql` available. Run the following as an unprivileged user, adjusting
+the absolute binary path to the guest installation.
+
+```bash
+/usr/bin/python3 -IB tests/installers/dns_postgresql_test.py --bindir /usr/lib/postgresql/17/bin
+```
+
+The fixture exercises the SQL in a disposable database. A successful run
+does not demonstrate authoritative DNS, signed DHCP updates or failover
+between separate sites.
+
+## Reviewed v5 migration
+
+Use a fresh Ubuntu 26.04 guest with the native installer built in its
+checkout. Run the file and CLI cases as root. Run the reservation cases
+as the unprivileged guest account with a PostgreSQL 17 installation.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/migration_test.py --native -v
+/usr/bin/python3 -IB tests/installers/dns_postgresql_test.py --migration-only --bindir /usr/lib/postgresql/17/bin
+```
+
+The first command creates private synthetic v5 profiles under `/root`,
+plans and stages an approved inventory through the C++ entry point,
+and checks the generated v6 recipes and handoff records. It covers
+mixed versions, duplicate sites, address conflicts, approval changes,
+revocation, interruption before publication and modified DNS responses.
+It leaves active services alone. Users and machines require fresh enrollment.
+
+The second command starts an isolated TLS database and exercises concurrent
+claims, exact replay, address retention, disabled authorities and ordinary
+first-free assignment. Supply `--schema /absolute/path/to/schema.sql` to use
+the reviewed PowerDNS PostgreSQL DDL. The full DNS fixture already includes
+these checks, so run only one mode for a given revision.
+
+## Packaged v5 checks
 
 [guest.py](guest.py) runs as root in a **disposable full-system QEMU
 guest**. The [lab runner](../labs/qemu/run.py) creates a temporary disk

@@ -1,3 +1,4 @@
+// network.go|management/server/types/network.go|rev 5.0.1
 package types
 
 import (
@@ -9,7 +10,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/c-robinson/iplib"
 	"github.com/rs/xid"
 
 	"github.com/bitwisexornot/netbranch/management/server/util"
@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	// SubnetSize is a size of the subnet of the global network, e.g.  100.77.0.0/16
-	SubnetSize = 16
+	// SubnetSize is the full shared overlay for each independent account.
+	SubnetSize = NetSize
 	// NetSize is a global network size 100.64.0.0/10
 	NetSize = 10
 
@@ -40,19 +40,12 @@ type Network struct {
 	Mu sync.Mutex `json:"-" gorm:"-"`
 }
 
-// NewNetwork creates a new Network initializing it with a Serial=0
-// It takes a random /16 subnet from 100.64.0.0/10 (64 different subnets)
-// and a random /64 subnet from fd00:4e42::/32 for IPv6.
+// NewNetwork defaults new accounts to the complete RFC 6598 block. Existing
+// persisted networks retain their assignments. Each account remains isolated.
 func NewNetwork() *Network {
-	n := iplib.NewNet4(net.ParseIP("100.64.0.0"), NetSize)
-	sub, _ := n.Subnet(SubnetSize)
-
-	intn := util.RandIntn(len(sub))
-
 	return &Network{
 		Identifier: xid.New().String(),
-		Net:        sub[intn].IPNet,
-		NetV6:      AllocateIPv6Subnet(),
+		Net:        net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(NetSize, 32)},
 		Dns:        "",
 		Serial:     0,
 	}

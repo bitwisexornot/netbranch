@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# install|installers/install|rev 5.0.0
+# install|installers/install|rev 5.2.0
 """Commission one native NetBranch role. Only explicit phases change the host."""
 import argparse
 import fcntl
@@ -367,6 +367,31 @@ def execute(cfg, phase):
 
 
 def main():
+    # Retain the standalone v5 dispatcher for previously packaged deployments.
+    if sys.argv[1:2] == ["migrate"]:
+        require(os.geteuid() == 0 or sys.argv[2:] in (["-h"], ["--help"]), "use sudo for migration")
+        backend = Path(__file__).resolve().parent / "native/migration.py"
+        require(backend.is_file(), "run migration from a complete Git checkout")
+        os.execve(sys.executable, [sys.executable, "-IB", str(backend), *sys.argv[2:]],
+                  {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"})
+    site_actions = {"reserve-site": "reserve", "enroll-site": "enroll",
+                    "enroll-central": "enroll-central", "export-hosts": "export"}
+    if len(sys.argv) > 1 and sys.argv[1] in site_actions:
+        require(os.geteuid() == 0 or sys.argv[2:] in (["-h"], ["--help"]), "use sudo for site administration")
+        dns = Path(__file__).resolve().parent / "native/dns.py"
+        require(dns.is_file(), "run site actions in a complete Git checkout")
+        os.environ.clear()
+        os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+        os.execv(sys.executable, [sys.executable, "-IB", str(dns), site_actions[sys.argv[1]], *sys.argv[2:]])
+    if len(sys.argv)>1 and sys.argv[1] in {"upgrade","rollback","repair"}:
+        helper = Path(__file__).resolve().parent / "native/release.py"
+        os.execv(sys.executable, [sys.executable, "-IB", str(helper), *sys.argv[1:]])
+    source_actions = {"resume-install", "migrate-coordinator", "configure-source", "central", "join", "stage", "render", "source-status"}
+    if len(sys.argv) > 1 and (sys.argv[1] in source_actions or
+                              (sys.argv[1] == "plan" and "--config" in sys.argv)):
+        source = Path(__file__).resolve().parent / "native/source.py"
+        require(source.is_file(), "run source actions in a complete Git checkout")
+        os.execv(sys.executable, [sys.executable, "-IB", str(source), *sys.argv[1:]])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=PHASES)
     parser.add_argument("file", nargs="?")

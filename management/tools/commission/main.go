@@ -1,4 +1,4 @@
-// main.go|management/tools/commission/main.go|rev 4.1.0
+// main.go|management/tools/commission/main.go|rev 4.2.0
 // Command commission creates one fresh, independently reviewed PostgreSQL site.
 package main
 
@@ -26,12 +26,13 @@ import (
 )
 
 type account struct {
-	ID       string   `json:"id"`
-	Owner    string   `json:"owner"`
-	Users    []string `json:"users"`
-	SSHUsers []string `json:"sshUsers"`
-	VNCUsers []string `json:"vncUsers"`
-	ICMP     bool     `json:"icmp"`
+	DisableDefaultPolicy bool     `json:"disableDefaultPolicy,omitempty"`
+	ID                   string   `json:"id"`
+	Owner                string   `json:"owner"`
+	Users                []string `json:"users"`
+	SSHUsers             []string `json:"sshUsers"`
+	VNCUsers             []string `json:"vncUsers"`
+	ICMP                 bool     `json:"icmp"`
 }
 type config struct {
 	Deployment string    `json:"deploymentFile"`
@@ -307,15 +308,20 @@ func (a account) seed(db *gorm.DB) error {
 			RegularUsersViewBlocked: true, RoutingPeerDNSResolutionEnabled: true, LazyConnectionEnabled: true,
 			Extra: &types.ExtraSettings{UserApprovalRequired: true}},
 		Onboarding: types.AccountOnboarding{AccountID: a.ID, OnboardingFlowPending: true}}
-	if err := acc.AddAllGroup(true); err != nil {
+	if err := acc.AddAllGroup(a.DisableDefaultPolicy); err != nil {
 		return err
+	}
+	for _, policy := range acc.Policies {
+		policy.AccountID = a.ID
+		for _, rule := range policy.Rules {
+			rule.PolicyID = policy.ID
+		}
 	}
 	var all string
 	for id, g := range acc.Groups {
 		all = id
 		g.AccountID = a.ID
 		acc.GroupsG = append(acc.GroupsG, g)
-		acc.Settings.IPv6EnabledGroups = []string{id}
 	}
 	host := xid.New().String()
 	acc.GroupsG = append(acc.GroupsG, &types.Group{ID: host, AccountID: a.ID, Name: "host-admin", Issued: "jwt"})

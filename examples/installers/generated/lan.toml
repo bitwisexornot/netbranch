@@ -1,0 +1,14 @@
+# lan.toml|lan.toml|rev 4.0.0
+# Branch reservation. Preserve this file and its companion key at the same absolute path.
+schema = 1
+# Central assigned this number. The IPv4 LAN is 172.16.42.0/24.
+site = 42
+# Central sites use 0 and 1. Branches use 2 through 254.
+role = "branch"
+# Dedicated LAN device at the destination. Keep management on a different link.
+interface = "enp2s0"
+# HMAC-SHA256 key for this site's forward and reverse DNS updates.
+tsig_file = "/root/cedar/tsig.key"
+
+# Extra static labels can be added in a local copy for the gateway.
+[hosts]

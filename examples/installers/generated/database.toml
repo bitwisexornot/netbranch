@@ -1,0 +1,18 @@
+# database.toml|/etc/netbranch/secrets/mesh/database.toml|rev 6.0.0
+# Generated from the central recipe for the restricted Management login.
+# The migration owner and PowerDNS user have different credentials.
+schema = 1
+# Verified server name on the PostgreSQL certificate. Follow the current writer.
+host = "pg-writer.internal"
+# Optional fixed IPv4 bootstrap destination. Empty means resolve host using DNS.
+hostaddr = ""
+# PostgreSQL TCP listener, shared by the Management and DNS databases.
+port = 5432
+# Dedicated Management database with schema installed by its separate owner.
+database = "netbranch_mesh"
+# Login with CONNECT and inherited membership in mesh_v6_runtime.
+user = "netbranch_mesh"
+# Public illustration only. The installer copies the real mesh_password privately.
+password = "REPLACE_WITH_THE_RUNTIME_DATABASE_PASSWORD"
+# Absolute path to trusted roots for verification of the server identity.
+ca_file = "/etc/ssl/certs/ca-certificates.crt"

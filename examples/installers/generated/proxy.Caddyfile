@@ -1,0 +1,8 @@
+# proxy.Caddyfile|/etc/netbranch/proxy.Caddyfile|rev 6.0.0
+connect.example.org {
+    bind 0.0.0.0
+    reverse_proxy /netbranch.v6.Management/* h2c://127.0.0.1:33073
+    reverse_proxy /signalexchange.SignalExchange/* h2c://127.0.0.1:33074
+    reverse_proxy /relay 127.0.0.1:33075
+    reverse_proxy 127.0.0.1:33080
+}

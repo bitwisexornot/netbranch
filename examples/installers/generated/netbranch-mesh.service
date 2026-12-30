@@ -1,0 +1,21 @@
+# netbranch-mesh.service|/usr/local/lib/systemd/system/netbranch-mesh.service|rev 4.0.0
+[Unit]
+Description=NetBranch mesh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=netbranch-mesh
+Group=netbranch-mesh
+ExecStart=/usr/local/libexec/netbranch/netbranch-mesh serve-v6 --config /etc/netbranch/central.toml
+StateDirectory=netbranch/mesh
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

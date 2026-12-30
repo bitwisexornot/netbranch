@@ -1,0 +1,18 @@
+# owner.toml|transaction/owner.toml|rev 6.0.0
+# Private one-time migration profile. Generated in a temporary directory.
+# Removed after migrate-v6. Never place the owner profile in the service directory.
+schema = 1
+# Verified server name on the PostgreSQL certificate. Follow the current writer.
+host = "pg-writer.internal"
+# Optional fixed IPv4 bootstrap destination. Empty means resolve host using DNS.
+hostaddr = ""
+# PostgreSQL TCP listener, shared by the Management and DNS databases.
+port = 5432
+# Dedicated Management database with schema installed by its separate owner.
+database = "netbranch_mesh"
+# Database owner without superuser, replication, role management or BYPASSRLS privileges.
+user = "netbranch_mesh_owner"
+# Public illustration only. The installer copies the real mesh_owner_password privately.
+password = "REPLACE_WITH_THE_MIGRATION_DATABASE_PASSWORD"
+# Absolute path to trusted roots for verification of the server identity.
+ca_file = "/etc/ssl/certs/ca-certificates.crt"

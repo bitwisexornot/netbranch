@@ -1,0 +1,96 @@
+<!-- README.md|examples/installers/README.md|rev 6.1.0 -->
+# Source installer examples
+
+Use this directory with [the source installer](../../installers/README.md).
+These are example origins, identities and inert fixture strings. Generate actual
+one-use enrollment values in the issuing service. Never commit populated files.
+
+| Start with | Intended operator | What determines the deployment |
+| --- | --- | --- |
+| [central.toml](central.toml) and [wave.link](wave.link) | Central administrator | Public DNS name, issuer, site 0 or 1, ACME and the PostgreSQL writer. |
+| [join.toml](join.toml) | Workstation operator | The public coordinator origin. No per-person host file. |
+| [server.toml](server.toml) and [build.invite](build.invite) | Server administrator | The invitation identifies the coordinator. Leave `gateway_site = -1` for a regular machine. |
+| [server.toml](server.toml) and a site invitation | LAN gateway operator | Supply the assigned site number and its matching invitation. The gateway must own `172.16.N.254/24`. See the [rendered profile](generated/gateway.toml). |
+| [site-request.toml](site-request.toml) | Central administrator | Branch label, dedicated destination interface and output directory for reservation and enrollment. |
+| [migration.toml](migration.toml) | Administrator of an existing v5 network | [Review a public inventory and stage new role recipes](../../installers/native/netbranch-install/MIGRATION.md). Preserve compatible branch addresses. Fresh approvals are required. |
+| [generated/](generated/) | Reviewers and maintainers | Illustrative daemon TOML, systemd unit, release manifest and receipt. All IDs and digests are examples. |
+
+The [configuration inventory](../../installers/native/netbranch-install/CONFIGURATION.md)
+describes the build cache, Go provisioning, Caddy source ZIP and PowerDNS
+dependencies. Automatic HTTPS requires the ZeroSSL ACME email, EAB ID and
+matching MAC key. Paste both provider values exactly as issued. The
+installer handles the representation required by Caddy. Replace the
+synthetic values before activation.
+
+## Address syntax
+
+Use lowercase HTTPS origins with DNS hostnames only. Omit default port 443,
+path, trailing slash, query, fragment and credentials. The managed public
+coordinator and issuer use port 443. Leave all explicit port suffixes out of
+the origin. Internal names under `wave.lan` are reserved for site services.
+
+| File | Literal decoded origin | Unpadded base64url of that origin |
+| --- | --- | --- |
+| `wave.link` | `https://login.example.org` | `aHR0cHM6Ly9sb2dpbi5leGFtcGxlLm9yZw` |
+| `build.invite` | `https://connect.example.org` | `aHR0cHM6Ly9jb25uZWN0LmV4YW1wbGUub3Jn` |
+
+Paste the complete supplied line. Do not encode or decode any field by
+hand. The table documents how to recognize the expected host in a test
+fixture. Each file contains one ASCII line, optionally ending in LF. The first field is
+`WAV1` or `NBI1`. The next two fields contain the encoded origin and
+32 random bytes, each encoded independently using unpadded base64url.
+The fixtures use the predictable byte sequence 00 through 1f in hex.
+They cannot register a real installation. A client-side parse only checks
+syntax and origin consistency. The server must verify scope, expiry, prior
+consumption and binding to the intended deployment.
+
+## Generate the files
+
+On Ubuntu 26.04, run the [native installer](../../installers/native/netbranch-install/README.md)
+from a reviewed checkout. Supply a missing or partial recipe in a private
+root-owned directory. The coordinator also needs an existing PostgreSQL
+writer and distinct credentials for Management and DNS. Protect the recipe
+and the private directory created beside it.
+
+```bash
+bash installers/native/netbranch-install/bootstrap.sh
+installer=./installers/native/netbranch-install/netbranch-install
+sudo "$installer" configure-source --role central --config /root/central.toml
+sudo "$installer" plan --config /root/central.toml --non-interactive --json
+sudo "$installer" render --config /root/central.toml --output /root/central-preview
+```
+
+For a workstation use `--role join` and enter the coordinator origin. For
+a server leave the coordinator prompt blank and paste the invitation at the
+hidden prompt. A LAN gateway requires a site-specific machine invitation.
+An ordinary machine receives no LAN publication rights. Setup prompts for missing settings and keeps explicit
+values. The wizard generates a commented installer TOML and stores pasted
+values in a private file beside it, such as `/root/.central.inputs-XXXX/wave.link`.
+It never redeems enrollment material. Stage and install render fresh outputs
+from the normalized recipe, so generated UUIDs differ between previews.
+
+Alternatively, save one example TOML outside the repository as a regular file
+owned by root or the invoking account, mode `0600`. Replace example settings
+and any required link or invitation with site-specific values. Preserve the
+same permissions on external enrollment files. Symlinks, hard links,
+multiple lines in an enrollment string and unknown TOML keys are rejected.
+
+```bash
+installer=./installers/native/netbranch-install/netbranch-install
+sudo "$installer" configure-source --role join --config /root/join.toml
+sudo "$installer" render --config /root/join.toml --output /root/join-preview
+sudo "$installer" plan --config /root/join.toml --json
+```
+
+Pass `--non-interactive` to suppress prompts and list missing inputs. Read the
+[deployment checks](../../installers/README.md#4-check-activation-and-ownership) before installing.
+Keep all preview and staging directories private. Delete obsolete previews
+when no installer still references a link or invitation inside them.
+
+## Existing packaged deployments
+
+`coordinator.toml`, `station-agent.toml`, `human-client.toml`,
+`machine-client.toml`, `station-csr.toml`, `mobile-client.toml`,
+`device-manager.toml` and `fleet-updater.toml` are the existing v5
+commissioning templates. Keep these files with their existing installations.
+The v6 source installer uses a separate schema and does not convert them.

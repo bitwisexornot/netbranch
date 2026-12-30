@@ -5246,15 +5246,15 @@ func TestDefaultAccountManager_UpdateAccountSettings_IPv6EnabledGroups(t *testin
 	ctx := context.Background()
 	accountID := account.Id
 
-	// New accounts default to All group in IPv6EnabledGroups, so all 3 peers should have IPv6.
+	// Only the legacy explicit opt-in below may allocate an IPv6 address.
 	settings, err := manager.Store.GetAccountSettings(ctx, store.LockingStrengthNone, accountID)
 	require.NoError(t, err)
-	require.NotEmpty(t, settings.IPv6EnabledGroups, "new account should have IPv6 enabled for All group")
+	require.Empty(t, settings.IPv6EnabledGroups, "new accounts must be IPv4-only")
 
 	peers, err := manager.Store.GetAccountPeers(ctx, store.LockingStrengthNone, accountID, "", "", "")
 	require.NoError(t, err)
 	for _, p := range peers {
-		assert.True(t, p.IPv6.IsValid(), "peer %s should have IPv6 with All group enabled", p.ID)
+		assert.False(t, p.IPv6.IsValid(), "unexpected IPv6 assignment for %s", p.ID)
 	}
 
 	// Create a group with only peer1 and peer2.
@@ -5285,9 +5285,9 @@ func TestDefaultAccountManager_UpdateAccountSettings_IPv6EnabledGroups(t *testin
 	for _, p := range peers {
 		peerMap[p.ID] = p
 	}
-	assert.True(t, peerMap[peer1.ID].IPv6.IsValid(), "peer1 in partial group should keep IPv6")
-	assert.True(t, peerMap[peer2.ID].IPv6.IsValid(), "peer2 in partial group should keep IPv6")
-	assert.False(t, peerMap[peer3.ID].IPv6.IsValid(), "peer3 not in partial group should lose IPv6")
+	assert.True(t, peerMap[peer1.ID].IPv6.IsValid(), "peer1 in partial group should acquire IPv6")
+	assert.True(t, peerMap[peer2.ID].IPv6.IsValid(), "peer2 in partial group should acquire IPv6")
+	assert.False(t, peerMap[peer3.ID].IPv6.IsValid(), "peer3 outside the partial group must stay IPv4-only")
 
 	// Clearing all groups disables IPv6 for everyone.
 	updatedSettings, err = manager.UpdateAccountSettings(ctx, accountID, userID, &types.Settings{

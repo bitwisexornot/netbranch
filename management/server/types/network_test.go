@@ -1,3 +1,4 @@
+// network_test.go|management/server/types/network_test.go|rev 5.0.1
 package types
 
 import (
@@ -13,9 +14,27 @@ import (
 func TestNewNetwork(t *testing.T) {
 	network := NewNetwork()
 
-	// generated net should be a subnet of a larger 100.64.0.0/10 net
-	ipNet := net.IPNet{IP: net.ParseIP("100.64.0.0"), Mask: net.IPMask{255, 192, 0, 0}}
-	assert.Equal(t, ipNet.Contains(network.Net.IP), true)
+	require.Equal(t, "100.64.0.0/10", network.Net.String())
+	require.True(t, network.Net.Contains(net.ParseIP("100.127.255.253")))
+	require.False(t, network.Net.Contains(net.ParseIP("100.128.0.1")))
+}
+
+func TestCommissionedPeerConnectivity(t *testing.T) {
+	a := &Account{}
+	require.NoError(t, a.AddAllGroup(false))
+	require.Len(t, a.Policies, 1)
+	require.True(t, a.Policies[0].Enabled)
+	require.Len(t, a.Policies[0].Rules, 1)
+	r := a.Policies[0].Rules[0]
+	require.True(t, r.Enabled && r.Bidirectional)
+	require.Equal(t, PolicyRuleProtocolALL, r.Protocol)
+	require.Equal(t, PolicyTrafficActionAccept, r.Action)
+	require.Equal(t, r.Sources, r.Destinations)
+	require.Len(t, r.Sources, 1)
+	require.Equal(t, "All", a.Groups[r.Sources[0]].Name)
+	restricted := &Account{}
+	require.NoError(t, restricted.AddAllGroup(true))
+	require.Empty(t, restricted.Policies)
 }
 
 func TestAllocatePeerIP(t *testing.T) {
@@ -247,23 +266,18 @@ func TestGenerateIPs(t *testing.T) {
 	}
 }
 
-func TestNewNetworkHasIPv6(t *testing.T) {
+func TestNewNetworkIPv4Only(t *testing.T) {
 	network := NewNetwork()
-
-	assert.NotNil(t, network.NetV6.IP, "v6 subnet should be allocated")
-	assert.True(t, network.NetV6.IP.To4() == nil, "v6 subnet should be IPv6")
-	assert.Equal(t, byte(0xfd), network.NetV6.IP[0], "v6 subnet should be ULA (fd prefix)")
-
-	ones, bits := network.NetV6.Mask.Size()
-	assert.Equal(t, 64, ones, "v6 subnet should be /64")
-	assert.Equal(t, 128, bits)
+	require.NotNil(t, network.Net.IP.To4())
+	require.Empty(t, network.NetV6.IP)
+	require.Empty(t, network.NetV6.Mask)
 }
 
 func TestAllocateIPv6SubnetUniqueness(t *testing.T) {
 	seen := make(map[string]struct{})
 	for i := 0; i < 100; i++ {
-		network := NewNetwork()
-		key := network.NetV6.IP.String()
+		legacy := AllocateIPv6Subnet()
+		key := legacy.IP.String()
 		_, duplicate := seen[key]
 		assert.False(t, duplicate, "duplicate v6 subnet: %s", key)
 		seen[key] = struct{}{}

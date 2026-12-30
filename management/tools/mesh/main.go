@@ -1,4 +1,4 @@
-// main.go|management/tools/mesh/main.go|rev 5.0.1
+// main.go|management/tools/mesh/main.go|rev 6.0.0
 
 // Command netbranch-mesh installs and serves one current-contract coordinator.
 package main
@@ -8,16 +8,58 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh"
+	"github.com/bitwisexornot/netbranch/management/server/mesh/v6"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 )
 
 func run(ctx context.Context, args []string) error {
+	if (len(args) == 5 || len(args) == 7) && args[0] == "invite-v6" && args[1] == "--config" && args[3] == "--output" {
+		input, err := v6.Check(args[2])
+		if err != nil {
+			return err
+		}
+		child, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		if len(args) == 7 {
+			site, e := strconv.Atoi(args[6])
+			if args[5] != "--site" || e != nil || site < 0 || site > 254 || strconv.Itoa(site) != args[6] {
+				return v6.ErrProfile
+			}
+			return input.InviteGatewayFile(child, args[4], &site)
+		}
+		return input.InviteFile(child, args[4])
+	}
+	if len(args) == 3 && args[1] == "--config" {
+		switch args[0] {
+		case "migrate-v6":
+			child, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			defer cancel()
+			return v6.Migrate(child, args[2])
+		case "inspect-v6":
+			p, err := v6.Inspect(args[2])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stdout, "v6 profile valid, site %d, %s, all_to_all=%t\n", *p.Site, p.Network, *p.AllToAll)
+			return nil
+		case "check-v6", "serve-v6":
+			input, err := v6.Check(args[2])
+			if err != nil {
+				return err
+			}
+			if args[0] == "serve-v6" {
+				return input.Serve(ctx)
+			}
+			return nil
+		}
+	}
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Fprintln(os.Stdout, "netbranch-mesh 5.0.0")
+		fmt.Fprintln(os.Stdout, "netbranch-mesh 6.0.0")
 		return nil
 	}
 	if len(args) == 1 && args[0] == "id" {

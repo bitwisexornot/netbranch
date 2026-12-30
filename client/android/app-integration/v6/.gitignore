@@ -1,0 +1,5 @@
+# .gitignore|client/android/app-integration/v6/.gitignore|rev 6.1.0
+.gradle/
+build/
+libs/
+local.properties
