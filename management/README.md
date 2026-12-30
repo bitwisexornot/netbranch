@@ -1,4 +1,4 @@
-<!-- README.md|management/README.md|rev 4.2.0 -->
+<!-- README.md|management/README.md|rev 4.2.1 -->
 
 # NetBranch Management
 
@@ -8,7 +8,9 @@ Management synchronizes peer configuration and access policy. This fork requires
 
 Use the [native installer](../installers/native/netbranch-install/README.md) for [Management v6](server/mesh/v6/README.md). The coordinator owns Private, invitation redemption, map generations and lease policy. The [browser adapter](server/mesh/browser/) exchanges a code with the approved issuer. A site-specific invitation controls the optional branch route. Apply the owner migrations to a dedicated writer before starting a restricted runtime. Check public HTTPS and the local `/readyz` resource separately.
 
-Run `./setup build` as an ordinary user from the reviewed repository root.
+From the reviewed checkout run `./setup` as an ordinary user and choose
+`central` for a [guided installation](../installers/native/netbranch-install/README.md#guided-installation).
+For the individual commands, start with `./setup build`.
 Use `sudo ./setup prepare central /root/central.toml` to validate the
 approved issuer, private inputs and deployment plan. After review run
 `sudo ./setup install /root/central.toml`. Confirm

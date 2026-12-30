@@ -1,4 +1,4 @@
-<!-- README.md|client/README.md|rev 6.1.0 -->
+<!-- README.md|client/README.md|rev 6.1.1 -->
 # Endpoint software
 
 The [Linux v6 agent](internal/meshagent/v6/README.md) joins an Ubuntu
@@ -8,6 +8,8 @@ gateway is a machine with one additional, site-specific authorization.
 The coordinator supplies addresses, authorized peers and routes.
 
 ## Install the appropriate role
+
+For a [guided endpoint installation](../installers/native/netbranch-install/README.md#guided-installation), complete step 1, then run `./setup` as an ordinary user in the reviewed checkout. Choose `join` or, on the coordinator itself, `companion`. The guide handles preparation, installation and the service check. Continue with the user or machine enrollment checks below. The separate commands remain available.
 
 1. Commission the [coordinator and WAVE connection](../management/server/mesh/v6/README.md).
    Confirm the public IPv4 DNS name, trusted HTTPS origin, Signal, Relay

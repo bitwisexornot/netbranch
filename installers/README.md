@@ -1,10 +1,15 @@
-<!-- README.md|installers/README.md|rev 6.1.0 -->
+<!-- README.md|installers/README.md|rev 6.1.1 -->
 # NetBranch installation
 
 ## Source installer preview on Ubuntu 26.04 amd64
 
 Work from the root of a **clean, reviewed Git checkout** on the target.
 Check the [WAVE approval, writer and network prerequisites](../README.md#prepare-the-deployment).
+For guided setup, run `./setup` as an ordinary user in a terminal. Pick
+`central`, `join` or `companion`, then follow the [guide](native/netbranch-install/README.md#guided-installation).
+Check the displayed plan before typing `install`. Enter stops at that prompt.
+Use the individual steps below for automation.
+
 Build the [C++20 source installer](native/netbranch-install/README.md)
 as an ordinary user. [Setup](../setup) calls APT through sudo when required
 and runs the native installer in place. A shared writable checkout is

@@ -1,4 +1,4 @@
-<!-- README.md|examples/installers/README.md|rev 6.2.0 -->
+<!-- README.md|examples/installers/README.md|rev 6.2.1 -->
 # Source installer examples
 
 Use this directory with [the source installer](../../installers/README.md).
@@ -45,6 +45,8 @@ syntax and origin consistency. The server must verify scope, expiry, prior
 consumption and binding to the intended deployment.
 
 ## Generate the files
+
+To use your own private copy of a recipe in the [terminal guide](../../installers/native/netbranch-install/README.md#guided-installation), run `./setup` as an ordinary user, choose the role and enter the file's absolute path. Use the individual commands below for scripted deployments.
 
 On Ubuntu 26.04, run the [native installer](../../installers/native/netbranch-install/README.md)
 from a reviewed checkout. Supply a missing or partial recipe in a private

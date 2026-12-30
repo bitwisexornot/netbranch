@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.0 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.1 -->
 # NetBranch C++20 source installer
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
@@ -23,6 +23,25 @@ independently.
 before installing. `migrate --plan` inventories the old network and reports
 conflicts. `migrate --apply` stages new inputs for a clean v6 deployment.
 Legacy services continue separately with their own schema and grants.
+
+## Guided installation
+
+In a terminal, run `./setup` from the reviewed repository root as an ordinary user. The explicit form is `./setup guide`. Use the number or name of the task. At a guide prompt, `?` or `help` explains the choice and `q` or `quit` stops the guide. The native questionnaire handles secret input. Keep passwords and enrollment strings out of command lines.
+
+| Task | Suggested private file | Have ready |
+| --- | --- | --- |
+| 1 · `central` | `/root/central.toml` | Approved WAVE link, HTTPS origin, PostgreSQL writer and database roles |
+| 2 · `join` | `/root/join.toml` | Coordinator origin for a person or one-use invitation for a machine |
+| 3 · `companion` | `/root/local-peer.toml` | Installed central host and an independent endpoint enrollment |
+| 4 · `status` | None | Access to inspect the primary service receipt |
+
+1. If the installer is missing, choose `build` for normal bootstrap or `offline` for preinstalled packages and the pinned header. Set the application source mirror separately in the recipe. Rebuild with `./setup build` after changing revisions.
+2. The guide checks the selected receipt with sudo. On a new host, accept the proposed path with Enter or supply an absolute private TOML path. The installer collects missing answers, tries the render, saves a successful plan's inputs and displays the plan.
+3. Review the destination, ports, peer policy and [required approvals](#2-answer-questions-once). At the final prompt, press Enter to stop or type `install` to activate the selected role. The guide checks service status again. Complete the [connection checks](#verify-the-wave-connection) before admitting traffic.
+
+An active installation is left intact. An interrupted first install offers `resume` with the original files. Any other unresolved installation state needs inspection before recovery. The guide never selects an upgrade or rollback. Use `sudo ./setup status --companion` to inspect the separate local agent without beginning enrollment.
+
+Without an interactive terminal, bare `./setup` prints help and `./setup guide` refuses to start. Use the [short commands](#short-commands) for automation. The individual commands below are also useful for separate build and deployment hosts.
 
 ## 1. Compile from the checkout
 

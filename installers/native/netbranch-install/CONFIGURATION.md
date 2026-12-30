@@ -1,4 +1,4 @@
-<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.2.0 -->
+<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.2.1 -->
 # Installer configuration and artifact inventory
 
 This inventory covers the NetBranch C++20 installer and its shared Python
@@ -7,7 +7,7 @@ the build and deployment phases. A separate branch request is reusable
 across reservation and enrollment. The authority keeps its own credentials,
 sessions and deployment configuration.
 
-Use `./setup build` as an ordinary user in the reviewed checkout. Under
+The [terminal guide](README.md#guided-installation) and individual actions use the same files. Run `./setup` for the guide or `./setup build` to start the separate steps as an ordinary user. Under
 sudo, keep recipes and external enrollment files in private root-owned
 directories. Use mode 0600 or 0400, no symlinks or extra hard links.
 `sudo ./setup prepare central /root/central.toml` validates and saves a

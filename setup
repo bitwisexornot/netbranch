@@ -1,16 +1,26 @@
 #!/bin/bash
-# setup|setup|rev 1.0.0
+# setup|setup|rev 1.1.0
 set -euo pipefail
 cd -P -- "$(dirname -- "$0")"
 native=installers/native/netbranch-install
 installer=./$native/netbranch-install
 usage() {
     printf '%s\n' 'From a reviewed checkout on Ubuntu 26.04 amd64:' \
+        '  ./setup guide   (or ./setup in a terminal, as an ordinary user)' \
         '  ./setup build [--offline]' \
         '  sudo ./setup COMMAND INPUTS...'
 }
 
+if (( $# == 0 )) && [[ -t 0 && -t 1 ]]; then set -- guide; fi
 case "${1-}" in
+    guide)
+        if (( $# != 1 )) || [[ ! -t 0 || ! -t 1 ]] || (( EUID == 0 )); then
+            echo 'Run ./setup guide without arguments as an ordinary user in a terminal.' >&2
+            exit 2
+        fi
+        source "$native/guide.sh"
+        netbranch_guide
+        exit 0 ;;
     build)
         shift
         if (( $# > 1 )) || [[ $# == 1 && ${1-} != --offline ]]; then

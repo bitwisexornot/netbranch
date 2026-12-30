@@ -1,7 +1,9 @@
-<!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.1.0 -->
+<!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.1.1 -->
 # Operate NetBranch
 
 ## Protocol 6 on Ubuntu 26.04
+
+Run `./setup` as an ordinary user and choose `status` to inspect the primary installation. For a first installation or an interrupted deployment choose the [corresponding host task](../../installers/native/netbranch-install/README.md#guided-installation). Keep the original files for any resume. Use the following commands for scripted checks.
 
 1. Use `./setup build` as an ordinary user in a reviewed checkout and follow the [source installer](../../installers/native/netbranch-install/README.md). Check the active role with `sudo ./setup status --json`. Append `--companion` to check a central host’s local agent. Compare its revision to the release inventory. Inspect service-specific logs without copying private inputs.
 2. On Central, verify the [database owner and runtime separation](../../management/server/mesh/v6/README.md). Test `curl --fail http://127.0.0.1:33080/readyz`, then verify the [public HTTPS route](../installation/managed-https.md) and sign in to Site Manager. Confirm the [WAVE sign-in and read grant](../../installers/native/netbranch-install/README.md#verify-the-wave-connection) and expected organization before changing the All policy or issuing invitations.

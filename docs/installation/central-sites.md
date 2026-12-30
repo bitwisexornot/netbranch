@@ -1,9 +1,10 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.0 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.1 -->
 # Central site installation contract
 
 Run the [native source installer](../../installers/native/netbranch-install/README.md)
 from the root of a reviewed NetBranch checkout on Ubuntu 26.04 amd64.
-Use `./setup build` as an ordinary user, then `sudo ./setup prepare central /root/central.toml`.
+Start with `./setup` and choose `central` for [guided setup](../../installers/native/netbranch-install/README.md#guided-installation).
+For separate commands, use `./setup build` as an ordinary user, then `sudo ./setup prepare central /root/central.toml`.
 Review the plan before `sudo ./setup install /root/central.toml`.
 Verify [WAVE sign-in](../../installers/native/netbranch-install/README.md#verify-the-wave-connection)
 before commissioning peers.
