@@ -47,12 +47,52 @@ class Release(unittest.TestCase):
     def write(self,name,data,mode=0o600):
         source.write(self.root/name,data,mode)
 
-    def make_release(self,payload):
+    def make_release(self,payload,role='join',notice=None):
         folder=self.release/str(uuid.uuid4())
-        source.write(folder/'rootfs'/self.binary,payload,0o755)
-        source.write(folder/'metadata/manifest.json',json.dumps(dict(schema=1,role='join',architecture='x86_64',
+        for name in r.programs(role):
+            source.write(folder/'rootfs'/name,payload,0o755)
+        if notice:
+            source.write(folder/'rootfs'/r.DOCS/'LICENSE',notice,0o644)
+        source.write(folder/'metadata/manifest.json',json.dumps(dict(schema=1,role=role,architecture='x86_64',
             os='ubuntu-26.04',revision=hashlib.sha256(payload).hexdigest(),files=source.inventory(folder/'rootfs'))))
         return folder
+
+    def test_central_all_binaries_and_notices(self):
+        before=self.make_release(b'original','central',b'notice')
+        after=self.make_release(b'candidate','central',b'notice')
+        changed=self.make_release(b'candidate','central',b'changed notice')
+        paths=[]
+        for name in source.PROGRAMS['central']:
+            program=str(r.LIB/name)
+            unit=str(r.UNITS/(name+'.service'))
+            self.write(program,b'original',0o755)
+            self.write(unit,b'unit',0o644)
+            paths.extend([program,unit])
+        self.write(str(r.DOCS/'LICENSE'),b'notice',0o644)
+        paths.append(str(r.DOCS/'LICENSE'))
+        for name in ['central.toml','signal.toml','relay.toml','secrets/mesh/wave.link','secrets/mesh/transport.pem',
+                     'secrets/mesh/management.key','secrets/mesh/wrapping.key','secrets/mesh/database.toml']:
+            path='etc/netbranch/'+name
+            self.write(path,f'installation_id="{self.install}"\n' if name=='central.toml' else b'fixture')
+            paths.append(path)
+        receipt=dict(self.receipt,role='central',release=before.name,files=[r.inspect_file(self.root/n,n) for n in paths])
+        r.publish(r.RECEIPT,receipt)
+        with self.assertRaisesRegex(ValueError,'license files'):
+            r.transaction('upgrade',changed)
+        r.command.assert_not_called()
+        self.assertEqual(r.transaction('upgrade',after)['release'],after.name)
+        for name in r.programs('central'):
+            self.assertEqual((self.root/name).read_bytes(),b'candidate')
+        self.assertEqual(r.transaction('rollback',None),receipt)
+        for name in r.programs('central'):
+            self.assertEqual((self.root/name).read_bytes(),b'original')
+
+    def test_preflight_refusal_does_not_stop(self):
+        source.check_runtime.side_effect=ValueError('preflight refusal')
+        with self.assertRaisesRegex(ValueError,'preflight refusal'):
+            r.transaction('upgrade',self.after)
+        r.command.assert_not_called()
+        self.assertFalse(r.JOURNAL.exists())
 
     def test_round_trip(self):
         secret=self.root/'etc/netbranch/secrets/agent/build.invite'

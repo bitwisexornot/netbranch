@@ -1,225 +1,229 @@
-<!-- README.md|README.md|rev 5.0.1 -->
-# NetBranch 5.0.0
+<!-- README.md|README.md|rev 6.0.0 -->
+# NetBranch 6.0.0
 
-NetBranch connects Linux clients and site gateways to private IPv4 services
-over WireGuard. Operators use **Site Manager** to reserve address ranges,
-enroll gateways and control which services a site publishes. Each endpoint
-checks a signed, time-limited network plan and applies its routes, firewall
-rules and private DNS settings locally.
+NetBranch connects Linux hosts over a private IPv4 WireGuard network.
+Install a central coordinator first. Pair it with the WAVE site that
+authenticates operators, then join a workstation in one browser tab or
+give an unattended host a one-use invitation. The coordinator allocates
+peer addresses and distributes encrypted network maps. An enrolled device
+keeps its own identity across restarts. Each person uses their existing
+WAVE account.
 
-A user can sign in through one site and enter the network through another.
-The destination still controls access to its application and host accounts.
+**Plan for open peer connectivity.** A new Private network uses
+`100.64.0.0/10` and permits bidirectional traffic between all enrolled
+peers by default. Resolve overlaps with existing carrier or VPN routes
+first. Review `all_to_all` before first activation. Restrict services at
+the host and application boundaries. Joining a peer does not publish
+the LAN behind it automatically.
 
-**Use a fresh Ubuntu 26.04 LTS amd64 system with systemd.** Debian 13 (Trixie) amd64 is also supported. Version 5.0.0
-requires empty stores, new identities, contract `netbranch-5.0` and schema
-`5`. There is no in-place upgrade or import path from earlier versions.
-
-## Preview the source installer on Ubuntu 26.04
-
-Review [central sites](docs/installation/central-sites.md), the [installer](installers/README.md) and [commented examples](examples/installers/README.md). The source path supports configuration preview and checks for the new runtime before deployment. Full enrollment and service activation are pending qualification. The operating procedures below describe the existing 5.0 release.
-
-From the repository root, compile the [NetBranch C++20 installer](installers/native/netbranch-install/README.md) as an ordinary user. Run configuration and deployment commands with sudo. The private TOML recipe retains answers between runs.
-
-```bash
-make -C installers/native/netbranch-install -j2
-./installers/native/netbranch-install/netbranch-install --help
-```
-
-**New account defaults change connectivity.** Each freshly commissioned account gets the entire `100.64.0.0/10` shared block, IPv4 only. The All policy allows bidirectional traffic between every enrolled peer in the same account. Set `disableDefaultPolicy` in the account commissioning input, or `all_to_all = false` in the new central recipe, for a restricted deployment. Existing stored policies are unchanged. LAN exports remain separate.
+[Version 6.0.0](VERSION) introduces a new source installer and a separate
+coordinator protocol. The initial target is **Ubuntu Server 26.04 LTS
+amd64 with systemd**. Build from a clean, reviewed Git revision.
+This workflow needs direct IPv4 UDP reachability between enrolled hosts.
+The v6 endpoint currently targets Linux. Automatic NAT traversal, relay
+fallback and mobile enrollment require additional integration.
 
 ## Start here
 
 | Task | Guide |
 | --- | --- |
-| Select a host role and commission it | [Installer](installers/README.md) and [file examples](examples/installers) |
-| Configure identity and approvals | [Trust](docs/identity/IDENTITY_TRUST.md) and [Site Manager](docs/identity/WAVE_LOGIN.md) |
-| Start, inspect, fail over or retire a site | [Operations runbook](docs/operations/RUNBOOK.md) |
-| Build and test | [Development](CONTRIBUTING.md), [QEMU lab](tests/labs/README.md) and [qualification](docs/qualification/README.md) |
-| Locate code or an older report | [Source map](#repository-map), [documentation index](docs/README.md) and [historical records](retired/README.md) |
+| Configure and deploy a coordinator or endpoint | [C++20 installer](installers/native/netbranch-install/README.md) and [installation sequence](installers/README.md) |
+| Find inputs, generated files and permissions | [Configuration inventory](installers/native/netbranch-install/CONFIGURATION.md) and [examples](examples/installers/README.md) |
+| Prepare Management, pair WAVE and approve devices | [Coordinator](management/server/mesh/v6/README.md) and [browser client](management/server/mesh/browser/README.md) |
+| Reserve a branch, import its inventory or check DNS | [Central sites](docs/installation/central-sites.md) and [generated files](examples/installers/generated/README.md) |
+| Check a Linux connection or retire an endpoint | [Agent runbook](client/internal/meshagent/v6/README.md) |
+| Build, test or inspect the repository | [Development](CONTRIBUTING.md), [QEMU lab](tests/labs/README.md) and [source map](#repository-map) |
 
 ## Choose the network profile
 
-Run `installers/install profiles` from a checkout. The commissioning TOML
-selects the role, topology, network and dependency source. The separate
-runtime TOML carries the enrolled identity and actual origins.
-
-| Role | Network | What to activate |
+| Host | Installer selection | Activation |
 | --- | --- | --- |
-| `coordinator` | `single` | One HTTPS origin and one pair of coordinator and reader services. Omit Redis. |
-| `coordinator` | `ha-a`, `ha-b` | Commission A once, then join B to the same stores. Use two ordered origins, separate TLS keys and dedicated Redis. |
-| `station-agent` | `single`, `ha` | One enrolled site gateway with forwarding and return paths. |
-| `human-client`, `machine-client` | `single`, `ha` | Pick one endpoint. Human access uses the active local session. Machines use a provisioned machine grant. |
-| `station-csr`, `mobile-client`, `device-manager`, `fleet-updater` | `local` | Request a certificate or commission one local service. These roles do not install a routed endpoint. |
+| Central A | `central`, site 0 | Commission the first network and register the approved issuer. Bind local DNS at `172.16.0.254` when enabled. |
+| Central B | `central`, site 1 | Use the same approved origins, securely transferred identity material and a common fenced database writer. DNS uses `172.16.1.254`. |
+| Attended Linux host | `join`, human | Enter the exact HTTPS coordinator origin. Open the displayed approval URL, compare the label and code and finish WAVE sign-in in the same tab. |
+| Unattended Linux host | `join`, machine | Leave the guided origin blank and supply the server invitation when prompted. The installer reads the coordinator origin from the invitation. |
+| Site gateway | `join`, machine with `gateway_site` | Request an invitation bound to the assigned site. Select that number on the host with its local `172.16.N.254/24` interface. |
 
-Only coordinators accept `topology`. Set it to `"mesh"` for signed network
-plans or `"control-only"` to omit topology signing. Each profile supports
-`offline` (preinstalled prerequisites) and `apt` (install dependencies from
-configured repositories). The `resolver` phase restarts Unbound. Only
-`activate` starts NetBranch services. An installed endpoint still needs
-authorization, a current plan and a reachable gateway.
-
-## Choose the packages
-
-Choose the [packages](installers/native/mesh/roles.json) for each host.
-
-| Package | Where it runs | What it does |
-| --- | --- | --- |
-| `netbranch-mesh` | Coordinator | Serves the HTTPS API and Site Manager, reads revocations and records operations and audit events. Includes the setup and administration CLI. |
-| `netbranch-request` | Station being provisioned | Creates a private key and certificate signing request locally. Verifies the returned certificate against a pinned CA. |
-| `netbranch-mesh-agent` | Dedicated Linux host | Runs one station gateway, attended user client or unattended machine client. |
-| `netbranch-mobile-client` | One enrolled device | Records signed assignments and handoffs for that device. |
-| `netbranch-device-manager` | Home site | Manages signed assignments for all devices registered at that site. |
-| `netbranch-fleet-updater` | One site member (A or B) | Verifies a coordinator release and its approved maintenance operation before requesting local activation. |
-
-The [device and update services](installers/native/mesh/ROLES.md)
-use separate accounts and protected local sockets. The mobile service needs
-a separate network client. Fleet activation requires a local maintenance
-authority and application health checks. Signal and Relay are separate
-services. The optional `--transport-checks` build produces diagnostic
-executables outside the packages.
+The overlay is independent of site LANs. Site numbers 0 and 1 are reserved
+for the central locations. A branch receives a number from 2 through 254,
+its `172.16.N.0/24` subnet and a scoped DNS update key. Reserve .252 for
+PostgreSQL, .253 for Unbound and .254 for the site gateway. Dynamic DHCP
+uses .100 through .199. An enrolled service uses a fixed name such as
+`2.waveaudio.wave.lan`. Dynamic hostnames are scoped to `dhcp2.wave.lan`.
+The gateway role is opt-in. Ordinary workstations and servers keep
+`gateway_site = -1` in the recipe. Ensure the authority can receive DNS
+updates over the intended route before enabling DHCP.
 
 ## Prepare the deployment
 
-- **Identity.** Pair NetBranch with a compatible third-party environment
-  that provides user authentication, administrative approvals, machine
-  authorization and revocation feeds. NetBranch has no local administrator
-  login. **A full administrator at any trusted issuer can manage every
-  site in the network.** Review that scope before adding an issuer.
-- **Storage.** Create separate, empty Management and Events databases on
-  PostgreSQL 17.11 or a later 17.x release. Use verified TLS 1.3, restricted
-  database owners and separate runtime accounts. The [database role script](installers/native/mesh/roles.sql)
-  revokes public access in the selected database. Run it only on the new stores.
-- **Availability.** A single coordinator uses one HTTPS origin and no Redis.
-  For high availability, configure two distinct HTTPS origins with separate
-  TLS keys, the same network identity and the same databases. Use a dedicated
-  Redis database 0 over TLS with AOF, `appendfsync always` and `noeviction`.
-  Enforce a single writable PostgreSQL primary independently of the coordinators.
-- **Configuration.** Synchronize clocks. Keep TOML profiles, keys, approvals
-  and database connection files in protected absolute paths. Keep secrets
-  out of command lines, environment variables and logs.
+1. Choose exact HTTPS origins such as `https://login.example.org` for WAVE
+   and `https://connect.example.org` for NetBranch. Replace these reserved
+   examples with your DNS names. The issuer administrator approves the
+   pair and supplies a private `wave.link` file. Keep the [WAVE
+   deployment](https://github.com/bitwisexornot/WAVE_Platform) separate.
+2. Prepare a dedicated PostgreSQL 17.11 or newer 17.x Management database
+   and trusted server CA. Use a separate migration owner and a restricted
+   login with CONNECT and inherited membership in `mesh_v6_runtime`.
+   Give PowerDNS its own database and user on the writer. Keep WAVE
+   identity storage separate from both. Follow the [role requirements](management/server/mesh/v6/README.md#database-and-identity-boundary).
+3. Choose one HTTPS owner. Automatic mode builds Caddy 2.11.9 from
+   pinned source and uses ZeroSSL ACME with your email, EAB ID and HMAC.
+   Existing-proxy mode leaves the public listener with its current owner.
+   Check HTTP, HTTPS, gRPC forwarding and DNS reachability before pairing.
+4. Reserve the central LAN address before enabling PowerDNS. Plan a stable,
+   directly reachable IPv4 address and UDP port for each agent. Verify
+   that upstream and local firewalls allow the selected traffic. Use separate
+   hosts for the central and endpoint roles. The coordinator does not
+   automatically participate as a data peer.
 
-## Build and install
+## Build and install from source
 
-On an Ubuntu 26.04 or Debian 13 amd64 build host, prepare Go 1.26.10 or 1.26.12, a verified
-module cache, GCC 15 or 14 with C++20 support, OpenSSL 3 development files, GNU
-Make, Git, binutils, Python 3.11 or later and Debian packaging tools. Keep
-the toolchain copyright files installed. The [native build guide](installers/native/mesh/README.md)
-describes the offline build and its outputs. To rebuild the retained HTTP
-and daemon bindings, follow the [generator setup and comparison guide](tests/integration/native/README.md#retained-generators).
+Install Git and CA certificates if absent. Substitute your reviewed
+revision before running any installer from a checkout that can be changed
+by other users. Run bootstrap as the ordinary build user. It requests
+sudo for missing Ubuntu prerequisites.
 
-From a clean checkout, choose a new absolute output path outside the
-repository. Its parent directory must already exist and be writable.
-
-```sh
-set -eu
-out=/srv/build/netbranch-5.0.0
-installers/native/build.sh "$out"
-sha256sum --check --quiet "$out/SOURCES.sha256"
-(cd "$out" && sha256sum --check --quiet SHA256SUMS)
+```bash
+sudo apt-get -o Acquire::ForceIPv4=true update
+sudo apt-get -o Acquire::ForceIPv4=true install --no-install-recommends git ca-certificates
+git clone https://github.com/bitwisexornot/netbranch.git
+cd netbranch
+git rev-parse HEAD
+bash installers/native/netbranch-install/bootstrap.sh
+installer=./installers/native/netbranch-install/netbranch-install
+"$installer" --help
 ```
 
-Authenticate the build manifest through a trusted channel and verify the
-transferred installer and packages against it. As root on the coordinator,
-create a protected commissioning file from the [example](examples/installers/coordinator.toml)
-with the approved manifest digest and absolute package and profile paths.
-Run the following from the verified package directory.
+On A, give the wizard an absolute file path in a root-owned directory.
+It can start with a missing or partially completed TOML file. It generates
+IDs, keys, service profiles and units. Keep its private inputs together.
+An offline build needs the [prepared dependencies](installers/README.md#3-stage).
 
-```sh
-set -eu
-./install plan /root/commission.toml
-./install check /root/commission.toml
-./install install /root/commission.toml
-netbranch-mesh version
+```bash
+sudo "$installer" configure-source --role central --config /root/central.toml
+sudo "$installer" plan --config /root/central.toml --non-interactive --json
+sudo "$installer" render --config /root/central.toml --output /root/central-preview --non-interactive
 ```
 
-Installation creates service accounts and configuration directories.
-It leaves both services stopped. Follow the [role-specific phases](installers/README.md) through bootstrap, configuration, activation and status. The sequence below describes the underlying operations.
+Review the plan and private preview. The first live installation builds
+from source and stages binaries under `/netbranch-build/releases` and
+private host data under `/netbranch-build/transactions`. The installer
+creates dedicated service accounts and validates the staged runtime
+before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
+System packages supply prerequisites. No prebuilt NetBranch installer
+package is needed.
+
+```bash
+sudo "$installer" central --config /root/central.toml --non-interactive
+sudo "$installer" source-status --json
+curl --fail http://127.0.0.1:33080/readyz
+```
 
 ## Bring the first site online
 
-1. Follow the [trust setup](docs/identity/IDENTITY_TRUST.md) and [coordinator guide](management/server/mesh/README.md).
-   Pin the issuer and topology signing keys, record the installation
-   fingerprint and review the bootstrap plan. Obtain a one-use approval
-   for that exact request. Initialize the network once. A second coordinator
-   joins the same installation.
-2. Remove installer credentials and bootstrap approval files from the
-   service host. Give the coordinator and readers separate runtime
-   credentials. Install their profiles at `/etc/netbranch/mesh/coordinator/runtime.toml`
-   and `/etc/netbranch/mesh/readers/readers.toml`. On each configured member,
-   run as root. Allow the readers to synchronize before checking status.
+1. Confirm Management readiness and public HTTPS through the selected
+   proxy. A local readiness check alone cannot establish end-to-end access.
+2. On A, use `reserve-site` to create a new branch. Deliver `lan.toml`
+   and `tsig.key` securely at the same absolute path on the WAVE host.
+   Import the reservation there with `wave-install import-lan`. Return
+   only the generated `hosts.json` to the reserved directory on A.
+3. Run `enroll-site` on A. Send the resulting `hosts.tsv` back to WAVE
+   for comparison before applying host fallback and activating DHCP and
+   Unbound. An initial central site uses `enroll-central` with its own
+   private inventory directory in place of branch reservation.
 
-   ```sh
-   systemctl enable --now netbranch-readers.service netbranch-mesh.service
-   runuser -u netbranch-mesh -- netbranch-mesh status /etc/netbranch/mesh/coordinator/runtime.toml
-   ```
+```bash
+# On A, before provisioning the branch
+sudo "$installer" reserve-site --config /root/central.toml --request /root/cedar.toml
+# On A, after receiving the branch inventory
+sudo "$installer" enroll-site --config /root/central.toml --request /root/cedar.toml
+```
 
-3. Open `/v5/sites` at a configured HTTPS origin. Select the issuer and
-   load the sites. Reserve nonoverlapping service and return subnets.
-   Place both private resolvers inside the service subnet. Move the bootstrap
-   site to `enrollment_pending`. Additional sites require approval from both
-   the administrator's issuer and the joining site's issuer.
-4. Follow the [endpoint installation guide](installers/native/mesh/ENDPOINTS.md)
-   and [agent enrollment guide](client/internal/meshagent/README.md).
-   Install `netbranch-mesh-agent` and generate keys on the destination.
-   Prepare kernel WireGuard, nftables and a dedicated Unbound resolver.
-   For gateways, configure IPv4 forwarding, the approved UDP port and
-   LAN return routes. Register the gateway and advance the site through
-   `installed`, `verified` and `active`.
-5. Start the enrolled station and check its plan and expiration.
+For a server, create an invitation in Site Manager or use the local
+coordinator command below. Transfer the resulting private file once.
+For a workstation, use the browser flow directly.
 
-   ```sh
-   systemctl enable --now netbranch-station-agent.service
-   netbranch-mesh-agent -config /etc/netbranch/station-agent.toml -action status
-   ```
+```bash
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
+  --config /etc/netbranch/central.toml --output /root/build.invite
+```
 
-   Verify private DNS, WireGuard counters, an authorized application
-   request and its return path. The coordinator's `/v5/live` and
-   `/v5/ready` checks cover process health and control readiness only.
+For an authorized site gateway, issue the invitation below **instead of**
+the ordinary server invitation. This example uses the already assigned
+site 2. Check that the gateway owns `172.16.2.254/24`, use the matching
+invitation and select `2` when prompted. A site reservation and a gateway
+invitation are separate operations. The reservation allocates addresses
+and DNS. The invitation authorizes the gateway role. Use a WireGuard
+endpoint outside the site LAN. Forwarded traffic reaches the site with
+the source address of the gateway, so preserve access control at the
+service level. See the [routing checks](installers/native/netbranch-install/README.md#4-stage-or-activate).
+
+```bash
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
+  --config /etc/netbranch/central.toml --output /root/site-2.invite --site 2
+```
+
+On each endpoint repeat the checkout and bootstrap steps, then run the
+following commands in that checkout. A pending human enrollment needs
+approval before the status check can report an active lease.
+
+```bash
+installer=./installers/native/netbranch-install/netbranch-install
+sudo "$installer" configure-source --role join --config /root/join.toml
+sudo "$installer" plan --config /root/join.toml --non-interactive --json
+sudo "$installer" join --config /root/join.toml --non-interactive
+sudo /usr/local/libexec/netbranch/netbranch-mesh-agent \
+  -action status-v6 -config /etc/netbranch/agent.toml
+ip -4 route show dev netbranch6
+```
 
 ## Operate and recover
 
-**Coordinator outage.** The station can switch immediately to a healthy
-alternate. If all configured origins are unreachable, it waits a random
-5 to 10 seconds between probe cycles. The signed plan still expires on
-schedule. Keep the agent running during recovery.
+- **Verify traffic.** Check the active lease, peer routes, DNS and a real
+  service from the intended peer. Test the reverse direction separately.
+  The agent withdraws stale network state on loss of authorization.
+- **Recover an interrupted installation.** Run `source-status --json` and
+  inspect the affected systemd unit and its journal. Preserve the receipt,
+  enrollment files, staged release and service state before retrying.
+- **Change binaries.** Stage a reviewed checkout for the same role and
+  use the [upgrade and rollback procedure](installers/README.md#6-replace-or-roll-back-source-built-binaries).
+  Protect the previous release and manifest. Binary rollback leaves
+  database changes, runtime configuration and device identity in place.
+- **Recover a writer.** Quiesce writers, verify replica replay, fence the
+  old primary and promote the chosen standby. Confirm the writer endpoint
+  and certificate identity, then check Management readiness, authoritative
+  updates and renewed peer leases. Two DNS servers alone do not provide
+  database failover.
+- **Retire a peer.** Stopping its service permits later reconnection.
+  Use the agent's [logout procedure](client/internal/meshagent/v6/README.md#operator-actions)
+  for permanent retirement.
 
-**Lost response.** Save the operation ID and request digest before
-submitting a change. If the response is lost, request `operation.status`
-with a fresh approval at a healthy member. Compare the returned digest
-before deciding whether to retry. Each approval belongs to one origin.
+### Earlier deployments
 
-**OpenSSH access.** Gateways deny mesh-to-LAN traffic on TCP port 22 by default.
-Approve a specific destination in Site Manager and wait for the new plan
-to take effect. The host still authenticates each login. After withdrawal,
-confirm the new plan or wait for the earlier lease to expire and verify
-that access has stopped.
-
-**Site retirement.** Withdraw published services, resolve device assignments
-and drain the site. Confirm isolation of every gateway before retiring it.
-Keep the reserved keys, prefixes, identity history and private DNS guards
-through decommissioning.
+| Release family | Compatibility boundary |
+| --- | --- |
+| 6.x | Source-built Linux coordinator and agent with new stores and a separate v6 device protocol. |
+| 5.x | Existing coordinator, station, certificate-request, mobile, device-manager and fleet packages retain their original package versions, database schema and protocol. Keep their deployments separate. There is no in-place v5 conversion. |
 
 ## Repository map
 
 | Domain | What lives here |
 | --- | --- |
-| [client](client/README.md) | Endpoint commands, session management, routing, firewall, DNS, mobile and desktop integrations. |
-| [management](management/README.md) | Coordinator, readers, Site Manager, stores, policy services and administrative commands. |
-| [services](services/README.md) | Transport (Signal and Relay), edge (Proxy and upload server) and the separate Combined launcher. |
-| [shared](shared/README.md) | Mesh model, transport contracts, identity checks, generated APIs and common clients. |
-| [libraries](libraries/README.md) | Networking, observability, encryption, versioning and platform helpers. |
-| [tools](tools/README.md) and [magefiles](magefiles/) | Certificate tooling, migration and test-report utilities, and Go code generation. |
-| [installers](installers/README.md) | Role installer, native amd64 packaging, systemd files and platform release scripts. |
-| [examples](examples/README.md) | Commissioning profiles, guest topologies, policy examples, client configuration and dashboards. |
-| [tests](tests/README.md) | Cross-package checks, end-to-end harnesses, QEMU fixtures, package verification and test inventory. |
-| [docs](docs/README.md) and [retired](retired/README.md) | Current operational guidance and separately identified archival material. |
-| [LICENSES](LICENSES/), [.github](.github/WORKFLOWS.md), [.githooks](.githooks/) | Component terms, read-only workflow checks and optional developer hooks. |
+| [client](client/README.md) | Endpoint commands, Linux mesh agent, authentication, routing, firewall, DNS and platform integrations. |
+| [management](management/README.md) | Coordinator, browser approval and registration, PostgreSQL storage, peer leases and Site Manager. |
+| [services](services/README.md) | Signal, Relay, proxy, upload and Combined service implementations. |
+| [shared](shared/README.md) | Wire contracts, peer authentication, generated RPC bindings and shared clients. |
+| [libraries](libraries/README.md) | Networking, observability, cryptography and platform helpers. |
+| [tools](tools/README.md) and [magefiles](magefiles/) | Development, migration, test reporting and build automation. |
+| [installers](installers/README.md) | Native C++20 front end, deployment helpers, systemd integration and release handling. |
+| [examples](examples/README.md) | Installer recipes and generated artifacts, lab topologies and policy examples. |
+| [tests](tests/README.md) | Installer, integration and QEMU qualification suites. |
+| [docs](docs/README.md) and [retired](retired/README.md) | Operation and development guidance, with historical materials retained separately. |
+| [third_party](third_party/) and [LICENSES](LICENSES/) | Dependency provenance, license notices and build inputs. |
+| [.github](.github/WORKFLOWS.md) and [.githooks](.githooks/) | Repository automation and local checks. |
 
-This layout keeps the Go module name, client, Management and shared protocol
-roots stable. Consumers importing reorganized Go packages must use the new
-paths in the [source migration guide](docs/development/LAYOUT.md).
-No installed CLI, service name, schema number or wire identifier changes as
-a result of the moves.
+See the [source migration guide](docs/development/LAYOUT.md) for stable
+module roots and changes to Go import paths.
 
 ## Source and licenses
 

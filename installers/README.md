@@ -16,11 +16,13 @@ The source workflow starts in a **clean, reviewed Git checkout** on the
 target. It builds application binaries locally. APT supplies system
 prerequisites. Do not run sudo from an unreviewed or shared writable tree.
 
-**Activation boundary.** The [v6 coordinator library](../management/server/mesh/v6/)
-can validate a profile, register the issuer client through the v1 protocol
-and issue authenticated maps to a test endpoint. The live coordinator and
-agent entry points remain unavailable. Use `render`, `plan` and `stage` to
-review this change. A live `central` or `join` installation requires matching v6 binaries.
+**Activation boundary.** The [v6 coordinator](../management/server/mesh/v6/)
+registers with an HTTPS issuer and serves encrypted leases. The [Linux
+agent](../client/internal/meshagent/v6/) uses a direct, routable IPv4 UDP
+endpoint, kernel WireGuard, host routes and nftables deadlines. Select
+`join` for either an interactive device or an unattended server. Automatic
+NAT discovery, relay fallback, LAN publication and v5 profile conversion
+remain outside the v6 path. Install each role on a dedicated host.
 The installer validates the staged binary using `check-v6` before it copies
 any application file to the host. A failed runtime check leaves no live
 configuration, enabled service or receipt. Build prerequisites and service
@@ -39,6 +41,8 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 | `plan --config FILE --json` | Show the selected components, addressing, expected ports, port availability, missing tools and available storage. No credentials are redeemed. |
 | `stage --config FILE` | Install prerequisites if selected, create service users, build the Git revision and verify modules. Stage the release and private transaction on disk without deploying them. |
 | `central --config FILE` or `join --config FILE` | Verify the staged runtime contract, perform a fresh installation, install integrations and start the corresponding services. Does not replace an existing installation. |
+| Native `upgrade --release DIR` | Verify the active installation and staged candidate, then restart the current role with replacement binaries. |
+| Native `rollback` | Recover an interrupted transition or restore the immediately preceding binary release. |
 | `source-status` | Read the local receipt and inspect the current systemd units. A running unit alone does not demonstrate enrollment or reachability. |
 
 ### 2. Generate and inspect
@@ -83,7 +87,26 @@ With a partial recipe, `plan`, `render`, `central` and `join` can also ask
 questions on a terminal. Only `configure-source` updates the input recipe.
 Use `--non-interactive` for unattended runs. Guided configuration reports
 missing required fields together when no terminal is available. A preview
-can omit the database password. Live DNS activation requires it.
+can omit passwords. Live Management and DNS activation use independent
+database credentials.
+
+Management requires a dedicated PostgreSQL 17.11+ writer and database,
+even when PowerDNS is disabled. Set `pg_host` to the TLS identity and
+`pg_hostaddr` to an optional IPv4 bootstrap address. Supply `pg_port`,
+`pg_ca`, `mesh_database`, `mesh_user` and `mesh_password`. Grant the
+restricted login CONNECT and inherited membership in `mesh_v6_runtime`.
+Provide a distinct database owner through `mesh_owner` and
+`mesh_owner_password` to migrate during installation, or run
+`netbranch-mesh migrate-v6 --config /root/mesh-owner.toml` independently.
+Protect all secrets and preserve the central keys across restarts. A second
+central site uses `ha_seed_directory` to retain the first site's identity.
+
+The optional public CA paths `issuer_ca_file` (coordinator) and `ca_file`
+(agent) must be readable by their designated service accounts. Configure
+`endpoint` with the locally assigned IPv4 address and UDP port, for
+example `10.77.0.12:51820`. If the isolated host has no default route,
+supply it explicitly. Use `label` to override the short hostname displayed
+during review. Permit the selected UDP port between approved peers.
 
 The default overlay spans `100.64.0.0/10` and all enrolled
 peers can communicate with each other by default. This setting does not
@@ -161,12 +184,93 @@ Use a validated restart for configuration changes. In existing-proxy mode the in
 `/etc/netbranch/proxy.Caddyfile` and leaves external routing to the operator.
 No other program should already own the managed public listener.
 
+### 5. Enroll and verify
+
+Run the central installation with the completed private recipe. Verify
+the Management writer and the HTTPS proxy before issuing invitations.
+
+```bash
+sudo ./installers/install central --config /root/central.toml --non-interactive
+curl --fail http://127.0.0.1:33080/readyz
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 --config /etc/netbranch/central.toml --output /root/build.invite
+```
+
+An administrator can also sign into Site Manager and select **Create server
+invitation**. Deliver one invitation to each unattended endpoint using a
+private channel. For an attended endpoint, omit `invitation_file`. Use
+the following commands on the endpoint host.
+
+```bash
+sudo ./installers/install join --config /root/join.toml --non-interactive
+sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml
+sudo ip -4 route show dev netbranch6
+```
+
+Pending human enrollment prints the review URL and display code. Match
+the code and label before approving sign-in. Verify reciprocal peer
+connectivity. The service can be active before user approval or tunnel
+setup. Consult the [agent runbook](../client/internal/meshagent/v6/)
+for disconnect, retirement and recovery.
+
 A fresh deployment refuses existing managed paths. If a service cannot
 start, run `sudo ./installers/install source-status --json` and inspect
 `journalctl` for the listed units. A failed activation can leave installed
 files and prerequisite services. The receipt records `activation-failed`. Preserve the receipt, enrollment state and
-operator policy. Use a disposable guest for evaluation. Automated upgrades,
-recovery and v5 migrations are outside this preview.
+operator policy. A failed initial installation needs operator recovery.
+Use a separate migration plan for v5 hosts.
+
+### 6. Replace or roll back source-built binaries
+
+Use [release.py](native/release.py) through the native installer for a
+binary-only upgrade on an enrolled, healthy v6 host. Stage a reviewed
+checkout for the same role first. Take the absolute release directory
+from the staging result. The temporary rendered configuration is for
+validation only. It is never applied by the upgrade.
+
+```bash
+installer=./installers/native/netbranch-install/netbranch-install
+sudo "$installer" stage --config /root/join.toml --non-interactive --json
+sudo "$installer" upgrade --release /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab --json
+# To reverse that transition after checking the operating state
+sudo "$installer" rollback --json
+```
+
+Replace the example UUID with the actual staging ID. Retain the previous release
+and its manifest. Scope each maintenance window to one host. During a
+restart, the agent removes its interface and reconnects using the same
+device identity. No enrollment file, runtime secret, site policy, database,
+lease authority or unit is replaced.
+
+1. The helper serializes with the installer, verifies the existing receipt
+   and both releases against their manifest path sets, ownership, modes and
+   SHA-256 digests, and checks the incoming runtime against the live inputs.
+   The manifests rely on root-controlled local staging and an independently
+   reviewed checkout. They are not supplier signatures.
+2. A root-only `transition.json` records the two receipts beside
+   `/var/lib/netbranch/install/receipt.json`. The helper stops the selected
+   units and replaces the program files through verified same-directory
+   temporary files and atomic renames. Existing notices must match.
+3. After restart, verify Management and transport HTTP readiness on a
+   central host. On an endpoint, require an active interface, the same
+   enrolled private identity and address, and a newer server serial.
+   Only a successful check promotes the new receipt and retains the
+   preceding receipt in `previous.json`.
+4. A failed activation attempts to restore the original binaries and
+   services. If that also fails, keep both releases, the receipt and the
+   transition journal. Restore reachability, then run `rollback`. A
+   journaled interruption takes priority over an ordinary rollback.
+   Rollback can start even when the current service has stopped. It
+   still requires intact staged files, unchanged configuration and a
+   successful health check with the restored version.
+
+This workflow preserves the installed configuration byte for byte.
+Database schema changes, different notices, modified units, retired keys
+and manual configuration drift require separate review. A stable TLS
+writer name with no explicit `pg_hostaddr` allows the name to follow a
+fenced writer promotion without editing the installed profile. If a
+manual exercise changes the writer IP in the profile, the binary-only
+operation detects the drift and stops. Never edit a receipt to hide a
+configuration change or restore an unfenced writer to force a match.
 
 ---
 

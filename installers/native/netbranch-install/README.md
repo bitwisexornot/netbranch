@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 4.0.0 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.0.0 -->
 # NetBranch C++20 source installer
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
@@ -8,13 +8,16 @@ selected installation phases. It carries no application binaries.
 The [configuration inventory](CONFIGURATION.md) maps each input, default,
 required file, generated path and service to its owner.
 
-**Deployment boundary.** The [coordinator core](../../../management/server/mesh/v6/)
-includes a local profile inspector. The running Management and endpoint
-services still reject v6 activation. Staging and the independent site utilities can
-be used for evaluation. Full activation still needs v6 services, issuer
-endpoints and session storage. A failed check leaves live application
-files untouched. Prerequisites and service accounts created during staging
-remain on the host.
+**Select one role per installation.** A [central coordinator](../../../management/server/mesh/v6/README.md)
+uses a PostgreSQL writer and a WAVE browser authority. The first
+registration creates Private on `100.64.0.0/10`. All enrolled peers can
+communicate by default. Check `all_to_all` and carrier network conflicts
+before activation. A [Linux endpoint](../../../client/internal/meshagent/v6/README.md)
+needs a local IPv4 address and UDP port reachable by the other peers.
+Plan direct WireGuard traffic even when the central Signal and Relay
+units are running. The v6 endpoint does not use those services to
+traverse NAT. Keep earlier package installations on their existing
+schema and protocol. There is no in-place v5 migration.
 
 ## 1. Compile from the checkout
 
@@ -50,7 +53,20 @@ deployment helpers and example templates.
 
 ## 2. Answer questions once
 
-From the build directory, run the following on a central node.
+The WAVE administrator first authorizes the issuer and coordinator pair,
+for example `https://login.example.org` and `https://connect.example.org`.
+Use your real DNS names and canonical origins without a trailing slash,
+path or port. Obtain the private `wave.link` through the approved pairing
+workflow. Keep the WAVE checkout and authority database separate.
+
+Prepare the [database roles](../../../management/server/mesh/v6/README.md#database-and-identity-boundary)
+before installing the central coordinator. Use a dedicated UTF-8 database
+on a PostgreSQL 17.11 or newer 17.x writer. The service login needs CONNECT
+and inherited membership in `mesh_v6_runtime`. The migration login is a
+different, unprivileged database owner. The optional PowerDNS integration
+uses a separate database and user on that writer.
+
+Run these commands from the build directory on the central host.
 
 ```bash
 sudo ./netbranch-install configure-source --role central --config /root/central.toml
@@ -70,7 +86,19 @@ and enrollment strings are read with terminal echo disabled.
   as supplied. Optionally provide an absolute Caddy source ZIP path.
 - Choose the DNS integration. For PowerDNS, supply the stable PostgreSQL
   writer name, port, database, role, CA file and password. Both central
-  nodes use the same writable database.
+  nodes use the same writable database. Provision `172.16.0.254` on site
+  A and `172.16.1.254` on site B before starting the respective authority.
+- Provide the Management database and restricted service login. Select a
+  migration owner and password for a new schema. Leave both owner fields
+  blank only after the schema has been installed separately. A fixed writer
+  IPv4 address is optional. Certificate verification still uses the writer
+  hostname. Provide an issuer CA file when the system trust store lacks it.
+- For site B, copy `wrapping.key`, `management.key` and `transport.pem`
+  from A's `/etc/netbranch/secrets/mesh/` into a private root-owned
+  directory on B. Preserve the contents and use root-owned 0400 files.
+  Enter that directory when asked. Use the same public origin, issuer,
+  approved pairing and writable databases as A. Never initialize a second
+  independent network for B.
 - Select `apt` or `offline`, the absolute path to the pinned Go compiler
   and any local Go module proxy. When the default compiler is absent, the
   source stage provisions verified Go 1.26.12 without replacing installations.
@@ -88,8 +116,17 @@ sudo ./netbranch-install configure-source --role join --config /root/join.toml
 sudo ./netbranch-install plan --config /root/join.toml --json
 ```
 
+The IPv4 endpoint defaults to the address used for the outbound route and
+UDP port 51820. Supply a stable local endpoint such as `192.0.2.50:51820`
+when multiple interfaces exist. Substitute a real address outside the
+overlay. The device label defaults to the short hostname. A blank CA path
+uses system trust. The label appears during review.
+
 Enter the coordinator origin for a workstation. For an unattended server,
 leave the origin blank and supply the private NBI1 invitation when prompted.
+The gateway site
+prompt defaults to `-1` for an ordinary server. Select an existing site
+from 0 through 254 only on its authorized LAN gateway.
 The [example recipes](../../../examples/installers/README.md) document the
 exact wire formats. Their example tokens cannot enroll a real site.
 
@@ -129,23 +166,79 @@ original `go.sum`. It fails on missing pins or modified lock files.
 
 ## 4. Stage or activate
 
+Review the JSON plan, [IPv4 rules](../FIREWALL.md) and package requirements.
+A preview renders private service files and settings. Staging additionally
+builds the application under `nb-build` in `/netbranch-build`. It may
+install prerequisites and create accounts. It leaves application units
+inactive. Protect the private transaction directory and retain the reviewed
+[release manifest](../../README.md#3-stage).
+
 ```bash
-sudo ./netbranch-install stage --config /root/central.toml --non-interactive
-sudo ./netbranch-install source-status --json
+sudo ./netbranch-install stage --config /root/central.toml --non-interactive --json
 ```
 
-The JSON plan lists build, runtime and PowerDNS package requirements. Review
-[firewall scope and service ownership](../FIREWALL.md) before activation.
-A central preview includes the IPv4 nftables policy, installer-owned
-systemd unit and service dependencies. Endpoint previews leave server
-ingress alone.
+The stage command is optional for a new host. The live action runs its own
+plan, build and deployment checks. On the central host, run the following
+once the issuer, writer, address and proxy prerequisites are ready.
 
-The staging action compiles the selected programs as `nb-build` in
-`/netbranch-build`. It does not activate services. The
-[installer guide](../../README.md) describes the manifest and ownership.
-A future matching v6 checkout can run `central --config /root/central.toml`
-or `join --config /root/join.toml`. Each live action runs a plan before
-the guarded source deployment. An activation refusal is expected on this revision.
+```bash
+sudo ./netbranch-install central --config /root/central.toml --non-interactive
+sudo ./netbranch-install source-status --json
+curl --fail http://127.0.0.1:33080/readyz
+```
+
+Confirm public HTTPS and gRPC forwarding independently. Local readiness
+verifies the registered network, policy and writer. For each unattended
+machine, use Site Manager or issue one invitation on the central host.
+Transfer the private file securely. An unused invitation expires in 24 hours.
+
+```bash
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 --config /etc/netbranch/central.toml --output /root/build.invite
+```
+
+To publish one site's LAN, create a site-bound invitation in place of the
+ordinary machine invitation. For site 2, run the following on the central
+host after allocating the site.
+
+```bash
+sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 --config /etc/netbranch/central.toml --output /root/site-2.invite --site 2
+```
+
+Deliver the file to the gateway that owns `172.16.2.254/24` and set
+`gateway_site = 2` during setup. The [gateway profile](../../../examples/installers/generated/gateway.toml)
+shows the resulting settings. Use a separate local UDP endpoint outside
+the published subnet. A second live gateway for the same site is refused.
+Ordinary server invitations confer no site routing rights.
+
+The gateway enables forwarding on the selected devices. It translates
+traffic from permitted peers to the gateway's LAN address, so services at
+site 2 see `172.16.2.254` as the source. Only replies to established or
+related flows may return from the LAN through this path. Peers already
+on that directly connected /24 keep their local route. Other overlapping
+routes or endpoints inside the distributed prefix must be resolved first.
+
+On a different peer, inspect `ip -4 route get 172.16.2.253` and test one
+permitted site service. Verify the expected source address on the LAN.
+A successful peer handshake alone cannot validate forwarding.
+
+On the endpoint, use the join recipe created in step 2. A workstation
+reports an approval URL and display code. Check the device label and code
+before completing WAVE sign-in in one tab. The tab can close after
+confirmation. The agent renews its authorization in the background.
+
+```bash
+sudo ./netbranch-install join --config /root/join.toml --non-interactive
+sudo ./netbranch-install source-status --json
+sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml
+ip -4 route show dev netbranch6
+sudo nft list table ip netbranch_lease
+```
+
+Check the assigned address, active lease and traffic in both directions.
+A running process can be awaiting approval. If activation fails, inspect
+the affected unit journal and receipt. Preserve the installation identity,
+credentials and staged releases. A fresh install refuses to overwrite
+existing managed paths.
 
 ## 5. Reserve and enroll a site
 
@@ -192,6 +285,26 @@ To recover an export, substitute the assigned site number and a new path.
 sudo ./netbranch-install export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv
 ```
 
+## 6. Upgrade or roll back binaries
+
+Stage a reviewed revision for the same role on a healthy enrolled host.
+Use the exact release directory from the JSON result. The UUID below is an
+example. Keep the previous release and both manifests for recovery.
+
+```bash
+sudo ./netbranch-install stage --config /root/join.toml --non-interactive --json
+sudo ./netbranch-install upgrade --release /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab --json
+```
+
+Check readiness on a central host. On an endpoint, verify the same device
+address and identity, a newer lease serial and reciprocal reachability.
+Use `sudo ./netbranch-install rollback --json` to recover an interrupted
+transition or restore the preceding release. [release.py](../release.py)
+checks ownership, file modes and digests before replacement. Database
+changes, units, operational settings and device credentials stay in place.
+Read the [binary upgrade guide](../../README.md#6-replace-or-roll-back-source-built-binaries)
+before changing a second host.
+
 ## Implementation and tests
 
 | Component | Responsibility |
@@ -208,6 +321,7 @@ the repository root.
 ```bash
 sudo /usr/bin/python3 -IB tests/installers/configure_test.py --native -v
 /usr/bin/python3 -IB tests/installers/source_test.py --native -v
+sudo /usr/bin/python3 -IB tests/installers/release_test.py -v
 ```
 
 The [guest checks](../../../tests/installers/README.md) separately cover
