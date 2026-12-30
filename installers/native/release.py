@@ -423,10 +423,19 @@ def transaction(action, target):
     return next_receipt
 
 
+def select_companion():
+    global RECEIPT, JOURNAL, HISTORY
+    source.select_companion()
+    RECEIPT = source.RECEIPT
+    JOURNAL = RECEIPT.parent / 'transition.json'
+    HISTORY = RECEIPT.parent / 'previous.json'
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('action', choices=['upgrade','rollback','repair'])
     cli.add_argument('--release', type=source.absolute)
+    cli.add_argument('--companion', action='store_true')
     cli.add_argument('--json', action='store_true')
     args = cli.parse_args()
     check((args.action == 'upgrade') == bool(args.release), 'only upgrade requires --release /netbranch-build/releases/<id>')
@@ -436,6 +445,8 @@ def main():
     os.environ['PATH']='/usr/sbin:/usr/bin:/sbin:/bin'
     with os.fdopen(os.open(LOCK,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600),'r+b') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if args.companion:
+            select_companion()
         check(not os.path.lexists(source.progress_path()), 'resume-install must finish before a release transition')
         receipt=transaction(args.action,args.release)
     report={k:receipt[k] for k in ('state','role','revision','release')}

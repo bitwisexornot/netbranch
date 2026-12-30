@@ -320,7 +320,7 @@ int helper(const std::string& file,Args args,bool quiet=false){
 struct Options {
     std::string action, role, site_number;
     fs::path config,output,request,handoff,release;
-    bool interactive=isatty(STDIN_FILENO),json=false;
+    bool interactive=isatty(STDIN_FILENO),json=false,companion=false;
 
     Options(int argc,char** argv): action(argv[1]) {
         const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
@@ -332,6 +332,7 @@ struct Options {
             require(seen.insert(key).second,"duplicate argument");
             if(key=="--non-interactive"){interactive=false;continue;}
             if(key=="--json"){json=true;continue;}
+            if(key=="--companion"){companion=true;continue;}
             require(i+1<argc,"missing argument value");
             const char* value=argv[++i];
             if(key=="--config")config=value;
@@ -361,6 +362,8 @@ struct Options {
             require(!json,"site administration returns a human-readable receipt");
         }
         const bool lifecycle=action=="upgrade"||action=="rollback"||action=="repair";
+        require(!companion || lifecycle || action=="source-status" || action=="join" || action=="resume-install",
+                "--companion selects the optional local agent on a central host");
         const bool must_stage=action=="upgrade"||action=="migrate-coordinator";
         require((!must_stage || !release.empty()) && (release.empty() ||
                 (release.is_absolute() && (must_stage || action=="central" || action=="join"))),
@@ -378,12 +381,14 @@ int run(const Options& opts) {
     const bool configuring=opts.action=="configure-source";
     if(opts.action=="upgrade"||opts.action=="rollback"||opts.action=="repair"){
         Args args{opts.action};
+        if(opts.companion) args.emplace_back("--companion");
         if(opts.action=="upgrade") args.insert(args.end(),{"--release",opts.release.string()});
         if(opts.json) args.emplace_back("--json");
         return helper("release.py",args);
     }
     if(opts.action=="source-status"){
         Args args{opts.action};
+        if(opts.companion) args.emplace_back("--companion");
         if(opts.json)args.emplace_back("--json");
         return helper("source.py",args);
     }
@@ -449,6 +454,7 @@ int run(const Options& opts) {
         if(rc) return rc;
     }
     Args args{opts.action,"--config",recipe.string(),"--non-interactive"};
+    if(opts.companion)args.emplace_back("--companion");
     if(!opts.release.empty())args.insert(args.end(),{"--release",opts.release.string()});
     if(opts.action=="render")args.insert(args.end(),{"--output",opts.output.string()});
     if(opts.json)args.emplace_back("--json");
@@ -472,6 +478,7 @@ int main(int argc,char** argv) {
             "  resume-install --config /absolute/original.toml\n"
             "  migrate-coordinator --config /absolute/central.toml --release /netbranch-build/releases/<uuid>\n"
             "  source-status\n"
+            "  --companion selects a local agent on a central host for join, resume-install, status or transitions\n"
             "Use --non-interactive to require file inputs. --json applies to source commands.\n";
         return argc<2?2:0;
     }

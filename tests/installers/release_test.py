@@ -203,6 +203,29 @@ class Release(unittest.TestCase):
         self.assertNotEqual(a,source.rollout_digest(dict(role='join'),'different'))
 
 
+    def test_companion_requires_completed_primary_and_separate_state(self):
+        parent = self.root / 'central'
+        parent.mkdir()
+        path = parent / 'receipt.json'
+        r.publish(path,self.receipt)
+        with self.assertRaises(ValueError):
+            source.companion_target(path)
+        r.publish(path,dict(self.receipt,role='central'))
+        self.assertEqual(source.companion_target(path),parent/'agent/receipt.json')
+        r.publish(parent/'transition.json',{})
+        with self.assertRaises(ValueError):
+            source.companion_target(path)
+
+    def test_companion_never_replaces_a_notice(self):
+        path = Path('/usr/local/share/doc/netbranch/LICENSE')
+        with patch.object(source, 'RECEIPT', self.root/'agent/receipt.json'), patch.object(source,'matches',return_value=True) as same:
+            self.assertTrue(source.shared_notice('join',path,{}))
+            self.assertFalse(source.shared_notice('central',path,{}))
+            self.assertFalse(source.shared_notice('join',Path('/etc/netbranch/agent.toml'),{}))
+            same.return_value = False
+            with self.assertRaises(ValueError):
+                source.shared_notice('join',path,{})
+
     def test_wrong_role_or_receipt(self):
         manifest=self.after/'metadata/manifest.json'
         data=r.read_json(manifest)

@@ -974,6 +974,29 @@ def manifest(role, revision, compiler, files):
                 version=version(), dependencies=source_locks(), files=files)
 
 
+def companion_target(primary):
+    """An explicitly selected local agent has its own lifecycle and no central authority."""
+    central = json.loads(read_file(primary))
+    check(central.get('schema') == 1 and central.get('role') == 'central' and
+          central.get('state') == 'services-active', 'install the central role first')
+    for journal in ('commissioning.json', 'transition.json'):
+        check(not os.path.lexists(primary.parent / journal), 'recover the central installation first')
+    return primary.parent / 'agent' / 'receipt.json'
+
+
+def select_companion():
+    global RECEIPT
+    RECEIPT = companion_target(RECEIPT)
+
+
+def shared_notice(role, dest, item):
+    # Both releases retain their own notices. Only the primary owns the shared live copy.
+    if role != 'join' or RECEIPT.parent.name != 'agent' or not dest.is_relative_to('/usr/local/share/doc/netbranch'):
+        return False
+    check(matches(dest, item), f'companion notice differs from central installation at {dest}')
+    return True
+
+
 def deploy(release, tx, role, installation, revision, *, resume=False, prepare=None):
     # Do not silently reinterpret site configurations or replace unrelated files.
     choices = [(release / 'rootfs', item) for item in inventory(release / 'rootfs')]
@@ -986,6 +1009,8 @@ def deploy(release, tx, role, installation, revision, *, resume=False, prepare=N
     disk_budget([(Path('/') / i['path'], (b / i['path']).stat().st_size) for b, i in choices])
     for base, item in choices:
         dest = Path('/') / item['path']
+        if shared_notice(role, dest, item):
+            continue
         if resume and os.path.lexists(dest):
             check(matches(dest, item), f'interrupted installation differs at {dest}')
             continue
@@ -998,6 +1023,8 @@ def deploy(release, tx, role, installation, revision, *, resume=False, prepare=N
     try:
         for base, item in choices:
             dest = Path('/') / item['path']
+            if shared_notice(role, dest, item):
+                continue
             if resume and os.path.lexists(dest):
                 check(matches(dest, item), f'interrupted installation differs at {dest}')
                 continue
@@ -1293,6 +1320,7 @@ def main():
     parser.add_argument('action', choices=['configure-source', 'plan', 'render', 'stage', 'central', 'join', 'source-status','resume-install','migrate-coordinator'])
     parser.add_argument('--config', type=absolute)
     parser.add_argument('--release', type=absolute)
+    parser.add_argument('--companion', action='store_true')
     parser.add_argument('--role', choices=['central', 'join'], help='role for a partial recipe or guided configuration')
     parser.add_argument('--output', type=absolute)
     parser.add_argument('--json', action='store_true')
@@ -1309,8 +1337,11 @@ def main():
     if configuring:
         check(os.geteuid() == 0, 'configure-source requires sudo')
         check(args.role and args.config, 'configure-source requires --role and --config /absolute/file.toml')
+    check(not args.companion or args.action in ('source-status','join','resume-install'), 'invalid companion action')
     if args.action == 'source-status':
         check(os.geteuid() == 0, 'use sudo')
+        if args.companion:
+            select_companion()
         if os.path.lexists(progress_path()):
             result = dict(state='commissioning-interrupted', units={}, recovery='resume-install')
         elif not os.path.lexists(RECEIPT):
@@ -1354,6 +1385,9 @@ def main():
             check(os.geteuid() == 0, 'install packages and create service accounts with sudo')
             with os.fdopen(os.open('/run/netbranch-install.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+b') as lock:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if args.companion:
+                    check(cfg['role'] == 'join', 'only an agent can be a companion')
+                    select_companion()
                 result = install_sources(cfg, token, args.action == 'stage', args.release,
                                           args.action=='resume-install',args.action=='migrate-coordinator')
     print(json.dumps(result) if args.json else '\n'.join(f'{k}: {v}' for k, v in result.items()))

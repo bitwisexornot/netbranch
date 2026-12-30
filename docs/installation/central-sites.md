@@ -293,3 +293,15 @@ by alias FQDN and alias short name. Numeric IPv4 sorting, exactly one row
 per address and the final newline are part of the digest. Nameserver glue,
 lease names and dynamic addresses are intentionally absent. Short names
 are local to one site. Never combine fallback files from multiple sites.
+
+## Optional local agent on a central host
+
+A coordinator can also participate as one local network peer. Complete central installation first. Keep a second private recipe for the agent. On a workstation, leave the invitation blank and run `netbranch up` from the active, unlocked local desktop or console after installation. On an unattended host use a distinct machine invitation. A central pair must never share a device identity.
+
+```bash
+sudo ./installers/install configure-source --role join --config /root/local-peer.toml
+sudo ./installers/install join --companion --config /root/local-peer.toml
+sudo ./installers/install source-status --companion --json
+```
+
+Use `--companion` on `resume-install`, `repair`, `upgrade` and `rollback` to select that agent. Omit it to manage the primary installation. Build a join release with `stage` and use its absolute path with `--release`. The agent keeps a separate receipt, transition history and commissioning journal under `/var/lib/netbranch/install/agent/`. The installer serializes both roles under one host lock. It checks the shared license files and refuses a different copy. Recover any interrupted central transaction before servicing the companion. Upgrading the coordinator does not restart this peer. An enrolled machine and an attended user require separate hosts if both must be active at once.
