@@ -2,7 +2,9 @@
 """Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
 import argparse
 import base64
+import hashlib
 import ipaddress
+import secrets
 import json
 import os
 from pathlib import Path
@@ -112,6 +114,12 @@ DO $$ BEGIN IF pg_is_in_recovery() THEN RAISE EXCEPTION 'writable primary requir
 def seed(count):
     names, rows = records(count)
     return BEGIN + """
+CREATE TABLE IF NOT EXISTS netbranch_lan (
+    site smallint PRIMARY KEY CHECK (site BETWEEN 2 AND 254),
+    label text UNIQUE NOT NULL,
+    key_digest text UNIQUE NOT NULL,
+    reserved_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
 INSERT INTO domains(name,type) VALUES """ + batch([(s, 'NATIVE') for s in names]) + """
 ON CONFLICT (name) DO NOTHING;
 CREATE TEMP TABLE desired(zone text, owner text, rr text, answer text) ON COMMIT DROP;
@@ -128,11 +136,90 @@ COMMIT;
 """
 
 
+def key_digest(key):
+    raw = base64.b64decode(key, validate=True)
+    check(len(raw) == 32 and any(raw) and base64.b64encode(raw).decode() == key, 'invalid site key')
+    return hashlib.sha256(raw).hexdigest()
+
+
+def reserve_sql(label, key, count):
+    """Reserve a branch once. Both HA members must execute on the same fenced writer."""
+    check(isinstance(label, str) and re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
+    check(type(count) is int and 2 <= count <= 255, 'invalid site count')
+    digest = key_digest(key)
+    return BEGIN + f"""
+DO $$ DECLARE chosen smallint;
+BEGIN
+ IF EXISTS(SELECT FROM netbranch_lan WHERE label='{label}') THEN
+    IF NOT EXISTS(SELECT FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}' AND site<{count})
+      THEN RAISE EXCEPTION 'existing label belongs to another key or range'; END IF;
+ ELSE
+    SELECT n INTO chosen FROM generate_series(2,{count-1}) n
+    WHERE NOT EXISTS(SELECT FROM netbranch_lan WHERE site=n)
+      AND NOT EXISTS(SELECT FROM tsigkeys WHERE name='site-'||n||'.wave.lan')
+      AND EXISTS(SELECT FROM domains WHERE name=n||'.wave.lan' AND type='NATIVE')
+      AND EXISTS(SELECT FROM domains WHERE name=n||'.16.172.in-addr.arpa' AND type='NATIVE')
+    ORDER BY n LIMIT 1;
+    IF chosen IS NULL THEN RAISE EXCEPTION 'no unreserved branch LAN available'; END IF;
+    INSERT INTO netbranch_lan(site,label,key_digest) VALUES(chosen,'{label}','{digest}');
+ END IF;
+END $$;
+SELECT site FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}';
+COMMIT;
+"""
+
+
+def reserve(c, tmp, output, label, interface):
+    check(isinstance(interface, str) and re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface)
+          and interface not in ('lo', 'all', 'default'), 'supply a dedicated IPv4 site interface')
+    check(output and output.is_absolute() and output.resolve() == output and
+          re.fullmatch('/[a-zA-Z0-9_./-]+', str(output)), 'choose a private absolute directory')
+    output.mkdir(mode=0o700, exist_ok=True)
+    check(output.stat().st_uid == 0 and output.stat().st_mode & 0o777 == 0o700, 'use root:root mode 0700')
+    request = output / 'request.json'
+    identity = json.dumps(dict(label=label, interface=interface), sort_keys=True) + '\n'
+    if not request.exists():
+        check(not list(output.iterdir()), 'choose a new reservation directory')
+        with request.open('x') as f:
+            f.write(identity)
+    check(request.read_text() == identity, 'use the original label and interface to resume')
+    path = output / 'tsig.key'
+    if not path.exists():
+        with path.open('x') as f:
+            f.write(base64.b64encode(secrets.token_bytes(32)).decode() + '\n')
+    check(path.stat().st_mode & 0o777 == 0o600 and path.stat().st_uid == 0 and not path.is_symlink(),
+          'expected a root-owned private key file')
+    key = path.read_text().strip()
+    n = int(psql(c, reserve_sql(label, key, c['dns_site_count']), tmp))
+    check(2 <= n < c['dns_site_count'], 'unexpected reservation response')
+    text = f"""# lan.toml|lan.toml|rev 4.0.0
+# Branch reservation. Preserve this file and its companion key at the same absolute path.
+schema = 1
+# Central assigned this number. The IPv4 LAN is 172.16.{n}.0/24.
+site = {n}
+# Central sites use 0 and 1. Branches use 2 through 254.
+role = "branch"
+# Dedicated LAN device at the destination. Keep management on a different link.
+interface = "{interface}"
+# HMAC-SHA256 key for this site's forward and reverse DNS updates.
+tsig_file = "{path}"
+
+# Extra static labels can be added in a local copy for the gateway.
+[hosts]
+"""
+    lan = output / 'lan.toml'
+    if not lan.exists():
+        with lan.open('x') as f:
+            f.write(text)
+    check(lan.read_text() == text, 'reservation changed, review files before continuing')
+    print(f'Reserved {n}.wave.lan. 172.16.{n}.0/24 in {lan}')
+
+
 def site_sql(doc, key, count):
     n = doc['site']
     check(type(n) is int and 0 <= n < count, 'site is outside the configured range')
     check(isinstance(doc['hosts'], dict) and bool(doc['hosts']), 'empty hosts map')
-    check(len(base64.b64decode(key, validate=True)) == 32, 'TSIG must decode to 32 bytes')
+    digest = key_digest(key)
     forward, reverse = zones(n)
     keyname = 'site-' + str(n) + '.wave.lan'
     rows, ips = [], set()
@@ -154,6 +241,8 @@ def site_sql(doc, key, count):
                      (name, 'SOA-EDIT-DNSUPDATE', 'INCREASE')]
     return BEGIN + f"""
 DO $$ BEGIN
+IF EXISTS(SELECT FROM netbranch_lan WHERE (site={n})<>(key_digest='{digest}'))
+THEN RAISE EXCEPTION 'site reservation and key disagree'; END IF;
 IF (SELECT count(*) FROM domains WHERE type='NATIVE' AND name IN ('{forward}','{reverse}'))<>2
 THEN RAISE EXCEPTION 'initialize the site zones first'; END IF;
 IF EXISTS(SELECT 1 FROM tsigkeys WHERE name='{keyname}' AND
@@ -202,8 +291,9 @@ def psql(c, text, tmp):
         auth.chmod(0o600)
     dsn = ('host={pg_host} port={pg_port} dbname={pg_database} user={pg_user} sslmode=verify-full '
            'sslrootcert={pg_ca} connect_timeout=5 target_session_attrs=read-write').format(**c)
-    run('psql', '-X', '-q', '-w', '-v', 'ON_ERROR_STOP=1', dsn + ' passfile=' + str(auth),
-        input=text, text=True, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+    return subprocess.check_output(
+        ['psql', '-X', '-A', '-t', '-q', '-w', '-v', 'ON_ERROR_STOP=1', dsn + ' passfile=' + str(auth)],
+        input=text, text=True, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}).strip()
 
 
 def install(c, tmp):
@@ -242,9 +332,12 @@ def install(c, tmp):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['render', 'install', 'enroll'])
+    parser.add_argument('action', choices=['render', 'install', 'reserve', 'enroll'])
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--root', type=Path)
+    parser.add_argument('--label')
+    parser.add_argument('--interface')
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--hosts', type=Path)
     parser.add_argument('--tsig', type=Path)
     args = parser.parse_args()
@@ -259,6 +352,8 @@ def main():
         tmp = Path(folder)
         if args.action == 'install':
             install(c, tmp)
+        elif args.action == 'reserve':
+            reserve(c, tmp, args.output, args.label, args.interface)
         else:
             check(args.hosts and args.tsig, 'provide --hosts and --tsig')
             check(args.tsig.stat().st_mode & 0o077 == 0, 'use mode 0600 on the TSIG transfer')

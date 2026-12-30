@@ -14,6 +14,12 @@ The destination still controls access to its application and host accounts.
 requires empty stores, new identities, contract `netbranch-5.0` and schema
 `5`. There is no in-place upgrade or import path from earlier versions.
 
+## Preview the source installer on Ubuntu 26.04
+
+Review [central sites](docs/installation/central-sites.md), the [installer](installers/README.md) and [commented examples](examples/installers/README.md). The source path supports configuration preview and checks for the new runtime before deployment. Full enrollment and service activation are pending qualification. The operating procedures below describe the existing 5.0 release.
+
+**New account defaults change connectivity.** Each freshly commissioned account gets the entire `100.64.0.0/10` shared block, IPv4 only. The All policy allows bidirectional traffic between every enrolled peer in the same account. Set `disableDefaultPolicy` in the account commissioning input, or `all_to_all = false` in the new central recipe, for a restricted deployment. Existing stored policies are unchanged. LAN exports remain separate.
+
 ## Start here
 
 | Task | Guide |

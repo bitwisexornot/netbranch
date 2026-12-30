@@ -15,6 +15,7 @@ during rendering, staging and deployment. Inspect the actual output of
 | [pdns.list](pdns.list), [auth-51](auth-51) | PowerDNS APT source and priority. The installer obtains the signing key from the publisher. |
 | [pdns-netbranch.conf](pdns-netbranch.conf), [90-netbranch.conf](90-netbranch.conf) | PostgreSQL-backed authority and systemd override. |
 | [zones.sql](zones.sql) | Read-only sample rows. Use the DNS helper to generate the complete seed transaction. |
+| [request.json](request.json), [lan.toml](lan.toml) | Local retry identity and outgoing site 2 reservation. The independent hosts example below uses site 42. |
 | [hosts.json](hosts.json), [tsig.key](tsig.key) | Independent site import sample and a public, predictable fixture. Use a real site export for deployment. |
 | [manifest.json](manifest.json), [receipt.json](receipt.json) | Release digest inventory and local transaction status. Illustrative abbreviated file lists. |
 

@@ -1,7 +1,7 @@
 {
   "site": 42,
   "hosts": {
-    "postgresql": "172.16.42.10",
+    "postgresql": "172.16.42.1",
     "gateway": "172.16.42.254"
   }
 }

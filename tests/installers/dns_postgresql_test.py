@@ -2,11 +2,14 @@
 """Exercise NetBranch DNS SQL in a fresh, private PostgreSQL 17 cluster as a non-root guest user.
 
 Requires OpenSSL, PostgreSQL server tools in --bindir, and /usr/bin/psql. The
-reduced schema checks the SQL contract only. A real PowerDNS package, signed
+default reduced schema checks the SQL contract only. Pass --schema to load a
+reviewed vendor DDL instead. A running authoritative server, signed
 updates, and HA failover require separate qualification.
 """
 import argparse
+import functools
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import secrets
@@ -26,6 +29,9 @@ ASSERT inet_client_addr() = '127.0.0.1'::inet;
 END $$;
 SELECT current_setting('server_version') AS postgres, version AS protocol
 FROM pg_stat_ssl WHERE pid=pg_backend_pid();
+"""
+
+REDUCED_SCHEMA = """
 CREATE TABLE domains(id serial PRIMARY KEY, name varchar(255) NOT NULL UNIQUE, type varchar(8) NOT NULL);
 CREATE TABLE records(id bigserial PRIMARY KEY, domain_id int REFERENCES domains(id), name varchar(255),
                      type varchar(10), content varchar(65535), ttl int, auth boolean);
@@ -50,16 +56,19 @@ END $$;
 """
 
 
-def exercise(tmp, port, password):
+def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     cfg = dns.config(dict(pg_host="127.0.0.1", pg_port=port, pg_database="postgres", pg_user="nbqa",
                           pg_ca=str(tmp / "db.crt"), pg_password=password))
 
     def execute(sql):
-        dns.psql(cfg, sql, tmp)
+        return dns.psql(cfg, sql, tmp)
 
-    execute(SCHEMA)
+    connection = execute(SCHEMA)
+    assert connection.startswith("17.") and "|TLSv1." in connection
+    print("PASS PostgreSQL and TLS over IPv4", connection, flush=True)
     assert (tmp / "pgpass").stat().st_mode & 0o777 == 0o600
     seed = dns.seed(255)
+    execute(schema)
     execute(seed)
     execute("UPDATE records SET content='ns0.wave.lan hostmaster.wave.lan 11 3600 600 604800 60' "
             "WHERE name='42.wave.lan' AND type='SOA';")
@@ -79,24 +88,51 @@ def exercise(tmp, port, password):
     execute(update)
     execute(CHECK_ROWS)
     print("PASS repeat enrollment, one TSIG identity, six metadata rows, three A and PTR pairs", flush=True)
-    other = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
-    bad_site = dict(site=42, hosts={"waveaudio": "172.16.42.24"})
-    for label, sql in (("TSIG replacement", dns.site_sql(site, other, 255)),
-                       ("conflicting A", dns.site_sql(bad_site, key, 255))):
+
+    def reject(label, sql):
         print(f"Expect a PostgreSQL rejection for {label}", flush=True)
         try:
             execute(sql)
         except subprocess.CalledProcessError as exc:
             if exc.returncode != 3:  # psql ON_ERROR_STOP script failure
                 raise
-            execute(CHECK_ROWS)
-            execute(update)  # The original TSIG and records still match.
-            print(f"PASS transaction rollback on {label}", flush=True)
         else:
             raise AssertionError(f"unexpected SQL acceptance for {label}")
 
+    other = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+    bad_site = dict(site=42, hosts={"waveaudio": "172.16.42.24"})
+    for label, sql in (("TSIG replacement", dns.site_sql(site, other, 255)),
+                       ("conflicting A", dns.site_sql(bad_site, key, 255))):
+        reject(label, sql)
+        execute(CHECK_ROWS)
+        execute(update)  # The original TSIG and records still match.
+        print(f"PASS transaction rollback on {label}", flush=True)
 
-def run_cluster(bindir, tmp):
+    keys = [base64.b64encode(secrets.token_bytes(32)).decode("ascii") for _ in range(3)]
+    first = dns.reserve_sql("oak", keys[0], 255)
+    second = dns.reserve_sql("pine", keys[1], 255)
+    assert execute(first) == "2"
+    assert execute(first) == "2"
+    assert execute(second) == "3"
+    reject("changed reservation key", dns.reserve_sql("oak", keys[2], 255))
+    reject("exhausted site pool", dns.reserve_sql("maple", keys[2], 4))
+    reserved = dict(site=2, hosts={"gateway": "172.16.2.254"})
+    reject("wrong enrollment key", dns.site_sql(reserved, keys[2], 255))
+    assert execute(first) == "2" and execute(second) == "3"
+    execute(dns.site_sql(reserved, keys[0], 255))
+    print("PASS sites 2 and 3, stable retries, key binding, pool exhaustion, matching enrollment", flush=True)
+
+    # Independent psql connections target the same writer as both central nodes would.
+    requests = [dns.reserve_sql(name, base64.b64encode(secrets.token_bytes(32)).decode("ascii"), 255)
+                for name in ("cedar", "ash")]
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        replies = list(workers.map(execute, requests))
+        assert sorted(replies) == ["4", "5"]
+        assert list(workers.map(execute, requests)) == replies
+    print("PASS independent concurrent reservations and replay on one PostgreSQL writer", flush=True)
+
+
+def run_cluster(bindir, tmp, exercise=exercise):
     data = tmp / "data"
     password = secrets.token_hex(24)
     (tmp / "pw").write_text(password + "\n")
@@ -131,12 +167,14 @@ ssl_key_file = '{tmp}/db.key'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bindir", type=Path, default=Path("/usr/lib/postgresql/17/bin"))
+    parser.add_argument("--schema", type=Path, help="reviewed PowerDNS gpgsql SQL schema file")
     args = parser.parse_args()
     if not os.geteuid() or not args.bindir.is_absolute() or not __debug__:
         parser.error("use a non-root user, an absolute --bindir and enabled Python assertions")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="nb-dns-", dir="/tmp") as tmp:
-        run_cluster(args.bindir, Path(tmp))
+        schema = args.schema.read_text() if args.schema else REDUCED_SCHEMA
+        run_cluster(args.bindir, Path(tmp), functools.partial(exercise, schema=schema))
 
 
 if __name__ == "__main__":

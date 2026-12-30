@@ -15,3 +15,70 @@ The source installer targets Ubuntu 26.04. It stages releases under `/netbranch-
 | Enrollment | Each site receives its own update key. Public HTTPS uses a separate registered hostname. |
 
 Use separate control, overlay and LAN addresses. Resolve database and coordinator bootstrap names independently of the zones being commissioned. Never install a competing PostgreSQL primary during failover. Test site allocation, zone authorization, failover and withdrawal before release.
+
+## Prepare the two authorities
+
+Use [the annotated central recipe](../../examples/installers/central.toml) and
+review `plan` and `render` first. The central installer invokes
+[the DNS helper](../../installers/native/dns.py) during activation.
+Each host needs its private .254 address before service startup. Both must
+use the same writable PostgreSQL 17 endpoint, with TLS and its verified
+writer name, a dedicated database, user and schema privileges.
+Check that the current HA manager fences the previous writer.
+The DNS helper never promotes a PostgreSQL node. A second empty database
+would allocate duplicate sites.
+
+PowerDNS Authoritative 5.1 listens on TCP and UDP 53 on the two central
+addresses. Bind recursive resolvers separately. The Ubuntu package installation
+uses the signed `resolute-auth-51` repository, priority 600 and the gpgsql
+backend. Seed the distribution schema once. The installer generates native
+forward and reverse zones for each site and two parents. The 255-site
+profile yields 512 zones. Widening the default overlay peer policy never
+grants permission to modify those zones.
+
+Full activation requires the new Management and agent daemons. Until they
+are available, restrict testing to the renderer and disposable test clusters.
+Do not point these examples at an existing production database.
+
+## Reserve a branch
+
+Once the shared writer is initialized, run on either central host as root.
+Use the destination gateway's dedicated interface. The label identifies this
+operation across retries. Pick a fresh private directory below `/root`.
+
+```bash
+sudo python3 -IB installers/native/dns.py reserve \
+    --config /root/central.toml --label cedar --interface ens18 --output /root/cedar
+```
+
+PostgreSQL serializes requests from both central sites. The first branch is 2.
+The same label and key return the same assignment. Another key with the
+same label, or exhausting the available sites, aborts without reuse.
+The helper stores its retry fields in `request.json`. Deliver `lan.toml`
+and `tsig.key` privately at the same absolute paths on the gateway, directory
+0700 and files 0600. The gateway supplies its generated `hosts.json`.
+Keep the TSIG private. Never share a signing key across branches.
+
+## Enroll the returned inventory
+
+Inspect the site number, gateway and proposed addresses on the active
+coordinator. The private transfer for this example places the response
+beside the original key. Do not import unknown inventory.
+
+```bash
+sudo python3 -IB installers/native/dns.py enroll \
+    --config /root/central.toml --hosts /root/cedar/hosts.json --tsig /root/cedar/tsig.key
+dig -4 @172.16.0.254 postgresql.2.wave.lan A +norecurse
+dig -4 @172.16.1.254 -x 172.16.2.1 +norecurse
+```
+
+Substitute the assigned number for 2. Both authorities must agree.
+For RFC 2136 updates use `site-N.wave.lan.` and HMAC-SHA256.
+The authenticated update source must be `172.16.N.254`. Preserve this
+address across the management path. The usual source NAT for other
+forwarded services can otherwise prevent DDNS. Test a lease, renewal,
+release and a database failover from an isolated branch before cutover.
+The installer refuses implicit key replacement and conflicting A/PTR rows.
+Keep working DNS during diagnosis, preserve the reservation and restore
+the original key before retrying. A changed key requires an explicit,
+coordinated rotation.

@@ -1,0 +1,14 @@
+# lan.toml|examples/installers/generated/lan.toml|rev 4.0.0
+# Reservation for the first branch on a new instance.
+schema = 1
+# The coordinator reserves 0 and 1. Use its generated number as-is.
+site = 2
+# The dynamic allocator only issues branch reservations.
+role = "branch"
+# A dedicated Ethernet port. Keep management on another interface.
+interface = "ens18"
+# Preserve the absolute path and owner when delivering this private file.
+tsig_file = "/root/cedar/tsig.key"
+
+# Optional additional host labels and their static IPv4 last octets.
+[hosts]
