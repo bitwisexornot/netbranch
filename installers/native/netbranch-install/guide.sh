@@ -1,4 +1,4 @@
-# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.0.0
+# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.1.0
 # Sourced by the checkout's setup entry point. The native installer owns
 # all privileged operations, protected file reads and credential prompts.
 
@@ -52,7 +52,7 @@ print(state)' <<<"$result")
 
 netbranch_guide() {
     local REPLY role path receipt confirm action rc
-    local -a scope=()
+    local -a scope=() release=()
     printf '%s\n' 'NetBranch guided setup' \
         '1) central     Coordinator with WAVE sign-in' \
         '2) join        Workstation, server or gateway' \
@@ -120,13 +120,30 @@ netbranch_guide() {
         }
     fi
     printf 'Selected %s%s with %s.\n' "$role" "${scope[*]:+ (companion)}" "$path"
+    if [[ $action == install ]]; then
+        echo 'To use an existing reviewed build, type release first. Otherwise install builds from source.'
+    fi
     netbranch_prompt "Type $confirm to activate [stop]" \
         "Only the exact word $confirm authorizes system changes and service startup. Enter stops here and keeps the recipe."
+    if [[ $action == install && $REPLY == release ]]; then
+        while :; do
+            netbranch_prompt 'Reviewed release directory' \
+                'Use the absolute /netbranch-build/releases/<uuid> path staged for this role and source revision.'
+            if [[ $REPLY =~ ^/netbranch-build/releases/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]]; then
+                release=("$REPLY")
+                break
+            fi
+            echo 'Expected /netbranch-build/releases/<uuid>. Use q to stop.'
+        done
+        printf 'Selected reviewed release %s. Check its manifest before activation.\n' "${release[0]}"
+        netbranch_prompt 'Type install to activate [stop]' \
+            'Type install to deploy the selected release and start services. Enter stops and keeps the recipe.'
+    fi
     if [[ $REPLY != "$confirm" ]]; then
         echo 'Stopped before activation. Keep the recipe and its private inputs.'
         return 0
     fi
-    sudo -- "$installer" "$action" "$path" "${scope[@]}" || {
+    sudo -- "$installer" "$action" "$path" "${release[@]}" "${scope[@]}" || {
         rc=$?
         echo 'Activation stopped. Keep the recipe and enrollment inputs. Check status before retrying.' >&2
         return "$rc"

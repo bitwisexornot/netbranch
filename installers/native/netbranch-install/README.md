@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.1 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.2 -->
 # NetBranch C++20 source installer
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
@@ -37,7 +37,8 @@ In a terminal, run `./setup` from the reviewed repository root as an ordinary us
 
 1. If the installer is missing, choose `build` for normal bootstrap or `offline` for preinstalled packages and the pinned header. Set the application source mirror separately in the recipe. Rebuild with `./setup build` after changing revisions.
 2. The guide checks the selected receipt with sudo. On a new host, accept the proposed path with Enter or supply an absolute private TOML path. The installer collects missing answers, tries the render, saves a successful plan's inputs and displays the plan.
-3. Review the destination, ports, peer policy and [required approvals](#2-answer-questions-once). At the final prompt, press Enter to stop or type `install` to activate the selected role. The guide checks service status again. Complete the [connection checks](#verify-the-wave-connection) before admitting traffic.
+3. Review the destination, ports, peer policy and [required approvals](#2-answer-questions-once). Press Enter to stop or type `install` to build and activate the selected role. To use a reviewed staged release instead, type `release`, enter its absolute `/netbranch-build/releases/<uuid>` directory, review the manifest and type `install` to activate. Enter at this second confirmation also stops. The installer verifies the release against the role, source revision and dependency locks.
+4. The guide checks service status again. Complete the [connection checks](#verify-the-wave-connection) before admitting traffic.
 
 An active installation is left intact. An interrupted first install offers `resume` with the original files. Any other unresolved installation state needs inspection before recovery. The guide never selects an upgrade or rollback. Use `sudo ./setup status --companion` to inspect the separate local agent without beginning enrollment.
 

@@ -1,4 +1,4 @@
-<!-- README.md|README.md|rev 6.0.3 -->
+<!-- README.md|README.md|rev 6.0.4 -->
 # NetBranch 6.0.0
 
 **NetBranch is an independently maintained fork of [NetBird](https://github.com/netbirdio/netbird).**
@@ -290,7 +290,7 @@ git rev-parse HEAD
 ./setup
 ```
 
-Choose `central` for the coordinator, `join` for a workstation or server, or `companion` for an agent on a coordinator. Use `status` to inspect the primary installation. The [guide](installers/native/netbranch-install/README.md#guided-installation) offers to build a missing installer, checks the existing installation, suggests a private recipe and asks for missing inputs. Review the plan. Type `install` to activate or press Enter at the confirmation to leave the recipe ready for later. Type `?` at a guide prompt for help.
+Choose `central` for the coordinator, `join` for a workstation or server, or `companion` for an agent on a coordinator. Use `status` to inspect the primary installation. The [guide](installers/native/netbranch-install/README.md#guided-installation) offers to build a missing installer, checks the existing installation, suggests a private recipe and asks for missing inputs. Review the plan. Type `install` to build and activate, or press Enter to leave the recipe ready for later. For a reviewed staged build, type `release`, enter its directory, then confirm with `install`. Type `?` at a guide prompt for help.
 
 **For scripted deployment**, build once as the ordinary user.
 Choose the central host or endpoint recipe on each machine. On the first

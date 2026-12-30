@@ -1,4 +1,4 @@
-# guide_test.py|tests/installers/guide_test.py|rev 1.0.0
+# guide_test.py|tests/installers/guide_test.py|rev 1.1.0
 """Drive a copied guide in a guest PTY without running real sudo, APT or services."""
 import errno
 import os
@@ -131,6 +131,18 @@ esac
         self.assertEqual(self.history, ['status --companion --json', 'prepare join /root/local-peer.toml',
                                         'install /root/local-peer.toml --companion', 'status --companion --json'])
 
+    def test_reviewed_release_requires_install(self):
+        release = '/netbranch-build/releases/d07191af-37d9-482b-8535-27b19f94b020'
+        answers = f'central\n\nrelease\n?\n/tmp/release\n{release}/..\n{release}\n'
+        text = self.invoke(answers + '\n')
+        self.assertEqual(text.count('Expected /netbranch-build/releases/<uuid>'), 2)
+        self.assertEqual(self.history, ['status --json', 'prepare central /root/central.toml'])
+        self.invoke(answers + 'install\n')
+        self.assertEqual(self.history[-2:], [f'install /root/central.toml {release}', 'status --json'])
+        self.invoke(f'companion\n\nrelease\n{release}\ninstall\n')
+        self.assertEqual(self.history[-2:], [f'install /root/local-peer.toml {release} --companion',
+                                             'status --companion --json'])
+
     def test_invalid_path_and_wrong_confirmation(self):
         text = self.invoke('bad\njoin\nrelative.toml\n/root/../x.toml\n/root/bad;cmd.toml\n/root/site.toml\nyes\n')
         self.assertEqual(text.count('Use a canonical absolute .toml path.'), 3)
@@ -138,6 +150,8 @@ esac
 
     def test_resume_uses_original_files(self):
         self.states.write_text('commissioning-interrupted\nservices-active\n')
+        self.invoke('central\n\nrelease\n')
+        self.assertEqual(self.history, ['status --json'])
         self.invoke('central\n\ninstall\n')
         self.assertEqual(self.history, ['status --json'])
         self.invoke('central\n/root/original.toml\nresume\n')

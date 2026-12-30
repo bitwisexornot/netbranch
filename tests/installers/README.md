@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.3.1 -->
+<!-- README.md|tests/installers/README.md|rev 5.3.2 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
@@ -13,7 +13,11 @@ a guest-local directory. From its root, run the unprivileged test suite.
 /usr/bin/python3 -IB tests/installers/source_test.py -v
 ```
 
-Add `--native` to this command and to `configure_test.py` below to select the
+The guide test uses a pseudo-terminal with stand-ins for sudo and the installer.
+It checks source and reviewed-release activation, confirmation, status and
+recovery. It makes no changes to the actual installation.
+
+Add `--native` to `source_test.py` and to `configure_test.py` below to select the
 [compiled C++20 installer](../../installers/native/netbranch-install/README.md)
 in the checkout. The same assertions cover both clients.
 
