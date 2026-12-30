@@ -1,16 +1,18 @@
-// dns_linux_test.go|client/internal/meshagent/v6/dns_linux_test.go|rev 6.0.1
+// dns_linux_test.go|client/internal/meshagent/v6/dns_linux_test.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
 
 import (
 	"context"
+	"syscall"
 	"testing"
 	"time"
 
 	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
 	"github.com/miekg/dns"
 	"github.com/vishvananda/netlink"
+	"golang.org/x/sys/unix"
 )
 
 func dnsLease() *wire.Lease {
@@ -71,6 +73,20 @@ func exerciseDNS(t *testing.T, c config) {
 		t.Fatal("resolver startup", err)
 	}
 	defer d.close()
+	for _, socket := range []any{d.udp.PacketConn, d.tcp.Listener} {
+		raw, err := socket.(syscall.Conn).SyscallConn()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var name string
+		var bindErr error
+		err = raw.Control(func(fd uintptr) {
+			name, bindErr = unix.GetsockoptString(int(fd), unix.SOL_SOCKET, unix.SO_BINDTODEVICE)
+		})
+		if err != nil || bindErr != nil || name != dnsInterface {
+			t.Fatal("resolver must receive only on the private dummy interface", name, err, bindErr)
+		}
+	}
 	if err := d.publish(dnsLease()); err != nil {
 		t.Fatal(err)
 	}

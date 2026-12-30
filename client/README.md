@@ -1,4 +1,4 @@
-<!-- README.md|client/README.md|rev 6.0.0 -->
+<!-- README.md|client/README.md|rev 6.0.2 -->
 # Endpoint software
 
 The [Linux v6 agent](internal/meshagent/v6/README.md) joins an Ubuntu
@@ -75,7 +75,7 @@ Check an approved service in both directions after a join or policy change.
 | `path=ice4` | Signal and ICE negotiated an IPv4 path using local or STUN-mapped candidates. |
 | `path=relay` | The Relay WebSocket transported encrypted WireGuard packets. |
 | No peer route | Check enrollment, the latest map, reachability policy and reported overlaps. |
-| A missing private name | Check the applied map and resolver routing for `nb.<coordinator-host>` to the loopback-restricted resolver at `100.127.255.254`. |
+| A missing private name | Check the applied map and resolver routing for `nb.<coordinator-host>` to `100.127.255.254` on the local `nb6peer-dns` dummy interface. |
 
 See [transport and DNS](internal/meshagent/v6/TRANSPORT.md) for path
 selection, split DNS and recovery. The WAVE site's numbered service names

@@ -1,4 +1,4 @@
-<!-- TRANSPORT.md|client/internal/meshagent/v6/TRANSPORT.md|rev 6.0.1 -->
+<!-- TRANSPORT.md|client/internal/meshagent/v6/TRANSPORT.md|rev 6.0.2 -->
 
 # IPv4 peer connectivity
 
@@ -64,7 +64,7 @@ path. The service origin stays constant during a change of writer.
 
 The local resolver owns `100.127.255.254/32` on the IPv4-only dummy link
 `nb6peer-dns`. The address is reserved outside the allocatable peer range.
-Its TCP and UDP listeners are restricted to loopback. The only positive
+Its TCP and UDP listeners bind only to this local dummy interface. The only positive
 answers are A records for peers in the current authenticated map, including
 the local device. A zero TTL limits stale names after a policy change.
 

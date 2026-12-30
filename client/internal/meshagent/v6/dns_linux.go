@@ -1,4 +1,4 @@
-// dns_linux.go|client/internal/meshagent/v6/dns_linux.go|rev 6.0.1
+// dns_linux.go|client/internal/meshagent/v6/dns_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -130,10 +130,14 @@ func (c config) startDNS(ctx context.Context, cancel context.CancelFunc) (*peerD
 	if netlink.AddrAdd(l, &netlink.Addr{IPNet: hostNet(dnsAddress)}) != nil || netlink.LinkSetUp(l) != nil {
 		return nil, errDNS
 	}
-	// Local-only, even when another interface is forwarding a numbered LAN.
+	// Bind only to the owned dummy interface. Linux reports this incoming
+	// device for locally delivered packets to its /32 even when route lookup
+	// shows "dev lo". The dummy has no external link or forwarding peer.
 	lc := net.ListenConfig{Control: func(_, _ string, fd syscall.RawConn) error {
 		var bind error
-		if err := fd.Control(func(f uintptr) { bind = unix.SetsockoptString(int(f), unix.SOL_SOCKET, unix.SO_BINDTODEVICE, "lo") }); err != nil {
+		if err := fd.Control(func(f uintptr) {
+			bind = unix.SetsockoptString(int(f), unix.SOL_SOCKET, unix.SO_BINDTODEVICE, dnsInterface)
+		}); err != nil {
 			return err
 		}
 		return bind
