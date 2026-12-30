@@ -204,6 +204,13 @@ func (a *attendant) execute(caller *unix.Ucred, command string) localStatus {
 		if !a.c.localEndpoint() {
 			return failure(errConfig)
 		}
+		link, err := a.c.link()
+		if err != nil {
+			return failure(err)
+		}
+		if _, err := a.c.checkRoutes(link); err != nil {
+			return failure(err)
+		}
 		return localStatus{State: "ready"}
 	}
 	c, e := userConfig(a.c, caller.Uid, watch.ID())

@@ -18,6 +18,7 @@ import (
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
 	"github.com/vishvananda/netlink"
+	"golang.org/x/sys/unix"
 	"golang.zx2c4.com/wireguard/wgctrl"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
@@ -378,11 +379,17 @@ func (c config) apply(s *state, l *wire.Lease) error {
 }
 
 func (c config) checkRoutes(link netlink.Link) ([]netlink.Route, error) {
-	routes, err := netlink.RouteList(nil, netlink.FAMILY_V4)
+	// A VPN can install explicit routes outside the main table. Inspect the
+	// complete IPv4 inventory, but reconcile only our own main-table routes.
+	all, err := netlink.RouteListFiltered(netlink.FAMILY_V4, &netlink.Route{Table: unix.RT_TABLE_UNSPEC}, netlink.RT_FILTER_TABLE)
 	if err != nil {
 		return nil, fmt.Errorf("%w (IPv4 inventory)", errDevice)
 	}
-	for _, r := range routes {
+	routes := make([]netlink.Route, 0, len(all))
+	for _, r := range all {
+		if r.Table == unix.RT_TABLE_MAIN {
+			routes = append(routes, r)
+		}
 		if link != nil && r.LinkIndex == link.Attrs().Index || r.Dst == nil || c.dns != nil && r.LinkIndex == c.dns.link.Attrs().Index && r.Dst.String() == dnsAddress+"/32" {
 			continue
 		}
@@ -396,7 +403,7 @@ func (c config) checkRoutes(link netlink.Link) ([]netlink.Route, error) {
 			if other, e := netlink.LinkByIndex(r.LinkIndex); e == nil {
 				name = other.Attrs().Name
 			}
-			return nil, fmt.Errorf("Private conflicts with IPv4 route %s on %s", r.Dst, name)
+			return nil, fmt.Errorf("Private conflicts with IPv4 route %s on %s (table %d)", r.Dst, name, r.Table)
 		}
 	}
 	return routes, nil
