@@ -1,4 +1,4 @@
-<!-- README.md|client/internal/meshagent/v6/README.md|rev 6.0.1 -->
+<!-- README.md|client/internal/meshagent/v6/README.md|rev 6.0.2 -->
 # NetBranch 6.0 Linux agent
 
 This client joins the [NetBranch v6 coordinator](../../../../management/server/mesh/v6/)
@@ -66,7 +66,14 @@ and the list of installed site prefixes. Never use the JSON output as an
 application credential.
 
 Run `netbranch down` to stop the connection locally. Run `netbranch logout`
-to retire the registration and queue WAVE grant withdrawal. A lock, sleep
+to retire a pending or approved registration. The agent first withdraws
+local access, then asks Management to invalidate the admission and queue
+any WAVE grant withdrawal. Only `retired` confirms completion. Retry
+`netbranch logout` if connectivity interrupted the request. The agent
+keeps the management pin and replaces the local enrollment key before
+accepting a new approval.
+
+A lock, sleep
 request, seat switch, logout or loss of the logind monitor withdraws the
 local link. After unlocking use `netbranch up` again. A new login session
 requires a new approval. Commands from SSH and other local sessions cannot

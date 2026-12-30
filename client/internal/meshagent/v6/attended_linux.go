@@ -1,4 +1,4 @@
-// attended_linux.go|client/internal/meshagent/v6/attended_linux.go|rev 6.0.1
+// attended_linux.go|client/internal/meshagent/v6/attended_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -150,6 +150,29 @@ func (a *attendant) status(f *foreground) localStatus {
 	return r
 }
 
+// handleForeground runs under a.mu after checking the caller's ownership.
+// A disconnect ends at local withdrawal. Logout must also retire any pending
+// or approved enrollment, even when the caller has already disconnected.
+func (a *attendant) handleForeground(command string) (localStatus, bool) {
+	switch command {
+	case "status":
+		return a.status(a.current), true
+	case "down", "logout":
+		if a.current != nil {
+			a.current.stop()
+			a.current = nil
+		}
+		if command == "down" {
+			return localStatus{State: "down"}, true
+		}
+	default:
+		if a.current != nil {
+			return a.status(a.current), true
+		}
+	}
+	return localStatus{}, false
+}
+
 func (a *attendant) execute(caller *unix.Ucred, command string) localStatus {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -180,20 +203,8 @@ func (a *attendant) execute(caller *unix.Ucred, command string) localStatus {
 	if f != nil && !f.watch.Owns(caller.Uid, caller.Pid) {
 		return failure(errSession)
 	}
-	if command == "status" {
-		return a.status(f)
-	}
-	if command == "down" || command == "logout" {
-		if f != nil {
-			f.stop()
-			a.current = nil
-		}
-		if command == "down" {
-			return localStatus{State: "down"}
-		}
-	}
-	if f != nil {
-		return a.status(f)
+	if result, handled := a.handleForeground(command); handled {
+		return result
 	}
 	watch, e := meshagent.WatchLocalSession(a.ctx, caller.Uid, caller.Pid)
 	if e != nil {

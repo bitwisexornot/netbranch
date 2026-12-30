@@ -1,4 +1,4 @@
-// control_linux.go|client/internal/meshagent/v6/control_linux.go|rev 6.0.1
+// control_linux.go|client/internal/meshagent/v6/control_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -136,6 +136,11 @@ func LocalCommand(args []string, out io.Writer) error {
 	r, e := request(args[0])
 	if e != nil {
 		return e
+	}
+	// An older daemon can acknowledge local withdrawal without having
+	// retired the enrollment. Never present that as a successful logout.
+	if args[0] == "logout" && r.State != "retired" {
+		return errors.New("enrollment retirement was not confirmed, retry netbranch logout")
 	}
 	if args[0] == "up" {
 		until := time.Now().Add(25 * time.Second)
