@@ -1,5 +1,7 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.3 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.5 -->
 # NetBranch C++20 source installer
+
+Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
 26.04 amd64 with systemd. The installer reads typed settings from TOML,
@@ -23,6 +25,8 @@ independently.
 before installing. `migrate --plan` inventories the old network and reports
 conflicts. `migrate --apply` stages new inputs for a clean v6 deployment.
 Legacy services continue separately with their own schema and grants.
+
+The optional [browser shortcuts](../../../examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
 
 ## Guided installation
 

@@ -1,5 +1,7 @@
-<!-- README.md|installers/README.md|rev 6.1.2 -->
+<!-- README.md|installers/README.md|rev 6.1.3 -->
 # NetBranch installation
+
+Start with the [setup runbook](../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
 
 ## Source installer preview on Ubuntu 26.04 amd64
 

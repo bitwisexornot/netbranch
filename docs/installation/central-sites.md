@@ -1,4 +1,4 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.1 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.2 -->
 # Central site installation contract
 
 Run the [native source installer](../../installers/native/netbranch-install/README.md)
@@ -10,6 +10,8 @@ Verify [WAVE sign-in](../../installers/native/netbranch-install/README.md#verify
 before commissioning peers.
 
 The installer stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
+
+The optional [browser shortcuts](../../examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
 
 ## Addressing
 

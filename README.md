@@ -1,5 +1,7 @@
-<!-- README.md|README.md|rev 6.0.4 -->
+<!-- README.md|README.md|rev 6.0.6 -->
 # NetBranch 6.0.0
+
+Start with the [setup runbook](SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
 
 **NetBranch is an independently maintained fork of [NetBird](https://github.com/netbirdio/netbird).**
 It started from [NetBird v0.85.1](docs/governance/licenses-v0.85.1.md).
@@ -332,6 +334,8 @@ creates dedicated service accounts and validates the staged runtime
 before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
 System packages supply prerequisites. No prebuilt NetBranch installer
 package is needed.
+
+The optional [browser shortcuts](examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
 
 Check the receipt separately when diagnosing deployment. A local readiness
 response verifies the registered network and writer. Complete

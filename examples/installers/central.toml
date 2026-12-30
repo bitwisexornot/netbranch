@@ -1,57 +1,98 @@
-# central.toml|examples/installers/central.toml|rev 4.0.0
-# Copy to /root/central.toml with mode 0600. Replace all example names.
-# Use sudo ./installers/install plan --config /root/central.toml first.
-schema = 1                  # Version of the installer inputs, independent of the product.
-role = "central"            # Build Management, Signal and Relay on this machine.
-site = 0                    # 0 means central A at 172.16.0.254. 1 means B at 172.16.1.254.
-public_url = "https://connect.example.org" # Lowercase DNS HTTPS origin. No slash or path.
-issuer = "https://login.example.org"       # Optional cross-check against the origin in wave.link.
-pairing_file = "/root/wave.link"           # One-use WAV1 text from the issuing administrator.
-network = "100.64.0.0/10"   # Shared overlay. Distinct from the 172.16.<site>.0/24 LANs.
-all_to_all = true           # Enrolled peers may contact each other. No implicit LAN export.
+# central.toml|examples/installers/central.toml|rev 4.1.0
+# Store outside the checkout in a root-owned 0700 directory, file mode 0600.
+# Replace all example values. See SETUP_RUNBOOK.md before activation.
+# Automatic. Keep integer 1 for the current installer format.
+schema = 1
 
-# Fetch Ubuntu dependencies with APT or set offline on a preprovisioned host.
+# Required in a saved recipe. Keep this role. The guide supplies it for a new file.
+role = "central"
+
+# Optional. Choose 0 for the first central site (default) or 1 for its standby. Use a shared database and identity for both.
+site = 0
+
+# Required. Enter the registered coordinator HTTPS origin in lowercase without a path, slash, port or entry alias.
+public_url = "https://connect.example.org"
+
+# Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check.
+issuer = "https://login.example.org"
+
+# Required for central registration. Point to the private WAV1 file or paste its one-use value at the hidden prompt.
+pairing_file = "/root/wave.link"
+
+# Automatic. Keep 100.64.0.0/10. Check local and carrier routes for overlap before installation.
+network = "100.64.0.0/10"
+
+# Optional. True permits communication between enrolled peers by default. Choose false for an isolated start.
+all_to_all = true
+
+# Optional. Use "apt" for package provisioning or "offline" with all prerequisites and a local Go proxy.
 dependencies = "apt"
-go_bin = "/usr/local/go/bin/go" # Pinned Go 1.26.10 or 1.26.12. Build as nb-build.
-source_cache = ""           # Optional absolute Go file proxy root. Sets offline automatically.
 
-# The Caddy renderer consumes these fields. A running external ingress can own HTTPS instead.
-https_mode = "auto"         # auto for the managed listener, existing for an external proxy.
-# Optional absolute path to caddy-2.11.9.zip. The installer verifies the source digest.
-# Empty uses third_party/caddy first and then wget in online mode.
+# Automatic default. Change only to an absolute path to Go 1.26.10 or 1.26.12 executable by nb-build.
+go_bin = "/usr/local/go/bin/go"
+
+# Required for offline mode. An absolute Go file proxy root selects offline automatically. Otherwise leave blank.
+source_cache = ""
+
+# Optional. Choose "auto" for managed HTTPS or "existing" for a separately managed ingress.
+https_mode = "auto"
+
+# Optional in auto mode. Specify the verified Caddy 2.11.9 source ZIP or leave blank for the pinned cache and online fallback.
 caddy_source_zip = ""
-email = "ops@example.org"   # Account contact for automatic ZeroSSL certificate renewal.
-# Replace this synthetic ID with the ZeroSSL ACME external account binding ID.
-# Required only for managed HTTPS. Do not enter the dashboard login password.
+
+# Required in auto mode. Enter the monitored address for ZeroSSL ACME notices. Omit for existing ingress.
+email = "ops@example.org"
+
+# Required in auto mode. Replace the sample with the ZeroSSL ACME external account binding ID.
 zerossl_eab_kid = "example-eab-id"
-# Paste the matching MAC key exactly as supplied from the ZeroSSL ACME credentials page.
-# The sample is accepted for rendering only. Keep the actual recipe mode 0600.
+
+# Required in auto mode. Use the matching MAC key as issued. Prefer the hidden prompt and keep the recipe private.
 zerossl_eab_hmac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
-# Both central nodes point to the same PostgreSQL writer endpoint.
-dns_enabled = true          # Include central authoritative DNS configuration in this deployment.
-dns_site_count = 255        # Site numbers 0 through 254. Values 0 and 1 are reserved for central.
-pg_host = "pg-writer.internal"  # Stable writer name on the database certificate.
-pg_port = 5432              # TCP port for the writable PostgreSQL primary.
-pg_database = "netbranch_dns" # PowerDNS database, separate from Management and Events.
-pg_user = "netbranch_dns"   # Restricted gpgsql service identity.
-pg_password = ""            # Supply the shared DNS database credential for an existing writer.
-pg_ca = "/etc/ssl/certs/ca-certificates.crt" # Trusted CA file on this host.
+# Optional. True provisions authoritative PowerDNS. Set false if another service owns DNS.
+dns_enabled = true
 
-# Management and verified endpoint settings
-# Separate PostgreSQL database for the coordinator. Host, port and CA are shared with DNS.
+# Optional. Count 2–255 sites including the central pair. The default 255 permits branch numbers 2–254.
+dns_site_count = 255
+
+# Required. Set the writable PostgreSQL hostname from its TLS certificate, even with DNS disabled.
+pg_host = "pg-writer.internal"
+
+# Optional. Set the shared PostgreSQL TCP port from 1 to 65535. Default 5432.
+pg_port = 5432
+
+# Required for PowerDNS. Use a dedicated database separate from mesh_database.
+pg_database = "netbranch_dns"
+
+# Required for PowerDNS. Enter the restricted gpgsql service login for pg_database.
+pg_user = "netbranch_dns"
+
+# Required for PowerDNS. Enter the password for pg_user privately or use the hidden prompt.
+pg_password = ""
+
+# Required. Give an absolute PEM trust bundle path for the writer. Keep the default for a system-trusted issuer.
+pg_ca = "/etc/ssl/certs/ca-certificates.crt"
+
+# Required. Use the same coordinator database on A and B. Keep it separate from the DNS database.
 mesh_database = "netbranch_mesh"
-# Restricted SQL login inheriting mesh_v6_runtime. Never use the owner login here.
+
+# Required. Use the restricted PostgreSQL login with mesh_v6_runtime membership, never the migration owner.
 mesh_user = "netbranch_mesh"
-# Password for this coordinator login. Enter it directly, without encoding.
+
+# Required. Enter the password for mesh_user privately or use the hidden prompt.
 mesh_password = ""
-# Optional schema owner for initial migration. Leave both owner entries empty on a provisioned writer.
+
+# Optional pair. Supply a separate schema migration login only for migration. Leave both owner fields blank otherwise.
 mesh_owner = ""
-# Migration password. Used only during setup, excluded from service configuration.
+
+# Required with mesh_owner. Supply that login’s password. This stays out of the deployed runtime profile.
 mesh_owner_password = ""
-# Optional IPv4 of the writer when internal DNS is unavailable. TLS still verifies pg_host.
+
+# Optional. Enter the writer IPv4 address if DNS is unavailable. TLS still checks pg_host.
 pg_hostaddr = ""
-# Optional PEM trust bundle for a private issuer. Leave blank for system trust.
+
+# Optional. Enter the absolute path to the issuer CA bundle or leave blank to use system trust.
 issuer_ca_file = ""
-# Site B only. Protected copy of A’s mesh key directory, including transport.pem, wrapping.key and management.key.
+
+# Required on B only. Use an absolute protected directory containing A’s transport.pem, wrapping.key and management.key. Leave blank on A.
 ha_seed_directory = ""

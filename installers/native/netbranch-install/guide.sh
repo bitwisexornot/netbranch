@@ -1,4 +1,4 @@
-# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.1.0
+# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.2.1
 # Sourced by the checkout's setup entry point. The native installer owns
 # all privileged operations, protected file reads and credential prompts.
 
@@ -36,6 +36,8 @@ try:
     if any(not re.fullmatch(r"[a-zA-Z0-9_.@-]+", name) or type(active) is not bool
            for name, active in units.items()):
         raise ValueError
+    if state == "services-active" and (not units or not all(units.values())):
+        raise ValueError
 except (KeyError, TypeError, ValueError):
     sys.exit("Invalid status response. Rebuild the installer from the reviewed revision.")
 labels = {"no-source-receipt": "No source installation recorded",
@@ -51,21 +53,23 @@ print(state)' <<<"$result")
 }
 
 netbranch_guide() {
-    local REPLY role path receipt confirm action rc
+    local REPLY role path receipt confirm action rc status_command='sudo ./setup status'
     local -a scope=() release=()
     printf '%s\n' 'NetBranch guided setup' \
         '1) central     Coordinator with WAVE sign-in' \
         '2) join        Workstation, server or gateway' \
         '3) companion   Local agent on an installed coordinator' \
         '4) status      Inspect the primary installation' \
-        'Use help or ? at guide prompts, q or quit to stop.'
+        'Use help or ? at guide prompts, q or quit to stop.' \
+        'See SETUP_RUNBOOK.md for prerequisites and recovery.' \
+        'For an optional browser link on a separate gateway, run ./setup entry --help.'
     while :; do
         netbranch_prompt 'Task [1-4 or name]' \
             'Central needs an approved WAVE link and PostgreSQL writer. Join uses a coordinator URL or invitation. Companion uses a separate join recipe. Status reads the primary receipt.'
         case "$REPLY" in
             1|central) role=central; path=/root/central.toml; break ;;
             2|join) role=join; path=/root/join.toml; break ;;
-            3|companion) role=join; path=/root/local-peer.toml; scope=(--companion); break ;;
+            3|companion) role=join; path=/root/local-peer.toml; scope=(--companion); status_command+=' --companion'; break ;;
             4|status) role=status; break ;;
             *) echo 'Choose central, join, companion or status.' ;;
         esac
@@ -87,9 +91,19 @@ netbranch_guide() {
         done
     fi
 
-    echo 'Checking installation status.'
+    if [[ $role == status ]]; then
+        echo 'Checking installation status.'
+        netbranch_receipt
+        case "$receipt" in
+            no-source-receipt) echo 'Run ./setup and choose central or join to begin.' ;;
+            commissioning-interrupted) echo 'Run ./setup again and choose the original task and recipe to resume.' ;;
+            services-active) echo 'Use sudo ./setup status --json for the revision and individual units.' ;;
+            *) echo 'Inspect the reported units with sudo journalctl -u UNIT before recovery.' ;;
+        esac
+        return 0
+    fi
+    echo 'Step 1 of 4. Checking installation status.'
     netbranch_receipt "${scope[@]}"
-    if [[ $role == status ]]; then return 0; fi
     case "$receipt" in
         no-source-receipt) action=install; confirm=install ;;
         commissioning-interrupted)
@@ -99,6 +113,19 @@ netbranch_guide() {
         *) echo 'Check the existing receipt and service logs before recovery. No changes made.' >&2; exit 1 ;;
     esac
 
+    if [[ $action == install ]]; then
+        echo 'Step 2 of 4. Press Enter for the suggested recipe or enter a private absolute path.'
+        if [[ $role == central ]]; then
+            echo 'Have the approved coordinator HTTPS origin, WAVE link (WAV1) and PostgreSQL writer settings ready.'
+        else
+            echo 'Use the registered coordinator HTTPS origin for a workstation.'
+            echo 'For a server, leave the origin blank and provide its one-use invitation (NBI1).'
+            echo 'Keep gateway site -1 unless this server has an approved site invitation.'
+        fi
+        echo 'Keep secrets in root-only files or enter them at the hidden prompts. The installer asks only for missing inputs.'
+    else
+        echo 'Step 2 of 4. Select the unchanged original recipe to recover the interrupted installation.'
+    fi
     while :; do
         netbranch_prompt "Recipe [$path]" \
             'Press Enter for the displayed path or enter an absolute .toml path in a private root-owned directory. Keep enrollment inputs beside it.'
@@ -121,6 +148,14 @@ netbranch_guide() {
     fi
     printf 'Selected %s%s with %s.\n' "$role" "${scope[*]:+ (companion)}" "$path"
     if [[ $action == install ]]; then
+        echo 'Check the role, destination, ports and runtime packages. Enter stops here and keeps the recipe.'
+        echo 'The plan includes local build tools. A matching release skips NetBranch compilation, so missing Go and GCC can be expected.'
+        if [[ $role == central ]]; then
+            echo 'Managed HTTPS still builds Caddy locally and needs the compiler tools even with a staged release.'
+        fi
+        if (( ${#scope[@]} )); then
+            echo 'The plan may show the primary installation. This agent has its own receipt.'
+        fi
         echo 'To use an existing reviewed build, type release first. Otherwise install builds from source.'
     fi
     netbranch_prompt "Type $confirm to activate [stop]" \
@@ -135,27 +170,43 @@ netbranch_guide() {
             fi
             echo 'Expected /netbranch-build/releases/<uuid>. Use q to stop.'
         done
-        printf 'Selected reviewed release %s. Check its manifest before activation.\n' "${release[0]}"
+        printf 'Check %s/metadata/manifest.json for this role and Git revision.\n' "${release[0]}"
+        echo 'The target still needs a clean matching checkout and runtime packages.'
         netbranch_prompt 'Type install to activate [stop]' \
             'Type install to deploy the selected release and start services. Enter stops and keeps the recipe.'
     fi
     if [[ $REPLY != "$confirm" ]]; then
         echo 'Stopped before activation. Keep the recipe and its private inputs.'
+        printf 'When ready, run sudo ./setup %s' "$action"
+        printf ' %q' "$path" "${release[@]}" "${scope[@]}"
+        printf '\n'
         return 0
+    fi
+    if [[ $action == resume-install ]]; then
+        echo 'Step 3 of 4. Verifying the original installation and resuming activation.'
+    elif (( ${#release[@]} )); then
+        echo 'Step 3 of 4. Verifying the staged release, deploying it and starting services.'
+    else
+        echo 'Step 3 of 4. Checking dependencies, building from source and starting services. This can take several minutes.'
     fi
     sudo -- "$installer" "$action" "$path" "${release[@]}" "${scope[@]}" || {
         rc=$?
-        echo 'Activation stopped. Keep the recipe and enrollment inputs. Check status before retrying.' >&2
+        echo 'Activation stopped. Keep the recipe and enrollment inputs.' >&2
+        printf 'Run %s before retrying. For interrupted commissioning choose the same task in ./setup.\n' "$status_command" >&2
         return "$rc"
     }
+    printf 'Step 4 of 4. Verifying services with %s.\n' "$status_command"
     netbranch_receipt "${scope[@]}"
     if [[ $receipt != services-active ]]; then
         echo 'Services are not active. Check the receipt and service logs.' >&2
         exit 1
     fi
     if [[ $role == central ]]; then
-        echo 'Verify public HTTPS and sign in to Site Manager through WAVE. Check the expected organization.'
+        echo 'Open the registered Site Manager address and choose View inventory only.'
+        echo 'Sign in through WAVE and verify the expected organization before admitting peers.'
     else
-        echo 'On a workstation run netbranch up as the local user and confirm the code in WAVE. For a machine, verify its lease and approved routes.'
+        echo 'On a workstation run netbranch up as the local user. Confirm the code in WAVE, then run netbranch status --json.'
+        echo 'For a machine, check the lease and approved routes. Test connectivity to another authorized peer.'
+        echo '  sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml'
     fi
 }

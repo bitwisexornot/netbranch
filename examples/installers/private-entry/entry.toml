@@ -1,0 +1,25 @@
+# entry.toml|examples/installers/private-entry/entry.toml|rev 1.0.0
+# Required. Match the registered Site Manager origin exactly. Never enter the shortcut or issuer here.
+site_manager = "https://connect.example.org"
+
+# Required. This link serves only the private LAN.
+[private]
+# Required. Set a single lowercase label under .lan. The private certificate must cover this name.
+hostname = "nb-auth.lan"
+
+# Required. Use the assigned private gateway IPv4 on the client /24. It must have TCP 443 available.
+ip = "172.16.2.254"
+
+# Optional. Omit this entire table for private-only operation. Access starts closed.
+[public]
+# Required if [public] is present. Use a distinct DNS name on the public certificate and publish its A record separately.
+hostname = "access.example.org"
+
+# Required if [public] is present. Replace this test address with the IPv4 assigned to the receiving interface.
+ip = "192.0.2.13"
+
+# Required if [public] is present. Enter the local receiving interface name as shown by ip link.
+interface = "lab0"
+
+# Optional. Choose an unused TCP port from 1024 to 65535. Default 9443. Open explicitly with sudo ./setup entry open.
+port = 9443

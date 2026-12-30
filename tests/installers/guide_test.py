@@ -1,4 +1,4 @@
-# guide_test.py|tests/installers/guide_test.py|rev 1.1.0
+# guide_test.py|tests/installers/guide_test.py|rev 1.2.1
 """Drive a copied guide in a guest PTY without running real sudo, APT or services."""
 import errno
 import os
@@ -38,6 +38,13 @@ class Guide(unittest.TestCase):
         self.states.write_text('no-source-receipt\nservices-active\n')
         shutil.copy2(ROOT / 'setup', self.home / 'setup')
         shutil.copy2(ROOT / NATIVE / 'guide.sh', self.native)
+        (self.native.parent / 'browser_entry.py').write_text("""
+import sys
+from pathlib import Path
+Path('calls').write_text('entry ' + ' '.join(sys.argv[1:]))
+print('Entry helper')
+sys.exit(11 if Path('fail-entry').exists() else 0)
+""")
         (self.bin / 'dirname').symlink_to('/usr/bin/dirname')
         script(self.bin / 'sudo', '[[ $1 == -- ]]\nshift\nexec "$@"\n')
         script(self.native / 'bootstrap.sh', """
@@ -59,6 +66,7 @@ case "$1" in
             services-active) units='{"netbranch-mesh":true}' ;;
             service-stopped) units='{"netbranch-mesh":false,"netbranch-relay":true}' ;;
         esac
+        if [[ -e inconsistent ]]; then units='{"netbranch-mesh":false}'; fi
         printf '{"state":"%s","units":%s}\n' "$state" "$units" ;;
     prepare) echo 'planned'; [[ ! -e fail-prepare ]] || exit 7 ;;
     install|resume-install) [[ ! -e fail-install ]] || exit 8 ;;
@@ -118,6 +126,54 @@ esac
                 os.killpg(pid, signal.SIGKILL)
                 os.waitpid(pid, 0)
 
+    def test_help_before_and_after_build(self):
+        full = self.invoke('', args=('--help',))
+        self.assertIn('Native help', full)
+        self.assertEqual(self.history, ['--help'])
+        self.program.unlink()
+        text = self.invoke('', args=('--help',))
+        self.assertFalse(self.history)
+        for hint in ('SETUP_RUNBOOK.md', './setup guide', './setup build --offline',
+                     'sudo ./setup stage RECIPE', 'prepare central /root/central.toml',
+                     'prepare join /root/join.toml', 'install RECIPE [RELEASE]', 'status [--companion]',
+                     './setup entry --help', 'entry install', 'entry open', 'entry status', 'entry close'):
+            self.assertIn(hint, text)
+        self.assertIn('./setup build', self.invoke('', args=('status',), expected=1))
+        self.assertFalse(self.history)
+
+    def test_gateway_commands_do_not_need_native_build(self):
+        self.program.unlink()
+        for args, code in [(('entry', '--help'), 0), (('entry',), 2)]:
+            text = self.invoke('', args=args, expected=code)
+            self.assertFalse(self.history)
+            for hint in ('/etc/nb-auth/entry.toml', '9443', 'WAVE sign-in', 'separate Ubuntu gateway'):
+                self.assertIn(hint, text)
+        for action, progress in [('install', 'Unbound'), ('open', './setup entry close'),
+                                 ('status', 'temporary public entry'), ('close', 'saved address')]:
+            text = self.invoke('', args=('entry', action))
+            self.assertIn(progress, text)
+            self.assertIn('Entry helper', text)
+            self.assertEqual(self.history, ['entry ' + action])
+        (self.home / 'fail-entry').touch()
+        self.invoke('', args=('entry', 'open'), expected=11)
+        self.assertEqual(self.history, ['entry open'])
+
+    def test_progress_and_next_steps(self):
+        text = self.invoke('central\n\ninstall\n')
+        steps = [text.index(f'Step {i} of 4') for i in range(1, 5)]
+        self.assertEqual(sorted(steps), steps)
+        self.assertIn('WAVE link (WAV1)', text)
+        self.assertIn('SETUP_RUNBOOK.md', text)
+        self.assertIn('Managed HTTPS still builds Caddy locally', text)
+        self.assertIn('View inventory only', text)
+        text = self.invoke('companion\n\n\n')
+        self.assertIn('one-use invitation (NBI1)', text)
+        self.assertIn('This agent has its own receipt.', text)
+        self.assertNotIn('Managed HTTPS still builds Caddy locally', text)
+        self.assertIn('sudo ./setup install /root/local-peer.toml --companion', text)
+        self.assertNotIn('Step 3 of 4', text)
+        self.assertEqual(self.history, ['status --companion --json', 'prepare join /root/local-peer.toml'])
+
     def test_bare_setup_and_default_stop(self):
         text = self.invoke('?\n1\nhelp\n\n\n', args=())
         self.assertIn('PostgreSQL writer', text)
@@ -128,6 +184,8 @@ esac
     def test_companion_explicit_install(self):
         text = self.invoke('companion\n\n?\ninstall\n')
         self.assertIn('netbranch up', text)
+        self.assertIn('sudo ./setup status --companion', text)
+        self.assertIn('netbranch status --json', text)
         self.assertEqual(self.history, ['status --companion --json', 'prepare join /root/local-peer.toml',
                                         'install /root/local-peer.toml --companion', 'status --companion --json'])
 
@@ -136,6 +194,9 @@ esac
         answers = f'central\n\nrelease\n?\n/tmp/release\n{release}/..\n{release}\n'
         text = self.invoke(answers + '\n')
         self.assertEqual(text.count('Expected /netbranch-build/releases/<uuid>'), 2)
+        self.assertIn(f'sudo ./setup install /root/central.toml {release}', text)
+        self.assertIn('missing Go and GCC', text)
+        self.assertIn(f'{release}/metadata/manifest.json', text)
         self.assertEqual(self.history, ['status --json', 'prepare central /root/central.toml'])
         self.invoke(answers + 'install\n')
         self.assertEqual(self.history[-2:], [f'install /root/central.toml {release}', 'status --json'])
@@ -176,6 +237,10 @@ esac
     def test_invalid_status_stops_before_preparation(self):
         self.states.write_text('invalid state\n')
         self.assertIn('Invalid status response', self.invoke('join\n\ninstall\n', expected=1))
+        self.assertEqual(self.history, ['status --json'])
+        self.states.write_text('services-active\n')
+        (self.home / 'inconsistent').touch()
+        self.assertIn('Invalid status response', self.invoke('status\n', expected=1))
         self.assertEqual(self.history, ['status --json'])
 
     def test_missing_installer(self):

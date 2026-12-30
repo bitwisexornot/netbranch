@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.3.3 -->
+<!-- README.md|tests/installers/README.md|rev 5.3.4 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
@@ -9,6 +9,8 @@ In a disposable Ubuntu 26.04 amd64 QEMU guest, copy the source checkout to
 a guest-local directory. From its root, run the unprivileged test suite.
 
 ```bash
+/usr/bin/python3 -IB tests/installers/browser_entry_test.py -v
+/usr/bin/python3 -IB tests/installers/entry_firewall_test.py -v
 /usr/bin/python3 -IB tests/installers/guide_test.py -v
 /usr/bin/python3 -IB tests/installers/source_test.py -v
 ```

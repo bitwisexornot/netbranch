@@ -1,9 +1,13 @@
-<!-- README.md|examples/installers/README.md|rev 6.2.1 -->
+<!-- README.md|examples/installers/README.md|rev 6.2.3 -->
 # Source installer examples
+
+Start with the [setup runbook](../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
 
 Use this directory with [the source installer](../../installers/README.md).
 These are example origins, identities and inert fixture strings. Generate actual
 one-use enrollment values in the issuing service. Never commit populated files.
+
+Use [the optional browser entry](private-entry/README.md) after commissioning to add a LAN shortcut and an opt-in public HTTPS route on a separate gateway.
 
 | Start with | Intended operator | What determines the deployment |
 | --- | --- | --- |

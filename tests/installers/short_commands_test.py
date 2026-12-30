@@ -1,4 +1,4 @@
-# short_commands_test.py|tests/installers/short_commands_test.py|rev 1.0.0
+# short_commands_test.py|tests/installers/short_commands_test.py|rev 1.1.0
 """Exercise native short commands on a disposable Ubuntu guest without activating services."""
 import json
 import os
@@ -44,6 +44,18 @@ class ShortCommands(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr)
         return result.stdout
 
+    def assert_guidance(self, path):
+        lines = path.read_text().splitlines()
+        for i, line in enumerate(lines):
+            if '=' in line and not line.startswith(('#', '[')):
+                self.assertGreater(i, 0)
+                self.assertRegex(lines[i-1], r'^# (Required|Optional|Automatic)\b', line.split('=')[0])
+
+    def test_input_guidance(self):
+        for name in ('central', 'join', 'server', 'site-request', 'migration', 'private-entry/entry'):
+            with self.subTest(name=name):
+                self.assert_guidance(EXAMPLES / (name + '.toml'))
+
     def test_prepare_existing_central_and_render(self):
         self.central()
         plan = json.loads(self.execute('prepare', self.config, '--non-interactive', '--json'))
@@ -51,6 +63,7 @@ class ShortCommands(unittest.TestCase):
                          ('planned', 'central', 'https://login.example.org'))
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
         self.assertEqual(tomllib.loads(self.config.read_text())['issuer'], plan['issuer'])
+        self.assert_guidance(self.config)
         preview = self.root / 'preview'
         self.execute('render', self.config, preview)
         self.assertTrue((preview / 'etc/netbranch/central.toml').is_file())
@@ -60,6 +73,7 @@ class ShortCommands(unittest.TestCase):
         self.recipe('coordinator = "https://connect.example.org"\nendpoint = "192.0.2.10:51820"\n')
         plan = json.loads(self.execute('prepare', 'join', self.config, '--json'))
         self.assertEqual((plan['state'], plan['role']), ('planned', 'join'))
+        self.assert_guidance(self.config)
         original = self.config.read_bytes()
         self.assertEqual(tomllib.loads(original.decode())['role'], 'join')
         for args in [('plan', self.config), ('plan', '--config', self.config, '--non-interactive')]:
