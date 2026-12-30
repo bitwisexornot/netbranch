@@ -1,0 +1,6 @@
+# relay.toml|/etc/netbranch/relay.toml|rev 4.0.0
+schema = 1                            # Relay input format.
+websocket_listen = "127.0.0.1:33075"  # Public proxy forwards /relay to this port.
+public_url = "wss://connect.example.org/relay" # TLS WebSocket entry point.
+stun_listen = "0.0.0.0:3478"          # UDP, outside the HTTP proxy.
+public_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" # Example placeholder only. Generated from the Management key.

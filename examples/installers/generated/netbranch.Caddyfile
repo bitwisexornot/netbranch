@@ -1,0 +1,17 @@
+# netbranch.Caddyfile|/etc/caddy/netbranch.Caddyfile|rev 4.0.0
+{
+    admin 127.0.0.1:2029
+}
+connect.example.org {
+    tls {
+        issuer acme {
+            dir https://acme.zerossl.com/v2/DV90
+            email ops@example.org
+        }
+    }
+    bind 0.0.0.0
+    reverse_proxy /netbranch.v6.Management/* h2c://127.0.0.1:33073
+    reverse_proxy /signalexchange.SignalExchange/* h2c://127.0.0.1:33074
+    reverse_proxy /relay 127.0.0.1:33075
+    reverse_proxy 127.0.0.1:33080
+}

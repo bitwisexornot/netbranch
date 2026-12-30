@@ -1,0 +1,14 @@
+# central.toml|/etc/netbranch/central.toml|rev 4.0.0
+schema = 1                      # Management input version.
+public_url = "https://connect.example.org" # Browser and client entry point.
+issuer = "https://login.example.org"       # Decoded from the external authorization service link.
+site = 0                        # Central node A. Node B uses 1.
+network = "100.64.0.0/10"       # Shared overlay address space.
+all_to_all = true               # Permit direct traffic between enrolled peers by default.
+https_mode = "auto"             # Managed public ingress.
+email = "ops@example.org"       # ZeroSSL account contact.
+installation_id = "1ca99bd8-c9ef-477e-84bc-7beda1610338" # Generated locally.
+web_listen = "127.0.0.1:33080"  # Browser UI behind Caddy.
+grpc_listen = "127.0.0.1:33073" # Management RPC behind Caddy.
+pairing_file = "/etc/netbranch/secrets/mesh/wave.link" # First registration only.
+transport_key_file = "/etc/netbranch/secrets/mesh/transport.pem" # Ed25519 signing key for peer authentication.

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "revision": "1111111111111111111111111111111111111111",
+  "installation_id": "99be38ce-ade1-4e41-83bc-951e5876dcff",
+  "role": "join",
+  "state": "installed-inactive",
+  "files": [
+    {
+      "path": "etc/netbranch/agent.toml",
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o600",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  ],
+  "release": "c79e7512-a8a0-4d46-9544-c91f469ef741"
+}

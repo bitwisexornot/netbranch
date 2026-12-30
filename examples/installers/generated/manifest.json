@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "revision": "1111111111111111111111111111111111111111",
+  "tree": "2222222222222222222222222222222222222222",
+  "os": "ubuntu-26.04",
+  "architecture": "x86_64",
+  "compiler": "go1.26.10",
+  "role": "join",
+  "dependencies": {
+    "go.mod": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "go.sum": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "installers/native/sources.lock.json": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "files": [
+    {
+      "path": "usr/local/libexec/netbranch/netbranch-mesh-agent",
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o755",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ]
+}

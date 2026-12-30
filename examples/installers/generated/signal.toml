@@ -1,0 +1,5 @@
+# signal.toml|/etc/netbranch/signal.toml|rev 4.0.0
+schema = 1                      # Signal input format.
+public_url = "https://connect.example.org" # Same ingress as Management.
+grpc_listen = "127.0.0.1:33074" # Local RPC endpoint behind Caddy.
+public_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" # Example placeholder only. Generated from the Management key.
