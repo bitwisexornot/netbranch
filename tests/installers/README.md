@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.3.2 -->
+<!-- README.md|tests/installers/README.md|rev 5.3.3 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
@@ -78,7 +78,9 @@ a rendering test. It does not install legacy packages or redeem credentials.
 
 Use a disposable Ubuntu guest with systemd, iproute2, nftables, util-linux
 and an empty initial NetBranch installation. The package tests inspect
-dpkg and use mocked APT calls. The root fixture requires the lab marker
+dpkg and use mocked APT calls. They check that endpoint installation
+explicitly includes `dns-root-data` when APT recommendations are disabled
+and reports a missing trust anchor package offline. The root fixture requires the lab marker
 `/run/paired-lab` and separates both test endpoints into fresh network
 namespaces. It never installs its table in the guest's main namespace.
 

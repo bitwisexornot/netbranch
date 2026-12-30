@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.2 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.3 -->
 # NetBranch C++20 source installer
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
@@ -184,6 +184,11 @@ For a Linux endpoint, run the following on that machine.
 ```bash
 sudo ./setup prepare join /root/join.toml
 ```
+
+Check the [endpoint packages](../FIREWALL.md#prerequisites-by-phase) before
+an offline install. Include `dns-root-data` with `unbound`. If an earlier
+installation failed to load `/var/lib/unbound/root.key`, install the missing
+package and check the resolver configuration before restarting Unbound.
 
 The IPv4 endpoint defaults to the address used for the outbound route and
 UDP port 51820. Supply a stable local endpoint such as `192.0.2.50:51820`

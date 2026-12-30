@@ -1,4 +1,4 @@
-# packages_test.py|tests/installers/packages_test.py|rev 4.0.0
+# packages_test.py|tests/installers/packages_test.py|rev 4.0.1
 """Verify apt acquisition, service ownership and rollback without changing the host."""
 from pathlib import Path
 import subprocess
@@ -45,10 +45,25 @@ class Packages(unittest.TestCase):
         proxy = source.packages(dict(CENTRAL, https_mode='existing', dns_enabled=False))
         self.assertNotIn('wget', proxy['runtime'])
         self.assertEqual(proxy['powerdns'], [])
-        self.assertIn('wireguard-tools', source.packages(dict(role='join'))['runtime'])
-        self.assertIn('unbound', source.packages(dict(role='join'))['runtime'])
+        self.assertNotIn('dns-root-data', current['runtime'])
+        for invitation in ('', '/root/server.invite'):
+            runtime = source.packages(dict(role='join', invitation_file=invitation))['runtime']
+            self.assertTrue({'wireguard-tools', 'dns-root-data', 'unbound'} <= set(runtime))
         self.assertEqual(source.missing_packages(['coreutils', 'no-such-netbranch-package']),
                          ['no-such-netbranch-package'])
+
+    def test_join_provisions_root_data_without_recommends(self):
+        runtime = source.packages(dict(role='join'))['runtime']
+        with patch.object(source.subprocess, 'run') as run, patch.object(
+                source, 'missing_packages', side_effect=[['dns-root-data'], ['dns-root-data'], []]):
+            with self.assertRaisesRegex(ValueError, 'missing offline Ubuntu packages: dns-root-data'):
+                source.provision_packages(dict(dependencies='offline'), runtime)
+            run.assert_not_called()
+            source.provision_packages(dict(dependencies='apt'), runtime)
+            command = run.call_args.args[0]
+            self.assertIn('--no-install-recommends', command)
+            self.assertEqual(command[-1], 'dns-root-data')
+            self.assertNotIn('unbound', command)
 
     def test_samples(self):
         for name, value in [('firewall.nft', firewall.policy(CENTRAL)),

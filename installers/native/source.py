@@ -1,4 +1,4 @@
-# source.py|installers/native/source.py|rev 6.1.0
+# source.py|installers/native/source.py|rev 6.1.1
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
@@ -673,7 +673,8 @@ APT = ('apt-get', '-o', 'Acquire::ForceIPv4=true')
 def packages(cfg):
     runtime = ['iproute2', 'nftables']
     if cfg['role'] == 'join':
-        runtime += ['wireguard-tools', 'kmod', 'unbound']
+        # APT omits Recommends. Unbound's default validator needs the root trust anchor.
+        runtime += ['wireguard-tools', 'kmod', 'dns-root-data', 'unbound']
         if not cfg.get('invitation_file'):
             runtime += ['libpam-systemd', 'dbus', 'systemd']
     elif cfg['https_mode'] == 'auto':
