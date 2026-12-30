@@ -1,4 +1,4 @@
-// operation_test.go|management/server/mesh/v6/operation_test.go|rev 6.0.0
+// operation_test.go|management/server/mesh/v6/operation_test.go|rev 6.0.1
 package v6
 
 import (
@@ -46,11 +46,24 @@ type adminIssuer struct {
 	authority
 	claims          browser.Claims
 	denied, offline bool
-	pending         browser.Login
+	pending         browser.Pending
+	abortStart      bool
 }
 
-func (f *adminIssuer) StartLogin(_ context.Context, _ browser.PendingStore, _ browser.Connection, _ string, l browser.Login) (string, error) {
-	f.pending = l
+func (f *adminIssuer) StartLogin(ctx context.Context, db browser.PendingStore, conn browser.Connection, binding string, l browser.Login) (string, error) {
+	// A fake issuer must still persist the real unique pending record. A
+	// redirect alone cannot exercise abandoned authorization recovery.
+	p := browser.Pending{Login: l, StateDigest: sha256.Sum256([]byte(browser.NewCookie().Value)),
+		BindingDigest: sha256.Sum256([]byte(binding)), ClientID: conn.ClientID, OrganizationID: conn.OrganizationID,
+		Issuer: conn.Issuer, RedirectURI: conn.Origin + browser.CallbackPath, Verifier: browser.NewCookie().Value,
+		Expires: time.Now().Add(browser.LoginLifetime)}
+	if err := db.Save(ctx, p); err != nil {
+		return "", err
+	}
+	if f.abortStart {
+		return "", browser.ErrRemote
+	}
+	f.pending = p
 	return "https://login.example.org/authorize", nil
 }
 func (f *adminIssuer) Introspect(_ context.Context, token, org, subject, scope string) (browser.Claims, error) {
@@ -137,8 +150,26 @@ func exerciseOperations(t *testing.T, base, standby *Coordinator, db *sql.DB) {
 	if _, e = other.authorizationURL(ctx, a, stored.ID, attempt); e != nil || !f.pending.StepUp || f.pending.ExpectedSubject != a.Subject {
 		t.Fatal("authorize draft", e)
 	}
-	// Simulate losing the worker after code consumption. A new tab in the
-	// same signed-in session may review the operation and replace its nonce.
+	store := browser.PostgresPending{DB: c.db}
+	previous := f.pending
+	f.abortStart = true
+	if _, e = c.authorizationURL(ctx, a, stored.ID, attempt); e != ErrUnavailable {
+		t.Fatal("failed renewal not surfaced", e)
+	}
+	f.abortStart = false
+	var kept bool
+	if err := c.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT FROM netbranch_browser.pending WHERE state_digest=$1)`, previous.StateDigest[:]).Scan(&kept); err != nil || !kept {
+		t.Fatal("failed URL preparation must retain the previous challenge", err)
+	}
+	if _, e = c.authorizationURL(ctx, a, stored.ID, attempt); e != nil {
+		t.Fatal("reload pending authorization", e)
+	}
+	if _, e = store.Take(ctx, previous.StateDigest, previous.BindingDigest, time.Now()); e != browser.ErrCallback {
+		t.Fatal("reloaded page kept an old authorization", e)
+	}
+	// Close the tab before a callback. Resume must remove exactly the
+	// abandoned state before the other coordinator starts a new login.
+	abandoned := f.pending
 	resume := httptest.NewRequest("POST", c.binding.Origin+"/resume/"+stored.ID, strings.NewReader("csrf="+csrf(binding, "admin")))
 	resume.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resume.Header.Set("Origin", c.binding.Origin)
@@ -150,6 +181,9 @@ func exerciseOperations(t *testing.T, base, standby *Coordinator, db *sql.DB) {
 	if w.Code != 303 || w.Header().Get("Location") != local || len(w.Result().Cookies()) != 1 {
 		t.Fatal("failed continuation recovery", w.Code)
 	}
+	if _, e = store.Take(ctx, abandoned.StateDigest, abandoned.BindingDigest, time.Now()); e != browser.ErrCallback {
+		t.Fatal("resumed request retained the abandoned pending state", e)
+	}
 	if _, e = c.authorizationURL(ctx, a, stored.ID, attempt); e != ErrDenied {
 		t.Fatal("replaced attempt survived")
 	}
@@ -157,7 +191,11 @@ func exerciseOperations(t *testing.T, base, standby *Coordinator, db *sql.DB) {
 	if _, e = c.authorizationURL(ctx, a, stored.ID, attempt); e != nil {
 		t.Fatal("resume on original node", e)
 	}
-	grant.ContinuationID = f.pending.ContinuationID
+	current, err := store.Take(ctx, f.pending.StateDigest, f.pending.BindingDigest, time.Now())
+	if err != nil || current.ContinuationID != stored.ID || !current.StepUp {
+		t.Fatal("missing replacement challenge", err)
+	}
+	grant.ContinuationID = current.ContinuationID
 	grant.AccessToken = id(t)
 	grant.StepUp = true
 	grant.Claims.MFATime = time.Now().Unix()

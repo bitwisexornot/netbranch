@@ -1,4 +1,4 @@
-// store.go|management/server/mesh/browser/store.go|rev 4.0.0
+// store.go|management/server/mesh/browser/store.go|rev 4.0.1
 
 package browser
 
@@ -11,16 +11,28 @@ import (
 
 // PostgresPending uses the coordinator's writable PostgreSQL database. Apply
 // 001_pending.sql once with a separate migration owner before using this type.
-type PostgresPending struct{ DB *sql.DB }
+// InsertTx is exclusively for starting a login while holding an application
+// row lock. Its caller commits before sending the redirect. Supply either DB
+// or InsertTx. Callback consumption always requires an independent commit.
+type PostgresPending struct {
+	DB       *sql.DB
+	InsertTx *sql.Tx
+}
 
 var _ PendingStore = PostgresPending{}
 
 func (s PostgresPending) Save(ctx context.Context, p Pending) error {
-	if s.DB == nil || !validLogin(p.Login) || !validRandom(p.Verifier) ||
+	if (s.DB == nil) == (s.InsertTx == nil) || !validLogin(p.Login) || !validRandom(p.Verifier) ||
 		p.StateDigest == ([32]byte{}) || p.BindingDigest == ([32]byte{}) {
 		return ErrInvalid
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO netbranch_browser.pending
+	var insert func(context.Context, string, ...any) (sql.Result, error)
+	if s.InsertTx != nil {
+		insert = s.InsertTx.ExecContext
+	} else {
+		insert = s.DB.ExecContext
+	}
+	_, err := insert(ctx, `INSERT INTO netbranch_browser.pending
 (state_digest,binding_digest,client_id,organization_id,continuation_id,issuer,redirect_uri,
  scope,verifier,step_up,expected_subject,expires_at)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
