@@ -1,0 +1,35 @@
+#!/bin/bash
+# setup|setup|rev 1.0.0
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+native=installers/native/netbranch-install
+installer=./$native/netbranch-install
+usage() {
+    printf '%s\n' 'From a reviewed checkout on Ubuntu 26.04 amd64:' \
+        '  ./setup build [--offline]' \
+        '  sudo ./setup COMMAND INPUTS...'
+}
+
+case "${1-}" in
+    build)
+        shift
+        if (( $# > 1 )) || [[ $# == 1 && ${1-} != --offline ]]; then
+            usage >&2
+            exit 2
+        fi
+        if (( EUID == 0 )); then
+            echo 'Build as an ordinary user. Only package installation needs sudo.' >&2
+            exit 2
+        fi
+        exec /bin/bash "$native/bootstrap.sh" "$@" ;;
+    -h|--help|'')
+        usage
+        if [[ ! -x $installer ]]; then exit 0; fi
+        set -- --help ;;
+esac
+
+if [[ ! -x $installer ]]; then
+    echo 'Build the reviewed installer first with ./setup build (see ./setup --help).' >&2
+    exit 1
+fi
+exec "$installer" "$@"
