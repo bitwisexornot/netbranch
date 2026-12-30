@@ -1,4 +1,4 @@
-<!-- README.md|client/README.md|rev 6.0.3 -->
+<!-- README.md|client/README.md|rev 6.1.1 -->
 # Endpoint software
 
 The [Linux v6 agent](internal/meshagent/v6/README.md) joins an Ubuntu
@@ -9,21 +9,26 @@ The coordinator supplies addresses, authorized peers and routes.
 
 ## Install the appropriate role
 
+For a [guided endpoint installation](../installers/native/netbranch-install/README.md#guided-installation), complete step 1, then run `./setup` as an ordinary user in the reviewed checkout. Choose `join` or, on the coordinator itself, `companion`. The guide handles preparation, installation and the service check. Continue with the user or machine enrollment checks below. The separate commands remain available.
+
 1. Commission the [coordinator and WAVE connection](../management/server/mesh/v6/README.md).
    Confirm the public IPv4 DNS name, trusted HTTPS origin, Signal, Relay
    and STUN endpoints. See the [firewall requirements](../installers/native/FIREWALL.md).
-2. Run the [C++20 installer](../installers/native/netbranch-install/README.md)
-   with `configure-source --role join`. Supply the HTTPS coordinator for
-   an attended device or the one-use invitation for a machine. The wizard
-   generates the installation ID and stores the protected settings.
-3. Check the plan, then activate with `join`. For a local endpoint on
-   an already commissioned central server, use `join --companion` with
-   a separate join recipe. The service is `netbranch-mesh-agent`. It reads
-   `/etc/netbranch/agent.toml` and owns `/var/lib/netbranch/agent`.
-4. For a gateway, request an invitation for the exact assigned site, set
-   `gateway_site` to that number and confirm the dedicated local LAN owns
-   `172.16.N.254/24`. Site reservation and DNS enrollment precede route
-   publication. Follow the [numbered site procedure](../docs/installation/central-sites.md).
+2. On the endpoint, run `./setup build` from a reviewed checkout as an
+   ordinary user. Use `./setup build --offline` with the
+   [local prerequisites](../installers/native/netbranch-install/README.md#1-compile-from-the-checkout).
+   For a gateway, first obtain a site-specific invitation and verify
+   ownership of `172.16.N.254/24`. Follow the
+   [numbered site procedure](../docs/installation/central-sites.md).
+3. Run `sudo ./setup prepare join /root/join.toml`. Supply the HTTPS
+   coordinator for an attended device or the one-use invitation for a
+   machine. Set `gateway_site` only on the authorized site gateway.
+   Keep the generated private files together and review the plan.
+4. Run `sudo ./setup install /root/join.toml`. For an agent on a
+   commissioned central server, use `sudo ./setup install /root/join.toml --companion`
+   with a separate recipe and identity. The `netbranch-mesh-agent` service
+   reads `/etc/netbranch/agent.toml` and owns `/var/lib/netbranch/agent`.
+   Confirm [WAVE approval and peer access](../installers/native/netbranch-install/README.md#verify-the-wave-connection).
 
 ## Use the attended CLI
 

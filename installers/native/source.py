@@ -1,4 +1,4 @@
-# source.py|installers/native/source.py|rev 6.1.0
+# source.py|installers/native/source.py|rev 6.1.2
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
@@ -397,7 +397,7 @@ def recipe(cfg, token_path=None):
         fields['pairing_file' if cfg['role'] == 'central' else 'invitation_file'] = str(token_path)
     example = REPO / 'examples/installers' / ('central.toml' if cfg['role'] == 'central' else
                                            'server.toml' if fields['invitation_file'] else 'join.toml')
-    lines = ['# installer.toml|generated/installer.toml|rev 4.0.0']
+    lines = ['# installer.toml|generated/installer.toml|rev 4.1.0']
     for line in example.read_text().splitlines()[1:]:
         if line.startswith('#') or '=' not in line:
             lines.append(line)
@@ -407,9 +407,9 @@ def recipe(cfg, token_path=None):
         lines.append(toml({key: fields.pop(key)}).strip() + ('  #' + comment if comment else ''))
     for key, value in fields.items():
         if value != '':
-            note = {'coordinator': '  # Exact origin decoded from the invitation.',
-                    'caddy_source_zip': '  # Absolute path to a verified Caddy ZIP.'}.get(key, '')
-            lines.append(toml({key: value}).strip() + note)
+            note = {'coordinator': 'Automatic. Check the registered origin decoded from the invitation.',
+                    'caddy_source_zip': 'Optional. Use an absolute path to the verified Caddy ZIP.'}
+            lines.extend(('# ' + note[key], toml({key: value}).strip()))
     return '\n'.join(lines) + '\n'
 
 
@@ -673,7 +673,8 @@ APT = ('apt-get', '-o', 'Acquire::ForceIPv4=true')
 def packages(cfg):
     runtime = ['iproute2', 'nftables']
     if cfg['role'] == 'join':
-        runtime += ['wireguard-tools', 'kmod', 'unbound']
+        # APT omits Recommends. Unbound's default validator needs the root trust anchor.
+        runtime += ['wireguard-tools', 'kmod', 'dns-root-data', 'unbound']
         if not cfg.get('invitation_file'):
             runtime += ['libpam-systemd', 'dbus', 'systemd']
     elif cfg['https_mode'] == 'auto':

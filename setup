@@ -1,0 +1,123 @@
+#!/bin/bash
+# setup|setup|rev 1.3.1
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+native=installers/native/netbranch-install
+installer=./$native/netbranch-install
+
+usage() {
+    /usr/bin/cat <<'HELP'
+NetBranch setup for Ubuntu 26.04 amd64
+Run from the root of a clean, reviewed Git checkout. See SETUP_RUNBOOK.md.
+
+Start here as an ordinary user
+  ./setup                    Guided setup in a terminal (also ./setup guide)
+  ./setup build              Build the installer, using sudo for APT if needed
+  ./setup build --offline    Use installed packages and the pinned header at
+                             installers/native/netbranch-install/.build/toml.hpp
+
+Choose central with an approved WAVE link (WAV1) and a PostgreSQL writer.
+Choose join with the coordinator origin (workstation) or NBI1 invitation (server).
+Use companion for an agent on the coordinator, status to inspect the primary
+installation, ? for guide help or q to quit.
+The guide offers a build if needed. Rebuild after switching revisions.
+
+Prepare one private recipe, review its plan, then install that same file
+  sudo ./setup prepare central /root/central.toml
+  sudo ./setup prepare join /root/join.toml
+  sudo ./setup install RECIPE [RELEASE]
+  sudo ./setup status [--companion] [--json]
+
+Use absolute paths. Keep recipes and enrollment files root-only (0600).
+To build separately, sudo ./setup stage RECIPE prints the release directory.
+RELEASE is an optional reviewed /netbranch-build/releases/<uuid> directory.
+The plan always checks build tools. A matching release skips NetBranch
+compilation. Managed HTTPS still builds Caddy on the target.
+For a local companion prepare a separate join recipe, then add --companion
+to install and status. Set application dependency mode in the recipe.
+For interrupted commissioning, run the guide with the original files.
+
+Optional browser link on a separate gateway
+  ./setup entry --help       Private LAN link and temporary public access
+  sudo ./setup entry install   Configure the LAN shortcut
+  sudo ./setup entry status    Check listeners
+  sudo ./setup entry open      Temporarily enable the optional public shortcut
+  sudo ./setup entry close     End public shortcut access
+
+See installers/native/netbranch-install/README.md for inputs and recovery.
+HELP
+}
+
+entry_usage() {
+    /usr/bin/cat <<'HELP'
+Optional browser entry on a separate Ubuntu gateway
+Start with SETUP_RUNBOOK.md and examples/installers/private-entry/README.md.
+Copy examples/installers/private-entry/entry.toml to /etc/nb-auth/. Install the
+reviewed Caddy executable, trusted certificates and keys first. Keep the
+root-owned /etc/nb-auth/entry.toml private (0600). No installer build is needed.
+
+  sudo ./setup entry install   Install the private HTTPS link and Unbound record
+  sudo ./setup entry status    Inspect the private listener and public state
+  sudo ./setup entry open      Open the optional public link until close or reboot
+  sudo ./setup entry close     Close the public link and keep the private link
+
+Set site_manager to the registered HTTPS origin. Under [private], provide a
+.lan hostname and assigned LAN IPv4 address. For [public], provide a separate
+hostname, assigned IP and interface. The optional TCP port defaults to 9443.
+Close before changing public settings. Both links redirect to Site Manager.
+WAVE sign-in is required to view inventory or make changes. Closing the link
+does not change access to the registered Site Manager address.
+HELP
+}
+
+if (( $# == 0 )) && [[ -t 0 && -t 1 ]]; then set -- guide; fi
+case "${1-}" in
+    entry)
+        shift
+        if (( $# == 0 )); then entry_usage >&2; exit 2; fi
+        if (( $# == 1 )); then
+            case "$1" in
+                -h|--help) entry_usage; exit 0 ;;
+                install) echo 'Checking the private listener and Unbound. Verify the result with sudo ./setup entry status.' >&2 ;;
+                open) echo 'Checking public settings and starting the guarded listener. End access with sudo ./setup entry close.' >&2 ;;
+                status) echo 'Checking the private listener and temporary public entry.' >&2 ;;
+                close) echo 'Closing the public entry using the saved address. The private link stays in place.' >&2 ;;
+            esac
+        fi
+        exec /usr/bin/python3 -IB installers/native/browser_entry.py "$@" ;;
+    guide)
+        if (( $# != 1 )) || [[ ! -t 0 || ! -t 1 ]] || (( EUID == 0 )); then
+            echo 'Run ./setup guide without arguments as an ordinary user in a terminal.' >&2
+            exit 2
+        fi
+        source "$native/guide.sh"
+        netbranch_guide
+        exit 0 ;;
+    build)
+        shift
+        if (( $# > 1 )) || [[ $# == 1 && ${1-} != --offline ]]; then
+            usage >&2
+            exit 2
+        fi
+        if (( EUID == 0 )); then
+            echo 'Build as an ordinary user. Only package installation needs sudo.' >&2
+            exit 2
+        fi
+        if (( $# )); then
+            echo 'Checking local packages and the pinned header for an offline installer build.' >&2
+        else
+            echo 'Checking Ubuntu packages and building the installer. APT may request sudo.' >&2
+        fi
+        exec /bin/bash "$native/bootstrap.sh" "$@" ;;
+    -h|--help|'')
+        usage
+        if [[ ! -x $installer ]]; then exit 0; fi
+        printf '\n'
+        set -- --help ;;
+esac
+
+if [[ ! -x $installer ]]; then
+    echo 'Run ./setup as an ordinary user for guided setup, or ./setup build first. See ./setup --help.' >&2
+    exit 1
+fi
+exec "$installer" "$@"

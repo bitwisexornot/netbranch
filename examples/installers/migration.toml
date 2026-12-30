@@ -1,76 +1,114 @@
-# migration.toml|examples/installers/migration.toml|rev 6.1.0
-# Example only. Copy to a root-only directory. Use the public identifiers
-# from one consistent v5 inventory. Never add a key, proof or approval here.
+# migration.toml|examples/installers/migration.toml|rev 6.1.1
+# Use one consistent inventory. Include all five collections.
+# Write any empty collection as an empty array before the first table.
+# Automatic. Keep integer 1 for the current installer format.
 schema = 1
 
-# Private root-owned copy of a v5 coordinator or site-bound runtime profile.
-# No file referenced by the profile will be opened.
+# Required. Point to the protected v5 profile copy from the same inventory. Omit all secrets from this file.
 profile = "/root/branch-migration/runtime.toml"
-# New public HTTPS origin. Omit port, path, credentials and trailing slash.
+
+# Required. Enter the approved new HTTPS coordinator origin without a port or path.
 coordinator = "https://connect.example.org"
 
-# Include all five collections, even when one is empty. For an empty
-# collection use, for example, rules = [] above the first array of tables.
 [[sites]]
-# The existing NetBranch site ID. Copy the UUID exactly. Do not generate it.
+# Required. Preserve the original UUID for this record from the v5 inventory.
 id = "ab252ac6-5c09-427e-862e-e2c2fb00b025"
-# Only central numbers 0 and 1 are reserved for the management pair.
+
+# Required. Choose central for site 0 or 1, branch for 2–254.
 kind = "central"
+
+# Required. Preserve the unique site number and corresponding LAN.
 number = 0
-# Unique lowercase DNS label, then the dedicated LAN interface.
+
+# Required. Preserve the original DNS label within its assigned scope.
 label = "headquarters"
+
+# Required. Identify the dedicated LAN interface on this site.
 interface = "enp2s0"
 
 [[sites]]
+# Required. Preserve the original UUID for this record from the v5 inventory.
 id = "3345795d-87db-4e47-8011-41b5f1298899"
-# A branch requires a number between 2 and 254. Preserve the LAN number.
+
+# Required. Choose central for site 0 or 1, branch for 2–254.
 kind = "branch"
+
+# Required. Preserve the unique site number and corresponding LAN.
 number = 204
+
+# Required. Preserve the original DNS label within its assigned scope.
 label = "cedar"
+
+# Required. Identify the dedicated LAN interface on this site.
 interface = "enp3s0"
 
 [[allocations]]
-# Name the owning site above, the service and its existing static address.
+# Required. Reference the UUID of a site in this inventory.
 site = "3345795d-87db-4e47-8011-41b5f1298899"
+
+# Required. Preserve the original DNS label within its assigned scope.
 label = "waveauthserver"
+
+# Required. Copy the existing IPv4 address. Exclude old overlay allocations from preservation.
 address = "172.16.204.4"
-# Require the exact address in the gateway's returned inventory.
+
+# Required. Preserve a compatible static assignment with true. Use false to exclude it.
 approved = true
-# Keep false for an existing WAVE service. Use true only for extra hosts.
+
+# Optional. Default false. Use true only for a custom host outside the built-in infrastructure.
 extra = false
 
 [[allocations]]
+# Required. Reference the UUID of a site in this inventory.
 site = "3345795d-87db-4e47-8011-41b5f1298899"
+
+# Required. Preserve the original DNS label within its assigned scope.
 label = "old-client"
+
+# Required. Copy the existing IPv4 address. Exclude old overlay allocations from preservation.
 address = "100.64.0.27"
-# Keep a record without reserving an old device address. The new
-# coordinator allocates each overlay address after fresh enrollment.
+
+# Required. Preserve a compatible static assignment with true. Use false to exclude it.
 approved = false
 
 [[routes]]
-# One exact IPv4 LAN per routing site. Approval produces a gateway recipe.
-# A fresh, site-scoped invitation is still required to advertise the route.
+# Required. Reference the UUID of a site in this inventory.
 site = "3345795d-87db-4e47-8011-41b5f1298899"
+
+# Required. Supply the assigned IPv4 /24 for the routing site.
 prefix = "172.16.204.0/24"
+
+# Optional. Defaults to true. Use false to exclude the route. Approval still requires a new site invitation.
 approved = true
 
 [[rules]]
-# Record the existing rule ID, effect and optional traffic restrictions.
-# Any old rules leave peer traffic disabled pending a fresh policy review.
+# Required. Preserve the original UUID for this record from the v5 inventory.
 id = "beeabc99-72a4-485e-9b08-4b09fe706f29"
+
+# Required. Record allow or deny for manual review. The old rule is not activated.
 action = "allow"
-# Optional source and destination are site IDs from the same inventory.
+
+# Optional. Reference the source site UUID if the old rule restricts sources.
 source = "ab252ac6-5c09-427e-862e-e2c2fb00b025"
+
+# Optional. Reference the destination site UUID if the rule restricts destinations.
 destination = "3345795d-87db-4e47-8011-41b5f1298899"
-# Use any, tcp or udp. A port requires tcp or udp.
+
+# Optional. Choose any (default), tcp or udp. A port requires tcp or udp.
 protocol = "tcp"
+
+# Optional. Enter the original TCP or UDP port from 1 to 65535.
 port = 8443
 
 [[principals]]
-# The old inventory ID and site identify a record for review only.
+# Required. Preserve the original UUID for this record from the v5 inventory.
 id = "ec745b45-63c5-4c59-b0b4-07e64567686e"
+
+# Required. Reference the UUID of a site in this inventory.
 site = "3345795d-87db-4e47-8011-41b5f1298899"
-# Human, machine and station are recorded in lowercase.
+
+# Required. Identify the old principal as human, machine or station.
 kind = "human"
-# Retain all revocations. A non-revoked record still needs fresh enrollment.
+
+# Required. Preserve the original revocation flag. All principals need fresh enrollment.
 revoked = true

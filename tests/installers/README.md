@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.2.0 -->
+<!-- README.md|tests/installers/README.md|rev 5.3.4 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
@@ -9,10 +9,17 @@ In a disposable Ubuntu 26.04 amd64 QEMU guest, copy the source checkout to
 a guest-local directory. From its root, run the unprivileged test suite.
 
 ```bash
+/usr/bin/python3 -IB tests/installers/browser_entry_test.py -v
+/usr/bin/python3 -IB tests/installers/entry_firewall_test.py -v
+/usr/bin/python3 -IB tests/installers/guide_test.py -v
 /usr/bin/python3 -IB tests/installers/source_test.py -v
 ```
 
-Add `--native` to this command and to `configure_test.py` below to select the
+The guide test uses a pseudo-terminal with stand-ins for sudo and the installer.
+It checks source and reviewed-release activation, confirmation, status and
+recovery. It makes no changes to the actual installation.
+
+Add `--native` to `source_test.py` and to `configure_test.py` below to select the
 [compiled C++20 installer](../../installers/native/netbranch-install/README.md)
 in the checkout. The same assertions cover both clients.
 
@@ -27,6 +34,28 @@ Use [the staging procedure](../../installers/README.md) and inspect the manifest
 owners, modes, absence of credentials from the release, and unit files in the
 transaction. A renderer pass does not establish a successful build, installed
 services, database replication, certificates or enrollment.
+
+## Short native commands
+
+Use a disposable Ubuntu 26.04 amd64 guest with four vCPUs and 1536 MiB
+RAM. Place the host-built executable under
+`installers/native/netbranch-install/netbranch-install` in the matching
+checkout, including the helpers, examples and `third_party/caddy/source.toml`.
+Run from its root.
+
+```bash
+./setup --help
+sudo /usr/bin/python3 -IB tests/installers/short_commands_test.py -v
+```
+
+The [short command tests](short_commands_test.py) prepare a partial join
+recipe and a central recipe, inspect the saved file, compare plans and
+render a private preview. Separate isolated helpers record the deployment
+sequence and exercise failures before publication or activation, role
+selection, companion handling, release reuse and site arguments. Those
+checks never deploy a service. Use the
+[live WAVE connection procedure](../../installers/native/netbranch-install/README.md#verify-the-wave-connection)
+on a commissioned pair to check sign-in, authorization and peer traffic.
 
 ## Required file matrix
 
@@ -51,7 +80,9 @@ a rendering test. It does not install legacy packages or redeem credentials.
 
 Use a disposable Ubuntu guest with systemd, iproute2, nftables, util-linux
 and an empty initial NetBranch installation. The package tests inspect
-dpkg and use mocked APT calls. The root fixture requires the lab marker
+dpkg and use mocked APT calls. They check that endpoint installation
+explicitly includes `dns-root-data` when APT recommendations are disabled
+and reports a missing trust anchor package offline. The root fixture requires the lab marker
 `/run/paired-lab` and separates both test endpoints into fresh network
 namespaces. It never installs its table in the guest's main namespace.
 

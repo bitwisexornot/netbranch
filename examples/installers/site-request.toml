@@ -1,10 +1,20 @@
-# site-request.toml|site-request.toml|rev 4.0.0
-# Format version. Keep 1 for the current branch allocator.
+# site-request.toml|examples/installers/site-request.toml|rev 4.1.0
+# Automatic. Keep integer 1 for the current installer format.
 schema = 1
-# Stable label. The same label and its original key resume the same allocation.
+
+# Required. Choose a unique, stable branch label. Keep the original key for retries.
 label = "cedar"
-# Destination LAN port. Keep the public and management interfaces separate.
+
+# Required. Enter the gateway’s dedicated LAN interface name. Keep management on another interface.
 interface = "enp2s0"
-# Root-owned handoff directory. Deliver lan.toml and tsig.key privately at this path.
-# Return the gateway-generated hosts.json here before enrolling the site.
+
+# Required. Use an absolute private handoff directory. Keep lan.toml and tsig.key together and return hosts.json here.
 output = "/root/cedar"
+
+# Optional. Pin the approved branch number for migration. Omit for automatic assignment.
+# requested_site = 42
+# Optional with requested_site. Require matching approved hosts on return, including the three infrastructure names.
+# [expected_hosts]
+# postgresql = "172.16.42.252"
+# resolver = "172.16.42.253"
+# gateway = "172.16.42.254"

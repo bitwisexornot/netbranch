@@ -1,13 +1,26 @@
-<!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.0.0 -->
+<!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.1.1 -->
 # Operate NetBranch
 
 ## Protocol 6 on Ubuntu 26.04
 
-1. Build from the reviewed checkout and follow the [source installer](../../installers/native/netbranch-install/README.md). Check the active role with `sudo ./installers/native/netbranch-install/netbranch-install source-status --json`. Compare its revision to the release inventory. Inspect service-specific logs without copying private inputs.
-2. On Central, verify the [database owner and runtime separation](../../management/server/mesh/v6/README.md). Test `curl --fail http://127.0.0.1:33080/readyz`, then verify the [public HTTPS route](../installation/managed-https.md) and sign in to Site Manager. Check the correct organization before changing the All policy or issuing invitations.
+Run `./setup` as an ordinary user and choose `status` to inspect the primary installation. For a first installation or an interrupted deployment choose the [corresponding host task](../../installers/native/netbranch-install/README.md#guided-installation). Keep the original files for any resume. Use the following commands for scripted checks.
+
+1. Use `./setup build` as an ordinary user in a reviewed checkout and follow the [source installer](../../installers/native/netbranch-install/README.md). Check the active role with `sudo ./setup status --json`. Append `--companion` to check a central host’s local agent. Compare its revision to the release inventory. Inspect service-specific logs without copying private inputs.
+2. On Central, verify the [database owner and runtime separation](../../management/server/mesh/v6/README.md). Test `curl --fail http://127.0.0.1:33080/readyz`, then verify the [public HTTPS route](../installation/managed-https.md) and sign in to Site Manager. Confirm the [WAVE sign-in and read grant](../../installers/native/netbranch-install/README.md#verify-the-wave-connection) and expected organization before changing the All policy or issuing invitations.
 3. On endpoints inspect the [current agent](../../client/internal/meshagent/v6/README.md) and the assigned address. Check `ip -4 route show dev netbranch6`. Confirm actual packet delivery and test denial after withdrawal. Verify [site routes](../../tests/installers/site-lan.md) independently from DNS enrollment. A direct peer requires UDP reachability.
 4. For a planned writer handoff, fence writers, confirm standby replay, stop the old writer and verify that it cannot accept writes. Promote exactly one replacement. Check writer TLS identity, DNS update acceptance and Management database access. Reconnect, confirm the same network, peers and policy and issue a fresh test enrollment before resuming traffic. A database promotion does not transfer a public listener.
-5. Keep prior release files and receipts. Use `upgrade --release DIR` only after checking schema compatibility. Use `rollback` to restore binaries. Restore a database solely under a separate reviewed recovery plan. Keep enrollment keys, DNS signing material and ACME state outside routine logs and source control.
+5. Keep prior release files and receipts. Use `sudo ./setup upgrade DIR` with the absolute staged release directory only after checking schema compatibility. Use `rollback` to restore binaries. Restore a database solely under a separate reviewed recovery plan. Keep enrollment keys, DNS signing material and ACME state outside routine logs and source control.
+
+### Recover the selected role
+
+If `status` returns `commissioning-interrupted`, retain the original
+recipe, enrollment files, release and receipt. Correct the reported
+prerequisite and use `sudo ./setup resume-install /root/central.toml`,
+substituting the original join file on an endpoint. For a companion
+agent, append `--companion` to the agent's resume command. An already
+completed deployment with damaged binaries uses `repair`. Follow the
+[upgrade and recovery checks](../../installers/native/netbranch-install/README.md#6-upgrade-or-roll-back-binaries)
+before switching any other host.
 
 ## Protocol 5 sites
 

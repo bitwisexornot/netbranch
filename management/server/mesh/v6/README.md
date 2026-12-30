@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/v6/README.md|rev 6.0.0 -->
+<!-- README.md|management/server/mesh/v6/README.md|rev 6.0.1 -->
 # Protocol v6 coordinator and Linux agents
 
 This package implements PostgreSQL-backed enrollment, interactive approval,
@@ -50,7 +50,17 @@ and policy. It does not contact another service or accept a grant.
 key and Management key. Only `serve-v6` registers and opens listeners.
 A successful local check says nothing about writer or issuer availability.
 
-The following commands explain the installer sequence. Use the installed
+For a new central host, use `./setup build` as an ordinary user in the
+reviewed checkout. Run `sudo ./setup prepare central /root/central.toml`
+with approved issuer and writer inputs. Review the plan before
+`sudo ./setup install /root/central.toml`. The installer checks the
+staged runtime, runs the configured owner migration when requested,
+starts services and waits for readiness. Follow the
+[WAVE connection checks](../../../../installers/native/netbranch-install/README.md#verify-the-wave-connection).
+
+The following individual commands explain the underlying operations.
+Skip steps already completed by the installer. An invitation remains
+a separate action for an authorized machine. Use the installed
 binary directory, absolute file names and the service identities from the
 generated units. Keep database owner inputs outside the service account.
 

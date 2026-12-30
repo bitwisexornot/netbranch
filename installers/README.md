@@ -1,26 +1,50 @@
-<!-- README.md|installers/README.md|rev 6.0.2 -->
+<!-- README.md|installers/README.md|rev 6.1.3 -->
 # NetBranch installation
+
+Start with the [setup runbook](../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
 
 ## Source installer preview on Ubuntu 26.04 amd64
 
-Start with the [C++20 source installer](native/netbranch-install/README.md).
-Build it using `bash installers/native/netbranch-install/bootstrap.sh`. Run
-`sudo ./installers/native/netbranch-install/netbranch-install configure-source --role central --config /root/central.toml`
-to create or complete a central settings file. The native executable and
-the Python dispatcher below share deployment helpers and the same file
-contract. Keep the executable in its build directory. Use the
-[configuration inventory](native/netbranch-install/CONFIGURATION.md) to
-trace each setting and generated artifact to its consumer.
+Work from the root of a **clean, reviewed Git checkout** on the target.
+Check the [WAVE approval, writer and network prerequisites](../README.md#prepare-the-deployment).
+For guided setup, run `./setup` as an ordinary user in a terminal. Pick
+`central`, `join` or `companion`, then follow the [guide](native/netbranch-install/README.md#guided-installation).
+Check the displayed plan before typing `install`. Enter stops at that prompt.
+To reuse a reviewed release for this role and revision, type `release` there,
+enter the full `/netbranch-build/releases/<uuid>` path, then confirm with `install`.
+Use the individual steps below for automation.
 
-The source workflow starts in a **clean, reviewed Git checkout** on the
-target. It builds application binaries locally. APT supplies system
-prerequisites. Do not run sudo from an unreviewed or shared writable tree.
+Build the [C++20 source installer](native/netbranch-install/README.md)
+as an ordinary user. [Setup](../setup) calls APT through sudo when required
+and runs the native installer in place. A shared writable checkout is
+unsuitable for privileged deployment.
+
+```bash
+./setup build
+sudo ./setup prepare central /root/central.toml
+# After reviewing the plan and confirming the intended host
+sudo ./setup install /root/central.toml
+```
+
+For an endpoint, substitute `prepare join /root/join.toml` and
+`install /root/join.toml`. If the approved file already declares the role
+and contains every input, `install` can use it directly. It repeats input
+validation, trial rendering and planning before invoking the deployment
+helper. For an offline installer build, run `./setup build --offline` with
+the [pinned header and required packages](native/netbranch-install/README.md#1-compile-from-the-checkout).
+Select [offline application inputs](#3-stage) separately.
+
+Use `./setup --help` for both short and named commands, and the
+[configuration inventory](native/netbranch-install/CONFIGURATION.md)
+to trace each setting to its consumer. The existing [Python dispatcher](install)
+shares deployment helpers and named source options. The short forms in
+this guide belong to `./setup` and the compiled native executable.
 
 **Activation boundary.** The [v6 coordinator](../management/server/mesh/v6/)
 registers with an HTTPS issuer and serves encrypted leases. The [Linux
 agent](../client/internal/meshagent/v6/) uses a local IPv4 endpoint, kernel WireGuard, explicit
 routes and nftables deadlines. Its [transport policy](../client/internal/meshagent/v6/TRANSPORT.md)
-selects direct delivery, ICE or encrypted Relay forwarding. Use `join` for
+selects direct delivery, ICE or encrypted Relay forwarding. Use a `join` recipe for
 a workstation or server. On an installed central host, select a
 [local companion](../docs/installation/central-sites.md#optional-local-agent-on-a-central-host)
 explicitly. Each role retains its own release history.
@@ -32,22 +56,31 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 
 ### 1. Choose the role
 
-| Command | What is created |
-| --- | --- |
-| `configure-source --role central --config /root/central.toml` | Start a new central recipe or complete an existing partial file. Preserve comments and explicit settings. |
-| `configure-source --role join --config /root/join.toml` | Prepare an attended workstation or an unattended server from a hidden invitation. |
-| `render --role central --output /root/central-preview` | Ask for the public origin, central site, ACME email, DNS database and one-use pairing string. Generate a private TOML recipe, key material, units, proxy and DNS configuration. |
-| `render --role join --output /root/agent-preview` | Enter an origin for an attended workstation. Leave it blank to supply a server invitation. There is one host configuration for either role. |
-| `render --config FILE --output DIR` | Use [commented examples](../examples/installers/README.md) as unattended inputs. Create a new private directory without changing live services. |
-| `plan --config FILE --json` | Show the selected components, addressing, expected ports, port availability, missing tools and available storage. No credentials are redeemed. |
-| `stage --config FILE` | Install prerequisites if selected, create service users, build the Git revision and verify modules. Stage programs and notices without saving any new enrollment material. |
-| `central --config FILE` or `join --config FILE` | Verify the staged runtime contract, perform a fresh installation, install integrations and start the corresponding services. Does not replace an existing installation. |
-| Native `upgrade --release DIR` | Verify the active installation and staged candidate, then restart the current role with replacement binaries. |
-| `migrate-coordinator --config FILE --release DIR` | Apply the staged coordinator migrations using the owner profile before binary replacement. |
-| `resume-install --config FILE` | Continue the original first installation after verifying the protected transaction. |
-| `repair` | Repair release executables while preserving identity and reviewed configuration. |
-| Native `rollback` | Recover an interrupted transition or restore the immediately preceding binary release. |
-| `source-status` | Read the local receipt and inspect the current systemd units. A running unit alone does not demonstrate enrollment or reachability. |
+Use one command form per operation. Run from the checkout root with
+`sudo ./setup` followed by the command and absolute paths. The explicit
+options preserve the individual steps for existing automation.
+
+| Short command | Named equivalent or component | Result |
+| --- | --- | --- |
+| `prepare central FILE` | `configure-source --role central --config FILE` then `plan --config FILE` | Generate a validated private coordinator recipe and print the plan. |
+| `prepare join FILE` | `configure-source --role join --config FILE` then `plan --config FILE` | Prepare an attended workstation, an unattended server or an authorized gateway. |
+| `render FILE DIR` | `render --config FILE --output DIR` | Write private service profiles into a new preview directory. |
+| `plan FILE --json` | `plan --config FILE --json` | Report ports, prerequisites and available space. |
+| `stage FILE` | `stage --config FILE` | Install selected prerequisites, create accounts and build the revision without activating services. |
+| `install FILE` | `central --config FILE` or `join --config FILE` | Deploy the declared role, check runtime compatibility, activate and wait for readiness. |
+| `install FILE DIR` | Append `--release DIR` to the named deployment | Reuse a verified staged release. |
+| `upgrade DIR` | `upgrade --release DIR` | Replace the active installation's binaries after verification. |
+| `migrate-coordinator FILE DIR` | `migrate-coordinator --config FILE --release DIR` | Apply the staged coordinator migrations through the owner profile. |
+| `resume-install FILE` | `resume-install --config FILE` | Verify the original protected transaction and continue an interrupted installation. |
+| `repair` | `repair` | Restore release executables while preserving identity and reviewed configuration. |
+| `rollback` | `rollback` | Recover an interrupted binary transition or restore the previous release. |
+| `status` | `source-status` | Read the local receipt and check service state. |
+
+For existing Python automation, the guided preview commands
+`sudo ./installers/install render --role central --output /root/central-preview`
+and `sudo ./installers/install render --role join --output /root/agent-preview`
+ask for inputs on a terminal. The native `render` command takes a recipe.
+Keep each preview destination new and private.
 
 ### 2. Generate and inspect
 
@@ -55,18 +88,19 @@ The existing packaged workflow remains available below for deployed v5 hosts.
 git clone https://github.com/bitwisexornot/netbranch.git
 cd netbranch
 git rev-parse HEAD
-sudo ./installers/install configure-source --role central --config /root/central.toml
-sudo ./installers/install plan --config /root/central.toml --non-interactive --json
-sudo ./installers/install render --config /root/central.toml --output /root/central-preview
+# Confirm the reviewed commit before invoking setup
+./setup build
+sudo ./setup prepare central /root/central.toml --json
+# Optional retained preview
+sudo ./setup render /root/central.toml /root/central-preview
 ```
 
 Check the revision against the reviewed commit before running sudo. Python
 3.11 or later, Git and OpenSSL are needed for central rendering. Give
-`configure-source` an absolute path in a trusted root-owned directory.
-The file can be missing, empty, partially filled or complete. Use mode 0600
-for any file you supply. The installer prompts for missing settings on a
-terminal, accepts defaults with Enter and conceals passwords, EAB keys and
-enrollment strings. No manual TOML editing or UUID entry is necessary.
+`prepare` an absolute path in a trusted root-owned directory.
+When you specify the role the file may be missing, empty, partial or complete. Use mode 0600
+for any file you supply. On a terminal the installer prompts for missing settings, accepts defaults
+with Enter and conceals passwords, the EAB MAC key and enrollment strings. No manual TOML editing or UUID entry is necessary.
 
 Central setup asks for a public HTTPS origin, site 0 or 1, HTTPS owner,
 ACME email, mandatory ZeroSSL EAB key ID and HMAC in automatic mode,
@@ -76,7 +110,7 @@ Go executable and optional Go file proxy before requesting the one-use
 pairing. On a workstation or server use the following command.
 
 ```bash
-sudo ./installers/install configure-source --role join --config /root/join.toml
+sudo ./setup prepare join /root/join.toml
 ```
 
 Enter a coordinator origin for browser login. A blank origin requests a
@@ -87,12 +121,14 @@ directory. The recipe references them by absolute path. Keep that directory
 in place until registration succeeds. Existing root-owned enrollment files
 can be referenced directly. Validation failures preserve the previous file.
 
-With a partial recipe, `plan`, `render`, `central` and `join` can also ask
-questions on a terminal. Only `configure-source` updates the input recipe.
-Use `--non-interactive` for unattended runs. Guided configuration reports
-missing required fields together when no terminal is available. A preview
-can omit passwords. Live Management and DNS activation use independent
-database credentials.
+The short commands read files without prompts except for `prepare`.
+Use `prepare FILE --non-interactive` when a file already declares its
+role and should be validated and normalized unattended. The named
+`configure-source` action also updates the recipe. Named `plan`, `render`,
+`central` and `join` can prompt for missing answers without saving the
+recipe. Use `--non-interactive` for unattended named operations.
+Preview-only configurations may omit some passwords. Live Management
+and DNS activation use independent database credentials.
 
 Management requires a dedicated PostgreSQL 17.11+ writer and database,
 even when PowerDNS is disabled. Set `pg_host` to the TLS identity and
@@ -186,7 +222,7 @@ preinstalled PowerDNS 5.1 packages and psql. Public ACME issuance still
 needs network access.
 
 ```bash
-sudo ./installers/install stage --config /root/central.toml --non-interactive --json
+sudo ./setup stage /root/central.toml --json
 ```
 
 | Path | Owner and handling |
@@ -200,33 +236,36 @@ sudo ./installers/install stage --config /root/central.toml --non-interactive --
 
 ### 4. Check activation and ownership
 
-[The dispatcher](install) selects [source.py](native/source.py) for source
-actions. Central uses dedicated `netbranch-mesh`, `netbranch-signal` and
+The native installer and [the dispatcher](install) both call
+[source.py](native/source.py) for deployment. Central uses dedicated `netbranch-mesh`, `netbranch-signal` and
 `netbranch-relay` accounts. The agent runs as root to manage the network.
 Each new unit limits socket families to local UNIX, IPv4 and Netlink.
 Signal and Relay receive their listener and peer-authentication arguments
 from the generated profiles. A separate Ed25519 private key remains with
 Management. Only the public verifier is in the transport units.
 
-After the runtime check, [dns.py](native/dns.py) selects the PowerDNS 5.1
+When authoritative DNS is enabled, [dns.py](native/dns.py) selects the PowerDNS 5.1
 repository, PostgreSQL backend, existing writable database and zone seeds.
 Supply a dedicated database and role on the shared writer and bind the
-site's `.254` address before activation. A site import uses the helper below.
+site's `.254` address before activation. Run the following site steps
+only **after** [central activation](#5-enroll-and-verify) and schema setup.
 Use its actual site files instead of the [illustrations](../examples/installers/generated/README.md).
 
 ```bash
-sudo ./installers/install reserve-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup reserve-site /root/central.toml /root/cedar.toml
 ```
 
-A [site request](../examples/installers/site-request.toml) can start empty
-or partially populated. Reservation records the chosen label, destination interface, LAN number and
+The short command needs a complete [site request](../examples/installers/site-request.toml)
+owned by root with mode 0600. For an empty or partial request, use
+`sudo ./setup reserve-site --config /root/central.toml --request /root/cedar.toml`
+to collect missing answers on a terminal. Reservation records the chosen label, destination interface, LAN number and
 per-site update key. Reuse the same directory and settings to recover a
 prior assignment. Deliver `lan.toml` and `tsig.key` privately to the site at
 the same path. After the site provisions its static addresses, return its
 `hosts.json` to the coordinator and import the records.
 
 ```bash
-sudo ./installers/install enroll-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup enroll-site /root/central.toml /root/cedar.toml
 ```
 
 [edge.py](native/edge.py) builds the [pinned Caddy source](../third_party/caddy/source.toml)
@@ -238,12 +277,19 @@ No other program should already own the managed public listener.
 
 ### 5. Enroll and verify
 
-Run the central installation with the completed private recipe. Verify
-the Management writer and the HTTPS proxy before issuing invitations.
+On a fresh central host run the installation once with the approved
+recipe. If you followed the opening sequence, start with the readiness
+check. Verify the Management writer, [HTTPS proxy and WAVE sign-in](native/netbranch-install/README.md#verify-the-wave-connection)
+before issuing invitations.
 
 ```bash
-sudo ./installers/install central --config /root/central.toml --non-interactive
+sudo ./setup install /root/central.toml
 curl --fail http://127.0.0.1:33080/readyz
+```
+
+For an approved unattended host only, create one private invitation.
+
+```bash
 sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 --config /etc/netbranch/central.toml --output /root/build.invite
 ```
 
@@ -253,9 +299,10 @@ private channel. For an attended endpoint, omit `invitation_file`. Use
 the following commands on the endpoint host.
 
 ```bash
-sudo ./installers/install join --config /root/join.toml --non-interactive
+sudo ./setup install /root/join.toml
+# Machine or gateway only
 sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml
-sudo ip -4 route show dev netbranch6
+ip -4 route show dev netbranch6
 ```
 
 From an unlocked local console, run `netbranch up` as the desktop user. Pending human enrollment prints the review URL and display code. Match
@@ -265,11 +312,12 @@ setup. Consult the [agent runbook](../client/internal/meshagent/v6/)
 for disconnect, retirement and recovery.
 
 A fresh deployment refuses existing managed paths. If a service cannot
-start, run `sudo ./installers/install source-status --json` and inspect
+start, run `sudo ./setup status --json` and inspect
 `journalctl` for the listed units. A failed activation can leave installed
 files and prerequisite services. The receipt records `activation-failed`. Preserve the receipt, enrollment state and
-operator policy. Correct the reported prerequisite and use `resume-install` with the same
-private recipe and inputs. For a damaged executable in an otherwise verified
+operator policy. Correct the reported prerequisite and use
+`sudo ./setup resume-install /root/central.toml` or supply the original
+endpoint recipe. Retain all associated enrollment inputs. For a damaged executable in an otherwise verified
 installation, use `repair`. Review [recovery](native/netbranch-install/README.md)
 before taking action. On a central host add `--companion` to manage its local agent.
 Use a separate migration plan for v5 hosts.
@@ -283,11 +331,10 @@ from the staging result. The reusable release contains binaries and license noti
 generates its own private runtime files.
 
 ```bash
-installer=./installers/native/netbranch-install/netbranch-install
-sudo "$installer" stage --config /root/join.toml --non-interactive --json
-sudo "$installer" upgrade --release /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab --json
+sudo ./setup stage /root/join.toml --json
+sudo ./setup upgrade /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab --json
 # To reverse that transition after checking the operating state
-sudo "$installer" rollback --json
+sudo ./setup rollback --json
 ```
 
 Replace the example UUID with the actual staging ID. Retain the previous release

@@ -1,9 +1,13 @@
-<!-- README.md|examples/installers/README.md|rev 6.1.0 -->
+<!-- README.md|examples/installers/README.md|rev 6.2.3 -->
 # Source installer examples
+
+Start with the [setup runbook](../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
 
 Use this directory with [the source installer](../../installers/README.md).
 These are example origins, identities and inert fixture strings. Generate actual
 one-use enrollment values in the issuing service. Never commit populated files.
+
+Use [the optional browser entry](private-entry/README.md) after commissioning to add a LAN shortcut and an opt-in public HTTPS route on a separate gateway.
 
 | Start with | Intended operator | What determines the deployment |
 | --- | --- | --- |
@@ -46,6 +50,8 @@ consumption and binding to the intended deployment.
 
 ## Generate the files
 
+To use your own private copy of a recipe in the [terminal guide](../../installers/native/netbranch-install/README.md#guided-installation), run `./setup` as an ordinary user, choose the role and enter the file's absolute path. Use the individual commands below for scripted deployments.
+
 On Ubuntu 26.04, run the [native installer](../../installers/native/netbranch-install/README.md)
 from a reviewed checkout. Supply a missing or partial recipe in a private
 root-owned directory. The coordinator also needs an existing PostgreSQL
@@ -53,36 +59,42 @@ writer and distinct credentials for Management and DNS. Protect the recipe
 and the private directory created beside it.
 
 ```bash
-bash installers/native/netbranch-install/bootstrap.sh
-installer=./installers/native/netbranch-install/netbranch-install
-sudo "$installer" configure-source --role central --config /root/central.toml
-sudo "$installer" plan --config /root/central.toml --non-interactive --json
-sudo "$installer" render --config /root/central.toml --output /root/central-preview
+./setup build
+sudo ./setup prepare central /root/central.toml --json
+# Optional private preview
+sudo ./setup render /root/central.toml /root/central-preview
 ```
 
-For a workstation use `--role join` and enter the coordinator origin. For
+Run `./setup build` as an ordinary user in each reviewed checkout.
+An offline build uses `./setup build --offline` with the
+[pinned header and installed packages](../../installers/native/netbranch-install/README.md#1-compile-from-the-checkout).
+Use `prepare join` on a workstation and enter the coordinator origin. For
 a server leave the coordinator prompt blank and paste the invitation at the
 hidden prompt. A LAN gateway requires a site-specific machine invitation.
 An ordinary machine receives no LAN publication rights. Setup prompts for missing settings and keeps explicit
 values. The wizard generates a commented installer TOML and stores pasted
 values in a private file beside it, such as `/root/.central.inputs-XXXX/wave.link`.
-It never redeems enrollment material. Stage and install render fresh outputs
-from the normalized recipe, so generated UUIDs differ between previews.
+Preparation never redeems enrollment material. A retained preview contains
+private data and its own generated installation ID. Source staging builds
+the programs. Installation creates the live settings on the destination.
 
 Alternatively, save one example TOML outside the repository as a regular file
-owned by root or the invoking account, mode `0600`. Replace example settings
+owned by root for sudo operations, mode `0600`. Replace example settings
 and any required link or invitation with site-specific values. Preserve the
 same permissions on external enrollment files. Symlinks, hard links,
 multiple lines in an enrollment string and unknown TOML keys are rejected.
 
 ```bash
-installer=./installers/native/netbranch-install/netbranch-install
-sudo "$installer" configure-source --role join --config /root/join.toml
-sudo "$installer" render --config /root/join.toml --output /root/join-preview
-sudo "$installer" plan --config /root/join.toml --json
+sudo ./setup prepare join /root/join.toml --json
+# Optional private preview
+sudo ./setup render /root/join.toml /root/join-preview
 ```
 
-Pass `--non-interactive` to suppress prompts and list missing inputs. Read the
+Add `--non-interactive` to `prepare` to require complete file inputs.
+For an existing recipe with `role` already set, `sudo ./setup plan /root/join.toml`
+performs a read-only check. After approval, run `sudo ./setup install /root/join.toml`
+on the endpoint or `sudo ./setup install /root/central.toml` on the coordinator.
+Read the
 [deployment checks](../../installers/README.md#4-check-activation-and-ownership) before installing.
 Keep all preview and staging directories private. Delete obsolete previews
 when no installer still references a link or invitation inside them.

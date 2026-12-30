@@ -1,20 +1,32 @@
-# join.toml|examples/installers/join.toml|rev 4.0.0
-# Copy to a private, absolute path and use sudo ./installers/install join --config PATH.
-schema = 1                 # Installer format.
-role = "join"              # Compile and install the agent for an attended Linux workstation.
-coordinator = "https://connect.example.org" # Exact public origin from Site Manager.
-dependencies = "apt"       # Install OS prerequisites. No NetBranch application package.
-go_bin = "/usr/local/go/bin/go" # Select the verified compiler, accessible by nb-build.
-source_cache = ""          # A local file proxy directory selects offline mode.
+# join.toml|examples/installers/join.toml|rev 4.1.0
+# Store outside the checkout in a root-owned 0700 directory, file mode 0600.
+# Replace all example values. See SETUP_RUNBOOK.md before activation.
+# Automatic. Keep integer 1 for the current installer format.
+schema = 1
 
-# Management and verified endpoint settings
-# Reachable local IPv4 address and UDP port, e.g. 192.0.2.11:51820. Blank selects the single default route source.
+# Required in a saved recipe. Keep this role. The guide supplies it for a new file.
+role = "join"
+
+# Required for human sign-in. Use the registered HTTPS origin without a port, path or trailing slash.
+coordinator = "https://connect.example.org"
+
+# Optional. Use "apt" for package provisioning or "offline" with all prerequisites and a local Go proxy.
+dependencies = "apt"
+
+# Automatic default. Change only to an absolute path to Go 1.26.10 or 1.26.12 executable by nb-build.
+go_bin = "/usr/local/go/bin/go"
+
+# Required for offline mode. An absolute Go file proxy root selects offline automatically. Otherwise leave blank.
+source_cache = ""
+
+# Automatic if blank. Override with a reachable non-overlay IPv4 and UDP port such as 192.0.2.11:51820 on multihomed hosts.
 endpoint = ""
-# DNS label shown during enrollment. Blank selects the local short hostname.
+
+# Automatic if blank. Override the short hostname with a lowercase DNS label of up to 63 characters.
 label = ""
-# Optional PEM trust bundle for a private coordinator. Leave blank for system trust.
+
+# Optional. Specify the absolute path to the coordinator CA bundle. Leave blank for system trust.
 ca_file = ""
-# Keep -1 on workstations and ordinary servers. A dedicated WAVE gateway
-# may publish 172.16.N.0/24 only if its NBI1 invitation explicitly authorizes N
-# and its dedicated LAN interface owns 172.16.N.254/24. Valid sites are 0–254.
+
+# Optional. Keep -1 to disable LAN publication. Use 0–254 only with a matching site invitation and the assigned .254/24 LAN.
 gateway_site = -1

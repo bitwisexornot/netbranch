@@ -1,4 +1,4 @@
-// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.1.0
+// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.2.0
 #include "schema.hpp"
 
 #include <openssl/evp.h>
@@ -291,7 +291,7 @@ void validate(nb::Settings& s,bool complete,bool site_action) {
     }
 }
 
-int helper(const std::string& file,Args args,bool quiet=false){
+int helper(const std::string& file,Args args,const fs::path& output={}){
     const auto root=fs::canonical("/proc/self/exe").parent_path().parent_path();
     auto script=root/file;
     require(fs::is_regular_file(script),"run the installer from a complete source checkout");
@@ -302,10 +302,11 @@ int helper(const std::string& file,Args args,bool quiet=false){
     auto pid=fork();
     require(pid>=0,"cannot run service helper");
     if(!pid){
-        if(quiet){
-            int out=open("/dev/null",O_WRONLY);
+        if(!output.empty()){
+            const int flags=output=="/dev/null"?O_WRONLY:O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW;
+            int out=open(output.c_str(),flags,0600);
             if(out<0||dup2(out,STDOUT_FILENO)<0) _exit(126);
-            close(out);
+            if(out!=STDOUT_FILENO) close(out);
         }
         char path[]="PATH=/usr/sbin:/usr/bin:/sbin:/bin";
         char* environment[]={path,nullptr};
@@ -323,21 +324,50 @@ struct Options {
     bool interactive=isatty(STDIN_FILENO),json=false,companion=false;
 
     Options(int argc,char** argv): action(argv[1]) {
-        const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
+        const bool status=action=="status";
+        if(status) action="source-status";
+        const std::set<std::string> actions={"prepare","install","configure-source","render","plan","stage","central","join",
             "source-status","upgrade","rollback","repair","resume-install","migrate","migrate-coordinator","reserve-site","enroll-site","enroll-central","export-hosts"};
         require(actions.contains(action),"unknown action, see --help");
+        // Both forms share the validation below. Positional commands consume
+        // only reviewed files, except prepare which owns the questionnaire.
+        int i=2;
+        auto operand=[&]{ return i<argc && !std::string_view(argv[i]).starts_with('-'); };
+        auto take=[&]{
+            require(operand()&&argv[i][0],"missing input or output, see --help");
+            return argv[i++];
+        };
+        const bool compact=status || action=="prepare" || action=="install" || operand();
+        if(compact){
+            interactive=interactive && action=="prepare";
+            if(action=="prepare" && operand() && (std::string_view(argv[i])=="central" ||
+                                                  std::string_view(argv[i])=="join")) role=take();
+            if(action=="upgrade") release=take();
+            else if(!status){
+                require(action=="prepare" || action=="install" || action=="plan" || action=="stage" ||
+                        action=="render" || action=="resume-install" || action=="migrate-coordinator" ||
+                        site(),"this action requires named arguments, see --help");
+                config=take();
+                if(action=="enroll-central") handoff=take();
+                if(action=="reserve-site"||action=="enroll-site") request=take();
+                if(action=="export-hosts") site_number=take();
+                if(action=="render"||action=="export-hosts") output=take();
+                if(action=="migrate-coordinator" || (action=="install" && operand())) release=take();
+            }
+        }
         std::set<std::string> seen;
-        for(int i=2;i<argc;i++){
+        for(;i<argc;i++){
             std::string key=argv[i];
             require(seen.insert(key).second,"duplicate argument");
             if(key=="--non-interactive"){interactive=false;continue;}
             if(key=="--json"){json=true;continue;}
+            if(key=="--companion"&&action!="migrate"){companion=true;continue;}
+            require(!compact,"unexpected argument after positional inputs, see --help");
             if(action=="migrate"){
                 if(key=="--plan"||key=="--apply")continue;
                 require(key=="--config"||key=="--output"||key=="--review",
                         "migrate accepts only a migration recipe, review and output path");
             }
-            if(key=="--companion"){companion=true;continue;}
             require(i+1<argc,"missing argument value");
             const char* value=argv[++i];
             if(key=="--config")config=value;
@@ -382,11 +412,12 @@ struct Options {
             require(!json,"site administration returns a human-readable receipt");
         }
         const bool lifecycle=action=="upgrade"||action=="rollback"||action=="repair";
-        require(!companion || lifecycle || action=="source-status" || action=="join" || action=="resume-install",
+        require(!companion || lifecycle || action=="source-status" || action=="join" ||
+                action=="install" || action=="resume-install",
                 "--companion selects the optional local agent on a central host");
         const bool must_stage=action=="upgrade"||action=="migrate-coordinator";
         require((!must_stage || !release.empty()) && (release.empty() ||
-                (release.is_absolute() && (must_stage || action=="central" || action=="join"))),
+                (release.is_absolute() && (must_stage || action=="install" || action=="central" || action=="join"))),
                 "use an absolute --release directory for upgrade, migrate-coordinator or staged deployment");
         require(!lifecycle || role.empty(),"the installed receipt selects the role");
         require((action!="source-status"&&!lifecycle)==!config.empty(),"choose --config /absolute/file.toml for this action");
@@ -407,7 +438,9 @@ int run(const Options& opts) {
         if(opts.json) args.emplace_back("--json");
         return helper("migration.py",args);
     }
-    const bool configuring=opts.action=="configure-source";
+    const bool preparing=opts.action=="prepare";
+    const bool configuring=preparing||opts.action=="configure-source";
+    const bool installing=opts.action=="install";
     if(opts.action=="upgrade"||opts.action=="rollback"||opts.action=="repair"){
         Args args{opts.action};
         if(opts.companion) args.emplace_back("--companion");
@@ -427,7 +460,10 @@ int run(const Options& opts) {
     bool exists=fs::symlink_status(dest).type()!=fs::file_type::not_found;
     require(exists||configuring||opts.interactive,"configuration is missing, use configure-source first");
     auto original=exists?read_private(dest):""s;
+    // install accepts no role override. The typed recipe is authoritative.
     auto settings=nb::parse(original,opts.role);
+    const auto& action=installing?settings.text("role"):opts.action;
+    require(!opts.companion || settings.text("role")=="join","only a join recipe can be a companion");
     if(opts.action=="enroll-central"&&!settings.at("site").supplied){
         require(opts.interactive,"set the central site number in the recipe");
         ask(settings,"site","Central site number, 0 for A or 1 for B");
@@ -437,7 +473,8 @@ int run(const Options& opts) {
     Scratch scratch(configuring?dest.parent_path()/("."+dest.stem().string()+".inputs"):
                     fs::path(geteuid()?"/tmp/nb-recipe":"/run/nb-recipe"));
     bool saved_token=!opts.site()&&enrollment(settings,scratch.path,opts.interactive);
-    validate(settings,configuring||opts.site()||opts.action=="central"||opts.action=="join",opts.site());
+    const bool deploying=action=="central"||action=="join";
+    validate(settings,configuring||opts.site()||deploying,opts.site());
     const auto recipe=scratch.path/"installer.toml";
     write_private(recipe,settings.serialize());
 
@@ -455,13 +492,28 @@ int run(const Options& opts) {
         if(!opts.interactive) args.emplace_back("--non-interactive");
         return helper("dns.py",args);
     }
-    if(configuring){
-        // Perform a full trial render, including the selected DNS and edge
-        // profiles, before replacing a single byte of operator configuration.
+    if(configuring || installing){
+        // Exercise the selected DNS, edge and endpoint renderers before
+        // publication or system changes, even with a hand-written recipe.
         auto preview=scratch.path/"trial";
-        int rc=helper("source.py",{"render","--config",recipe.string(),"--output",preview.string(),"--non-interactive"},true);
+        int rc=helper("source.py",{"render","--config",recipe.string(),"--output",preview.string(),"--non-interactive"},"/dev/null");
         if(rc) return rc;
         fs::remove_all(preview);
+    }
+    std::string plan;
+    if(preparing || opts.action=="stage" || deploying){
+        Args args{"plan","--config",recipe.string(),"--non-interactive"};
+        if(preparing && opts.json) args.emplace_back("--json");
+        // Hold the plan until the recipe it describes has been published.
+        auto report=scratch.path/"plan";
+        int rc=helper("source.py",args,preparing?report:fs::path("/dev/null"));
+        if(rc) return rc;
+        if(preparing){
+            plan=read_private(report);
+            fs::remove(report);
+        }
+    }
+    if(configuring){
         FD parent(open(dest.parent_path().c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC));
         require(flock(parent.fd,LOCK_EX|LOCK_NB)==0,"another configuration is being published");
         if(exists){
@@ -473,16 +525,13 @@ int run(const Options& opts) {
         }
         scratch.keep=saved_token;
         require(fsync(parent.fd)==0,"cannot synchronize recipe directory");
-        if(opts.json) std::cout<<"{\"state\":\"configured\",\"role\":\""<<settings.text("role")<<"\",\"config\":\""<<dest.string()<<"\"}\n";
+        if(preparing) std::cout<<plan;
+        else if(opts.json) std::cout<<"{\"state\":\"configured\",\"role\":\""<<settings.text("role")<<"\",\"config\":\""<<dest.string()<<"\"}\n";
         else std::cout<<"Configured "<<settings.text("role")<<" in "<<dest.string()<<"\n";
         return 0;
     }
 
-    if(opts.action=="stage"||opts.action=="central"||opts.action=="join"){
-        int rc=helper("source.py",{"plan","--config",recipe.string(),"--non-interactive"},true);
-        if(rc) return rc;
-    }
-    Args args{opts.action,"--config",recipe.string(),"--non-interactive"};
+    Args args{action,"--config",recipe.string(),"--non-interactive"};
     if(opts.companion)args.emplace_back("--companion");
     if(!opts.release.empty())args.insert(args.end(),{"--release",opts.release.string()});
     if(opts.action=="render")args.insert(args.end(),{"--output",opts.output.string()});
@@ -494,7 +543,16 @@ int run(const Options& opts) {
 int main(int argc,char** argv) {
     umask(0077);
     if(argc<2||std::string_view(argv[1])=="--help"){
-        std::cout<<"NetBranch source installer 4.1.0\n"
+        std::cout<<"NetBranch source installer 4.2.0\n"
+            "Short commands use absolute paths. Only prepare prompts for missing answers.\n"
+            "  prepare [central|join] RECIPE     configure, trial-render and show the plan\n"
+            "  install RECIPE [RELEASE]         verify, deploy the declared role and check health\n"
+            "  plan RECIPE | render RECIPE OUTPUT | stage RECIPE | status\n"
+            "  reserve-site|enroll-site RECIPE REQUEST | enroll-central RECIPE HANDOFF\n"
+            "  export-hosts RECIPE SITE OUTPUT | resume-install RECIPE\n"
+            "  upgrade RELEASE | migrate-coordinator RECIPE RELEASE\n"
+            "Supply the role for new recipes. Review the plan before running install.\n"
+            "Named commands and recovery options\n"
             "  configure-source --role central|join --config /root/recipe.toml\n"
             "  plan|stage|central|join --config /root/recipe.toml\n"
             "  render --config /root/recipe.toml --output /root/new-directory\n"
