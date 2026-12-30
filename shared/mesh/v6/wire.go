@@ -1,4 +1,4 @@
-// wire.go|shared/mesh/v6/wire.go|rev 4.0.0
+// wire.go|shared/mesh/v6/wire.go|rev 6.0.1
 
 // Package v6 describes authenticated messages inside the Management envelope.
 package v6
@@ -16,7 +16,8 @@ type Request struct {
 	Method, Network, Installation, Operation, Challenge string
 	Join, Label, Endpoint, Invitation                   string
 	Receipt                                             *Receipt
-	GatewaySite                                         *int `json:",omitempty"`
+	TransportKey                                        []byte `json:",omitempty"`
+	GatewaySite                                         *int   `json:",omitempty"`
 }
 
 type Receipt struct {
@@ -36,7 +37,17 @@ type Peer struct {
 	GatewaySite                 *int `json:",omitempty"`
 }
 
+// Transport is delivered only inside an authenticated Sync frame. There
+// is intentionally no independent relay password or peer credential file.
+type Transport struct {
+	Signal, Relay, STUN     string
+	VerificationKey, Ticket []byte
+}
+
 type Lease struct {
+	Session            string
+	MTU                int
+	Transport          *Transport `json:",omitempty"`
 	Network            string
 	Generation, Serial int64
 	Issued, Expires    time.Time

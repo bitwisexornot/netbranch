@@ -1,4 +1,4 @@
-// registration.go|management/server/mesh/v6/registration.go|rev 4.0.0
+// registration.go|management/server/mesh/v6/registration.go|rev 6.0.1
 
 // Package v6 contains the opt-in PostgreSQL-backed coordinator core.
 // No HTTP or gRPC listener is opened here.
@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
@@ -40,6 +41,7 @@ type authority interface {
 
 type Coordinator struct {
 	db        *sql.DB
+	transport ed25519.PrivateKey
 	key       wgtypes.Key
 	wrap      cipher.AEAD
 	auth      authority

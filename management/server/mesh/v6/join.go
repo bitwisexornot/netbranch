@@ -1,12 +1,14 @@
-// join.go|management/server/mesh/v6/join.go|rev 4.0.0
+// join.go|management/server/mesh/v6/join.go|rev 6.0.1
 
 package v6
 
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -67,6 +69,7 @@ func (c *Coordinator) receive(ctx context.Context, method string, key wgtypes.Ke
 	var req Request
 	if decoder.Decode(&req) != nil || decoder.Decode(new(any)) != io.EOF || req.Method != method ||
 		req.Network != c.networkID || len(req.Challenge) != 43 ||
+		len(req.TransportKey) != 0 && (method != "Sync" || len(req.TransportKey) != ed25519.PublicKeySize) ||
 		!network.ValidID(req.Installation) || !network.ValidID(req.Operation) {
 		return nil, ErrDenied
 	}
@@ -225,8 +228,11 @@ func (c *Coordinator) refresh(ctx context.Context, key wgtypes.Key, req Request)
         AND (a.expires_at>clock_timestamp() OR p.id IS NOT NULL)
         AND (a.grant_expires IS NULL OR a.grant_expires>clock_timestamp())`,
 		req.Join, req.Installation, key[:], c.networkID).Scan(&token, &subject, &approved, &fresh, &active, &beforeLookup)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrDenied
+	}
+	if err != nil {
+		return ErrUnavailable
 	}
 	if !approved {
 		return ErrPending

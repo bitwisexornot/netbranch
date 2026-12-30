@@ -1,4 +1,4 @@
-// machine.go|management/server/mesh/v6/machine.go|rev 4.0.0
+// machine.go|management/server/mesh/v6/machine.go|rev 6.0.1
 
 package v6
 
@@ -185,14 +185,23 @@ func (c *Coordinator) logout(ctx context.Context, key wgtypes.Key, req Request) 
 	}
 	defer tx.Rollback()
 	var token []byte
+	var expires sql.NullTime
 	var revoked bool
-	if err = tx.QueryRowContext(ctx, `SELECT a.encrypted_grant,a.revoked FROM netbranch_v6.network n
+	if err = tx.QueryRowContext(ctx, `SELECT a.encrypted_grant,a.revoked,a.grant_expires FROM netbranch_v6.network n
         JOIN netbranch_v6.admission a ON a.network=n.id WHERE a.id=$1 AND a.device_key=$2
-        AND a.installation_id=$3 AND n.id=$4 FOR UPDATE OF n,a`, req.Join, key[:], req.Installation, c.networkID).Scan(&token, &revoked); err != nil {
+        AND a.installation_id=$3 AND n.id=$4 FOR UPDATE OF n,a`, req.Join, key[:], req.Installation, c.networkID).Scan(&token, &revoked, &expires); errors.Is(err, sql.ErrNoRows) {
 		return ErrDenied
+	}
+	if err != nil {
+		return ErrUnavailable
 	}
 	if revoked {
 		return nil
+	}
+	if len(token) > 0 && expires.Valid {
+		if err = c.queueRevocation(ctx, tx, token, []byte("grant:"+req.Join), expires.Time); err != nil {
+			return ErrUnavailable
+		}
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE netbranch_v6.admission SET revoked=true,encrypted_grant=NULL WHERE id=$1`, req.Join); err != nil {
 		return ErrUnavailable
@@ -207,11 +216,7 @@ func (c *Coordinator) logout(ctx context.Context, key wgtypes.Key, req Request) 
 		return ErrUnavailable
 	}
 	if len(token) > 0 {
-		data, err := c.wrap.Open(nil, nil, token, []byte("grant:"+req.Join))
-		if err == nil {
-			c.revoke(ctx, string(data))
-			clear(data)
-		}
+		c.retryRevocations(ctx)
 	}
 	return nil
 }

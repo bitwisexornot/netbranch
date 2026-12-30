@@ -1,8 +1,9 @@
-// runtime.go|management/server/mesh/v6/runtime.go|rev 4.0.0
+// runtime.go|management/server/mesh/v6/runtime.go|rev 6.0.1
 package v6
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/browser"
 	rpc "github.com/bitwisexornot/netbranch/shared/management/proto/v6"
+	"github.com/bitwisexornot/netbranch/shared/peerauth"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -29,6 +31,7 @@ type Inputs struct {
 	roots            *x509.CertPool
 	pairing          string
 	wrap, management [32]byte
+	transport        ed25519.PrivateKey
 }
 
 func keyFile(path string) ([32]byte, error) {
@@ -68,6 +71,15 @@ func Check(path string) (Inputs, error) {
 	if in.management, err = keyFile(p.ManagementKeyFile); err != nil || in.management == in.wrap {
 		return Inputs{}, ErrProfile
 	}
+	pem, err := protected(p.TransportKey, true)
+	if err != nil {
+		return Inputs{}, ErrProfile
+	}
+	in.transport, err = peerauth.ParseSigningKeyPEM(pem)
+	clear(pem)
+	if err != nil {
+		return Inputs{}, ErrProfile
+	}
 	pair, err := protected(p.PairingFile, true)
 	if err != nil {
 		return Inputs{}, ErrProfile
@@ -86,6 +98,7 @@ func (in Inputs) start(ctx context.Context) (*Coordinator, func(), error) {
 	if err = db.QueryRowContext(ctx, `SELECT has_table_privilege(current_user,'netbranch_v6.delivery','INSERT')
         AND has_table_privilege(current_user,'netbranch_v6.web_session','SELECT')
         AND has_column_privilege(current_user,'netbranch_v6.machine','gateway_site','UPDATE')
+        AND has_table_privilege(current_user,'netbranch_v6.operation','SELECT')
         AND has_table_privilege(current_user,'netbranch_v6.invitation','SELECT')`).Scan(&provisioned); err != nil || !provisioned {
 		db.Close()
 		return nil, nil, errMigration
@@ -97,6 +110,7 @@ func (in Inputs) start(ctx context.Context) (*Coordinator, func(), error) {
 		db.Close()
 		return nil, nil, err
 	}
+	c.transport = in.transport
 	return c, func() { db.Close() }, nil
 }
 
@@ -216,6 +230,7 @@ func (in Inputs) Serve(ctx context.Context) error {
 		case <-clean.C:
 			bounded, cancel := context.WithTimeout(ctx, 10*time.Second)
 			_, _ = (browser.PostgresPending{DB: c.db}).Sweep(bounded)
+			c.retryRevocations(bounded)
 			cancel()
 		}
 	}

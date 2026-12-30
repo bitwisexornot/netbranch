@@ -1,14 +1,17 @@
-// lease.go|management/server/mesh/v6/lease.go|rev 4.0.0
+// lease.go|management/server/mesh/v6/lease.go|rev 6.0.1
 package v6
 
 import (
 	"context"
+	"crypto/ed25519"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
 	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
+	"github.com/bitwisexornot/netbranch/shared/peerauth"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
@@ -31,14 +34,17 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 	var err error
 	// Serialize issuance and membership changes at one network row. Preserve
 	// the original actor, address, peer ID and label when a reply was lost.
-	lease := Lease{Network: c.networkID, RefreshSeconds: 120}
+	lease := Lease{Network: c.networkID, Session: req.Operation, MTU: 1380, RefreshSeconds: 120, Peers: []Peer{}}
 	var suffix, label string
 	var all bool
 	err = tx.QueryRowContext(ctx, `SELECT n.generation,n.suffix,p.bidirectional_allow_all FROM netbranch_v6.network n
         JOIN netbranch_v6.policy p ON p.network=n.id WHERE n.id=$1 AND n.enabled AND n.revision=$2 FOR NO KEY UPDATE OF n`,
 		c.networkID, c.binding.Revision).Scan(&lease.Generation, &suffix, &all)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrDenied
+	}
+	if err != nil {
+		return nil, ErrUnavailable
 	}
 	var enrolled string
 	err = tx.QueryRowContext(ctx, `SELECT a.label,coalesce(p.id::text,'') FROM netbranch_v6.admission a
@@ -48,8 +54,11 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
         AND NOT a.revoked AND (m.admission IS NOT NULL OR a.grant_expires>clock_timestamp())
         AND coalesce(m.checked_at,a.checked_at)>clock_timestamp()-interval '60 seconds' FOR UPDATE OF a`,
 		req.Join, c.networkID, req.Installation, key[:]).Scan(&label, &enrolled)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrDenied
+	}
+	if err != nil {
+		return nil, ErrUnavailable
 	}
 	if enrolled == "" {
 		if req.Method != "FinishJoin" {
@@ -133,4 +142,22 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 		return nil, ErrUnavailable
 	}
 	return &lease, nil
+}
+
+// Only the authenticated device on its active Sync session can request a
+// ticket. Both services verify the existing hostname-specific peer proof.
+// Renewing a map rotates the ticket, never extending it beyond the map.
+func (c *Coordinator) authorizeTransport(req Request, l *Lease) error {
+	if req.Method != "Sync" || len(req.TransportKey) != ed25519.PublicKeySize || len(c.transport) != ed25519.PrivateKeySize {
+		return ErrDenied
+	}
+	ticket, err := peerauth.IssueEd25519Token(c.transport, peerauth.Token{
+		WGPub: l.Self.Key, AuthPub: ed25519.PublicKey(req.TransportKey), Expiry: l.Expires,
+	})
+	if err != nil {
+		return ErrUnavailable
+	}
+	host := strings.TrimPrefix(c.binding.Origin, "https://")
+	l.Transport = &wire.Transport{Signal: c.binding.Origin, Relay: "wss://" + host + "/relay", STUN: "stun:" + host + ":3478", VerificationKey: c.transport.Public().(ed25519.PublicKey), Ticket: ticket}
+	return nil
 }
