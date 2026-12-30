@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/README.md|rev 5.0.2 -->
+<!-- README.md|management/server/mesh/README.md|rev 5.0.3 -->
 # NetBranch 5.0 coordinator and Site Manager
 
 For protocol 6 go to the [current source-built coordinator](v6/README.md). The remainder of this document covers schema 5 only.
@@ -17,7 +17,7 @@ Select the issuing authority and target site separately at approval.
 | Directory | Responsibility |
 | --- | --- |
 | [`browser/`](browser/) | V1 issuer HTTPS client and pending authorization storage, independent of the v5 Exchange. |
-| [`v6/`](v6/) | Preview coordinator core, separate PostgreSQL migrations, profile inspection and authenticated peer-only map checkout. No live v6 listener. |
+| [`v6/`](v6/) | Separate protocol 6 coordinator, migration set, HTTPS listener and [Site Manager](v6/README.md#use-site-manager). |
 | `exchange/` | Private approval, issuance and machine decisions over the authenticated exchange. |
 | `feed/` | Stream readers, snapshot recovery and durable acknowledgments. |
 | `internal/txguard/` | Transaction cleanup shared by the coordinator and feed code. |
@@ -204,7 +204,12 @@ history. Freshness and issuer health gate eligibility independently.
 
 ## One-use approvals and Site Manager
 
-Open `/v5/sites` at either configured member. The public page contains no
+Open `/v5/sites` at either configured member. Use **Site inventory** and
+**Prepare request** in the dark navigation menu. **Confirm with WAVE** and
+**Operation result** appear when the corresponding step is available.
+The local [AdminLTE styles](../../../third_party/adminlte/README.md)
+ship in the existing manager stylesheet. This console retains its
+same-origin script and approval files. The public page contains no
 site inventory or operator session. Choose the issuing WAVE authority, then
 **Load sites**. Review the exact action, target, revision and operation. Save
 the approval request and obtain one approval at the issuing WAVE authority.

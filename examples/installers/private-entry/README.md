@@ -1,7 +1,7 @@
-<!-- README.md|examples/installers/private-entry/README.md|rev 1.0.0 -->
+<!-- README.md|examples/installers/private-entry/README.md|rev 1.0.1 -->
 # Open Site Manager from a browser
 
-The installer runs in a terminal. The browser handles WAVE sign-in, management, read-only inventory and human enrollment approval. A server holding an approved one-use invitation can join from the CLI. An operator can always start at the registered Site Manager address if the shortcut is absent.
+See [Site Manager controls and approval](../../../management/server/mesh/v6/README.md#use-site-manager) for the dashboard and device screens. The installer runs in a terminal. The browser handles WAVE sign-in, management, read-only inventory and human enrollment approval. A server holding an approved one-use invitation can join from the CLI. An operator can always start at the registered Site Manager address if the shortcut is absent.
 
 | Address in this example | Browser behavior |
 |---|---|

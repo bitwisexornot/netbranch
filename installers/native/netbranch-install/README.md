@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.6 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.7 -->
 # NetBranch C++20 source installer
 
 Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -275,7 +275,10 @@ sudo ./setup install /root/central.toml
 
 Confirm public HTTPS and gRPC forwarding independently. Local readiness
 verifies the registered network, policy and writer. For each unattended
-machine, use Site Manager or issue one invitation on the central host.
+machine, choose **Invite server** in [Site Manager](../../../management/server/mesh/v6/README.md#use-site-manager)
+or issue one invitation on the central host. In the browser, leave
+**Gateway site** blank for a regular server. Enter the assigned number
+only for a gateway that owns the corresponding LAN.
 Transfer the private file securely. An unused invitation expires in 24 hours.
 
 ```bash
@@ -358,7 +361,9 @@ checking or recovering this agent. Keep the coordinator's receipt separate.
 2. From the intended network, open the approved public coordinator HTTPS
    origin with certificate verification enabled. In Site Manager select
    **View inventory only**, finish WAVE sign-in in the same tab and check
-   the expected organization and network. This exercises the issuer,
+   the expected organization and network. In **Devices**, verify the
+   expected labels, addresses and sites. The read-only view should omit
+   removal, policy editing and invitation controls. This exercises the issuer,
    callback and a fresh read grant separately from process readiness.
 3. On an attended endpoint, use `netbranch up` in the unlocked local
    session. Verify the label and code before approving. Check

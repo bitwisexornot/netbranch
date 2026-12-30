@@ -1,4 +1,4 @@
-<!-- README.md|client/android/app-integration/v6/README.md|rev 6.1.0 -->
+<!-- README.md|client/android/app-integration/v6/README.md|rev 6.1.1 -->
 # NetBranch v6 for Android
 
 This Android application uses the [Go binding](../../mobilejoin/) and the
@@ -14,7 +14,8 @@ pairing link, machine invitation, password or factor belongs in the app.
 2. Approve the system VPN dialog. The service selects its IPv4 endpoint,
    generates an installation ID and WireGuard key and requests admission.
 3. Choose **Review in browser**. Compare the displayed code and device
-   label with the approval page, sign in to WAVE and approve this device.
+   label on **Join Private**. If both match, select **Codes match · Sign in
+   with WAVE** and approve this device.
    Returning to the app or rotating the display leaves the request intact.
 4. **Active** means the service applied and acknowledged a fresh network
    map. An open browser, a redirect or a completed WAVE sign-in alone
@@ -26,7 +27,9 @@ pairing link, machine invitation, password or factor belongs in the app.
 6. Removing Android VPN permission closes the local tunnel immediately.
    The service requests remote retirement. When offline, retry retirement
    online before reconnecting. Keep the original application data until
-   retirement succeeds. For lost keys retire the device in Site Manager.
+   retirement succeeds. For lost keys open [Site Manager](../../../../management/server/mesh/v6/README.md#use-site-manager)
+   with management access. In **Devices**, verify the address before using
+   **Remove device** and **Confirm removal**.
 
 ## Responsibilities and interfaces
 

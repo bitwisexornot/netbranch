@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/v6/README.md|rev 6.0.1 -->
+<!-- README.md|management/server/mesh/v6/README.md|rev 6.0.2 -->
 # Protocol v6 coordinator and Linux agents
 
 This package implements PostgreSQL-backed enrollment, interactive approval,
@@ -30,7 +30,7 @@ this Linux release.
 | [revocation.go](revocation.go) | Retire sessions locally and retry remote withdrawal through a shared PostgreSQL queue. |
 | [runtime.go](runtime.go) | Protected inputs, service startup, RPC limits and health endpoints. |
 | [machine.go](machine.go) | Single-use invitations, transactional admission, operation receipts, application ACK and retirement. |
-| [web.go](web.go) | Same-tab device approval and site administration. |
+| [site.html](site.html), [site.css](site.css) and [web_test.go](web_test.go) | Embedded Site Manager views, responsive layout and rendering tests. |
 | [registration.go](registration.go) | Durable credentials before registration, recovery through authenticated connection lookup and transactional creation of Private. |
 | [join.go](join.go) | One-use challenge, authenticated device envelope, same-tab callback, grant storage and revocation. |
 | [lease.go](lease.go) | Transactional peer allocation and encrypted map checkout with bounded lifetime. |
@@ -118,6 +118,39 @@ trust anchor. Each key file contains the standard padded Base64 encoding
 of a distinct 32-byte random key followed by an optional LF. Preserve the
 original protected pairing file across restarts. Registration recovery
 consults the saved binding before attempting any one-time pairing.
+
+## Use Site Manager
+
+Open the registered coordinator HTTPS origin, for example `https://connect.example.org/`.
+The [optional shortcuts](../../../../examples/installers/private-entry/README.md)
+redirect to this page. Use a device's own enrollment link to approve it.
+On **Join Private**, check the device label and code. If both match the
+device in front of you, select **Codes match · Sign in with WAVE**. Close
+the tab on a mismatch.
+
+At the home page choose **View inventory only** for observation or **Sign in
+with WAVE** for an authorized management session. Finish approval in the same
+tab. Confirm the displayed account and scope. The menu moves above the
+content on small screens. **Sign out** ends this Site Manager session.
+Switching from inventory to management requires a new WAVE approval.
+
+| Menu item | Operator action |
+| --- | --- |
+| Overview | Check the displayed device and gateway counts and current peer policy. A gateway has a numbered site, including site 0. Counts cover the first 500 enrolled devices by address. They do not measure live connectivity. |
+| Devices | Match the device label, private IPv4 address and gateway site. **Refresh** loads a new snapshot and clears unsaved form edits. To retire a device with management access, expand **Remove device**, verify the address and select **Confirm removal**. Withdrawing a gateway also withdraws its site route. |
+| Peer policy | For a management session, review **Allow all peers to reach one another** and select **Save policy**. Clearing the option isolates peers and removes shared LAN routes. It does not grant or remove management access. |
+| Invite server | With machine enrollment authorized, leave **Gateway site** blank for an ordinary server or enter the assigned number for a dedicated gateway. Select **Create server invitation** and complete any fresh approval. Save the one-use value in the intended host's protected `build.invite` file. |
+| Pending approval | Review the saved request and resume or discard it. This section appears only for a current management draft. |
+
+Site Manager ships in the coordinator binary. Rebuild and deploy the
+coordinator to update it. The [AdminLTE 4.10.6 subset](../../../../third_party/adminlte/README.md)
+and local styles are embedded. The server renders HTML with escaped values
+and inline SVG. No scripts, web fonts, external styles or separate asset
+server are required. Keep the coordinator's no-store and Content Security
+Policy headers intact. The policy blocks scripts and framing, permits the
+embedded styles and restricts form targets to this origin and the registered
+issuer. The [schema 5 console](../README.md#one-use-approvals-and-site-manager)
+has a separate endpoint and approval contract.
 
 ## Approve a change in one tab
 
@@ -275,8 +308,9 @@ sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
 ```
 
 Deliver the one-use file privately to this site's dedicated Linux gateway.
-Set `gateway_site = 42` in its join recipe. The standard Site Manager
-invitation creates a regular endpoint and cannot authorize any LAN.
+Set `gateway_site = 42` in its join recipe. In Site Manager the same gateway invitation requires **Gateway site**
+set to `42` before you create it. Leaving the field blank creates a regular
+endpoint invitation with no LAN grant.
 The request carries the expected number inside the encrypted BeginJoin
 payload. A mismatch rolls back the whole transaction. Site ownership
 is unique. A matching lease carries `GatewaySite` on the gateway peer,

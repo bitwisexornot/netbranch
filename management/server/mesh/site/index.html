@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- index.html|management/server/mesh/site/index.html|rev 5.0.0 -->
-<html lang="en">
+<!-- index.html|management/server/mesh/site/index.html|rev 5.1.0 -->
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,13 +9,27 @@
   <script src="/v5/sites/manager.js" defer></script>
 </head>
 <body data-network="{{.Network}}">
-  <header>
-    <strong>NETBRANCH / 5.0</strong>
+  <div class="app-wrapper">
+  <aside class="app-sidebar">
+    <div class="sidebar-brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+        <path d="M7 23V9l18 14V9"/><circle cx="7" cy="24" r="4" fill="currentColor"/><circle cx="25" cy="8" r="4" fill="currentColor"/>
+      </svg>NetBranch
+    </div>
+    <nav class="sidebar-menu" aria-label="Site Manager">
+      <a class="nav-link" href="#inventory">Site inventory</a>
+      <a class="nav-link" href="#request">Prepare request</a>
+      <a class="nav-link" href="#review">Confirm with WAVE</a>
+      <a class="nav-link" href="#report">Operation result</a>
+    </nav>
+  </aside>
+  <header class="app-header">
+    <strong>Site Manager <span class="badge">Protocol 5</span></strong>
     <span>{{.Member}}</span>
     <button id="clear" class="secondary" type="button">Clear session</button>
   </header>
-  <main>
-    <article>
+  <main class="app-main">
+    <article class="card" id="inventory">
       <div class="row"><h1>Sites</h1>
         <button type="button" id="refresh">Load sites</button>
         <button type="button" id="add" class="secondary">Plan site</button>
@@ -28,7 +42,7 @@
       <div id="sites"></div>
       <button type="button" class="secondary" id="next" hidden>Next 100 sites</button>
     </article>
-    <article>
+    <article class="card" id="request">
       <h2>Prepare a request</h2>
       <form id="compose" autocomplete="off">
         <div class="grid">
@@ -50,7 +64,7 @@
         <button type="submit">Review request</button>
       </form>
     </article>
-    <article id="review" hidden>
+    <article class="card" id="review" hidden>
       <h2>Confirm with WAVE</h2>
       <p>Verify the issuing authority, target, revision and action. Request a single-use approval at that authority using the exact request below. Never upload a password, certificate or private key.</p>
       <pre id="intent"></pre>
@@ -63,11 +77,12 @@
         <button class="secondary" type="button" id="cancel">Cancel</button>
       </form>
     </article>
-    <article id="report" hidden aria-live="polite">
+    <article class="card" id="report" hidden aria-live="polite">
       <h2 id="outcome"></h2><pre id="receipt"></pre>
       <button class="secondary" type="button" id="lookup">Look up original operation</button>
     </article>
+    <footer>Network <code>{{.Network}}</code> · WAVE authorization required</footer>
   </main>
-  <footer>Network <code>{{.Network}}</code> · WAVE authorization required</footer>
+  </div>
 </body>
 </html>

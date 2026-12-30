@@ -1,10 +1,11 @@
-// web.go|management/server/mesh/v6/web.go|rev 6.0.1
+// web.go|management/server/mesh/v6/web.go|rev 6.1.0
 package v6
 
 import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/base64"
 	"errors"
 	"html/template"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/browser"
 	mesh "github.com/bitwisexornot/netbranch/shared/mesh"
+	"github.com/bitwisexornot/netbranch/third_party/adminlte"
 )
 
 const adminCookie = "__Host-nb-admin"
@@ -33,36 +35,29 @@ type webView struct {
 	All                                             bool
 }
 
-var webPage = template.Must(template.New("nb").Parse(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} · NetBranch</title>
-<style>body{background:#f2f5f9;color:#15243a;font:17px/1.55 system-ui;margin:8vh auto;max-width:36rem;padding:1.5rem}
-main{background:white;padding:2rem;border-radius:1rem}small{color:#14685f;font-weight:700}button{padding:.7rem 1rem;background:#145750;color:white;border:0;border-radius:.4rem;font:inherit;cursor:pointer}form{margin:1rem 0}code{overflow-wrap:anywhere}strong{letter-spacing:.12em}</style>
-<main><small>NETBRANCH / PRIVATE</small><h1>{{.Title}}</h1>
-{{if .Notice}}<p>{{.Notice}}</p><a href="/">Return to Site Manager</a>{{else if .Invite}}<p>Copy this invitation once to the server’s private build.invite file. Close this page when finished.</p><code>{{.Invite}}</code><p><a href="/">Return to Site Manager</a></p>
-{{else if .Subject}}
-<p>Signed in as <code>{{.Subject}}</code></p>
-<p>The default applies to enrolled peers in Private. LAN publication and administrative access are separate.</p>
-{{if not .ReadOnly}}<form action="/policy" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="generation" value="{{.Generation}}">
-<input type="hidden" name="operation_id" value="{{.Operation}}"><label><input type="checkbox" name="allow" value="yes" {{if .All}}checked{{end}}> Allow all peers to reach one another</label><p><button>Save</button></p></form>
-<form action="/invite" method="post"><input type="hidden" name="operation_id" value="{{.Invitation}}"><input type="hidden" name="generation" value="{{.Generation}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><label>Gateway site, if needed <input type="number" min="0" max="254" name="site"></label><p><button>Create server invitation</button></p></form>{{else}}<p>Inventory only. Sign out to use a management account.</p>{{end}}
-{{if .Draft.ID}}<section><h2>Pending approval</h2>
-<p>Review the saved change. Continuing opens a fresh sign-in for this action.</p>
-<p><code>{{.Draft.Description}}</code></p>
-<form action="/resume/{{.Draft.ID}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Resume approval</button></form>
-<form action="/discard/{{.Draft.ID}}" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Discard change</button></form></section>{{end}}
-<h2>Enrolled devices</h2>
-{{range .Peers}}<article><b>{{.Label}}</b> · <code>{{.Address}}</code>{{if .Site}} · Site {{.Site}}{{end}}
-{{if not $.ReadOnly}}<details><summary>Remove device</summary><form method="post" action="/withdraw">
-<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="operation_id" value="{{.Operation}}">
-<input type="hidden" name="peer" value="{{.ID}}"><input type="hidden" name="generation" value="{{$.Generation}}">
-<button>Confirm removal</button></form></details>{{end}}</article>{{else}}<p>No enrolled devices.</p>{{end}}
-<form action="/auth/logout" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button></form>
-{{else if .Join}}<p>Confirm that <b>{{.Label}}</b> shows this code on the device in front of you.</p>
-<p><strong>{{.Code}}</strong></p><p>Only approve a device you recognize.</p>
-<form method="post" action="/join/{{.Join}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Codes match · Sign in with WAVE</button></form>
-{{else if .CSRF}}<form method="post" action="/auth/wave/start"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign in with WAVE</button></form><form method="post" action="/auth/wave/read"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>View inventory only</button></form>
-{{else}}<p>Device approval is complete. You may close this tab.</p>{{end}}</main></html>`))
+//go:embed site.html
+var siteHTML string
+
+//go:embed site.css
+var siteCSS string
+
+// Only the embedded, reviewed styles are trusted CSS. View data stays under
+// html/template's contextual escaping, including all labels and draft fields.
+var siteStyle = template.CSS(adminlte.CSS + "\n" + siteCSS)
+var webPage = template.Must(template.New("nb").Funcs(template.FuncMap{
+	"stylesheet": func() template.CSS { return siteStyle },
+}).Parse(siteHTML))
+
+// The inventory is capped at 500 rows. Count only gateways actually shown.
+func (v webView) GatewayCount() int {
+	n := 0
+	for _, p := range v.Peers {
+		if p.Site != "" {
+			n++
+		}
+	}
+	return n
+}
 
 func page(w http.ResponseWriter, v webView) {
 	// Navigation POSTs under no-referrer carry Origin: null. Keep the

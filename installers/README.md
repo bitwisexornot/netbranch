@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 6.1.3 -->
+<!-- README.md|installers/README.md|rev 6.1.4 -->
 # NetBranch installation
 
 Start with the [setup runbook](../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -293,8 +293,10 @@ For an approved unattended host only, create one private invitation.
 sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 --config /etc/netbranch/central.toml --output /root/build.invite
 ```
 
-An administrator can also sign into Site Manager and select **Create server
-invitation**. Deliver one invitation to each unattended endpoint using a
+An administrator can also open **Invite server** in
+[Site Manager](../management/server/mesh/v6/README.md#use-site-manager).
+Leave **Gateway site** blank for a regular server, or enter the approved
+site number for its dedicated gateway. Select **Create server invitation**. Deliver one invitation to each unattended endpoint using a
 private channel. For an attended endpoint, omit `invitation_file`. Use
 the following commands on the endpoint host.
 

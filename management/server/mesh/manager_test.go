@@ -1,4 +1,4 @@
-// manager_test.go|management/server/mesh/manager_test.go|rev 5.0.0
+// manager_test.go|management/server/mesh/manager_test.go|rev 5.1.0
 package mesh
 
 import (
@@ -35,6 +35,16 @@ func TestSiteManager(t *testing.T) {
 		if w.Code != 200 || w.Body.Len() < 300 || w.Header().Get("Cache-Control") != "no-store" ||
 			!strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 			t.Fatalf("bad page %s", path)
+		}
+		switch path {
+		case "/v5/sites":
+			if !strings.Contains(w.Body.String(), `data-bs-theme="dark"`) || !strings.Contains(w.Body.String(), `id="review" hidden`) {
+				t.Fatal("expected the dark console and an initially hidden approval step")
+			}
+		case "/v5/sites/manager.css":
+			if !strings.Contains(w.Body.String(), "@layer adminlte") || !strings.Contains(w.Body.String(), "#compose") {
+				t.Fatal("missing bundled framework or local styles")
+			}
 		}
 	}
 	i := Intent{Contract: network.Contract, SchemaVersion: 5, Action: "site.list", AuthorityID: testID, NetworkID: testID,

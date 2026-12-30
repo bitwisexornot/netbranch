@@ -1,4 +1,4 @@
-<!-- README.md|README.md|rev 6.0.7 -->
+<!-- README.md|README.md|rev 6.0.8 -->
 # NetBranch 6.0.0
 
 **Set up Ubuntu 26.04.** From the root of a reviewed checkout, run `./setup` in a terminal as an ordinary user with sudo access. Run `./setup --help` for the inputs even before building. The [setup runbook](SETUP_RUNBOOK.md) explains the TOML settings for each role and how to verify or resume an installation. For a new host, [get the source and start the guide](#build-and-install-from-source).
@@ -335,7 +335,7 @@ before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
 System packages supply prerequisites. No prebuilt NetBranch installer
 package is needed.
 
-**Browser access.** People use WAVE sign-in for Site Manager and attended device approval. A server with a one-use invitation can join from the terminal. On a configured LAN, `https://nb-auth.lan/` redirects to the registered Site Manager. Keep its registered origin in the recipe.
+**Browser access.** Open [Site Manager](management/server/mesh/v6/README.md#use-site-manager) at the registered coordinator origin. Choose **View inventory only** to check enrolled devices and gateway sites, or **Sign in with WAVE** to manage peer access and server invitations. Both require WAVE approval. The dark console includes a responsive menu and uses local styles. A server with a one-use invitation can join from the terminal. On a configured LAN, `https://nb-auth.lan/` redirects to the registered Site Manager. Keep its registered origin in the recipe.
 
 To offer [optional browser shortcuts](examples/installers/private-entry/README.md), run `./setup entry --help` on the separate gateway. Specify the manager URL, LAN hostname and private address in [the entry configuration](examples/installers/private-entry/entry.toml) at `/etc/nb-auth/entry.toml`. For public access, add the public DNS name, assigned IP address, receiving interface and optional port. After DNS and certificate preparation, run `sudo ./setup entry install` once. The public shortcut starts closed and defaults to TCP 9443. Use `sudo ./setup entry open`, `sudo ./setup entry status` and `sudo ./setup entry close` to control it. Clients still need HTTPS access to both registered origins.
 
@@ -370,7 +370,8 @@ sudo ./setup reserve-site /root/central.toml /root/cedar.toml
 sudo ./setup enroll-site /root/central.toml /root/cedar.toml
 ```
 
-For a server, create an invitation in Site Manager or use the local
+For a server, select **Invite server** in Site Manager, leave **Gateway
+site** blank and choose **Create server invitation**, or use the local
 coordinator command below. Transfer the resulting private file once.
 For a workstation, use the browser flow directly.
 
@@ -379,8 +380,8 @@ sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
   --config /etc/netbranch/central.toml --output /root/build.invite
 ```
 
-For an authorized site gateway, issue the invitation below **instead of**
-the ordinary server invitation. This example uses the already assigned
+For an authorized site gateway, enter the assigned **Gateway site** in
+Site Manager or issue the site-bound invitation below. Use only one method. This example uses the already assigned
 site 2. Check that the gateway owns `172.16.2.254/24`, use the matching
 invitation and select `2` when prompted. A site reservation and a gateway
 invitation are separate operations. The reservation allocates addresses
@@ -602,6 +603,9 @@ The [Android integration](client/android/app-integration/LICENSE) and
 GPLv3 texts. The [Signal dispatcher](services/transport/signal/dispatcher/LICENSE) has its own
 BSD 3-Clause notice. Preserve applicable notices and review the corresponding
 source obligations for the components you distribute or operate.
+
+Site Manager embeds a [local subset of AdminLTE 4.10.6](third_party/adminlte/README.md).
+Retain its [MIT notice](third_party/adminlte/LICENSE) with the distributed styles.
 
 NetBird builds on WireGuard, Pion ICE and Rosenpass. WireGuard and its logo
 are registered trademarks of Jason A. Donenfeld. Upstream NetBird acknowledges

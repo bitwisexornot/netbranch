@@ -1,4 +1,4 @@
-// web_test.go|management/server/mesh/v6/web_test.go|rev 6.0.1
+// web_test.go|management/server/mesh/v6/web_test.go|rev 6.1.0
 package v6
 
 import (
@@ -60,4 +60,45 @@ func TestAnonymousSiteManager(t *testing.T) {
 	if got := request(r); got.Code != http.StatusForbidden {
 		t.Fatal("incorrect posting origin accepted")
 	}
+}
+
+func TestSiteManagerViews(t *testing.T) {
+	render := func(v webView, want, absent []string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		page(w, v)
+		body := w.Body.String()
+		for _, s := range append(want, `data-bs-theme="dark"`, `@layer adminlte`, "</html>") {
+			if !strings.Contains(body, s) {
+				t.Errorf("%s missing %q", v.Title, s)
+			}
+		}
+		for _, s := range append(absent, "<script", "<iframe", "<img ", "<link ", "<unsafe>", "ZgotmplZ") {
+			if strings.Contains(body, s) {
+				t.Errorf("%s included %q", v.Title, s)
+			}
+		}
+		if strings.Count(body, "<form ") != strings.Count(body, `name="csrf" value="test-token"`) ||
+			strings.Count(body, "<form ") != strings.Count(body, `method="post"`) {
+			t.Error("all forms must retain the original CSRF value and POST")
+		}
+	}
+	management := []string{`action="/invite"`, `action="/policy"`, `action="/withdraw"`, `action="/resume/draft"`, `action="/discard/draft"`}
+	v := webView{Title: "Site Manager", Subject: "Example <unsafe>", CSRF: "test-token", Generation: 12, Operation: "policy-id", Invitation: "invite-id",
+		Draft: webDraft{ID: "draft", Description: "request <unsafe>"}, All: true,
+		Peers: []webPeer{{ID: "peer-a", Label: "desk <unsafe>", Address: "100.64.0.1", Operation: "op-a"}, {ID: "peer-b", Label: "gateway", Address: "100.64.0.2", Site: "0", Operation: "op-b"}}}
+	if v.GatewayCount() != 1 {
+		t.Fatal("site zero must count as a gateway")
+	}
+	render(v, append(management, `action="/auth/logout"`, "request &lt;unsafe&gt;", "desk &lt;unsafe&gt;", "Example &lt;unsafe&gt;", "Site 0", `name="peer" value="peer-a"`, `name="operation_id" value="op-a"`, `name="generation" value="12"`, `value="invite-id"`, `value="policy-id"`, `value="yes" checked`), nil)
+	v.ReadOnly = true
+	render(v, []string{"Inventory only", `action="/auth/logout"`, "100.64.0.1"}, append(management, "request &lt;unsafe&gt;", "Remove device", "op-a", "invite-id", "policy-id"))
+	v.Peers = nil
+	v.All = false
+	render(v, []string{"No enrolled devices.", "Isolated"}, management)
+	render(webView{Title: "Site Manager", CSRF: "test-token"}, []string{`action="/auth/wave/start"`, `action="/auth/wave/read"`}, append(management, "Enrolled devices"))
+	render(webView{Title: "Join Private", CSRF: "test-token", Join: "demo", Label: "desk <unsafe>", Code: "ABCD-1234"}, []string{`action="/join/demo"`, "ABCD-1234", "desk &lt;unsafe&gt;"}, management)
+	render(webView{Title: "Add a server", Invite: "NBI1.<unsafe>"}, []string{"NBI1.&lt;unsafe&gt;", "build.invite"}, []string{"<form "})
+	render(webView{Title: "Device approved"}, []string{"Device approval is complete"}, []string{"<form "})
+	render(webView{Title: "Restart sign-in", Notice: "Try again"}, []string{"Return to Site Manager", "Try again"}, []string{"<form "})
 }

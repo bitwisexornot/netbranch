@@ -1,7 +1,7 @@
-<!-- WAVE_LOGIN.md|docs/identity/WAVE_LOGIN.md|rev 5.0.0 -->
+<!-- WAVE_LOGIN.md|docs/identity/WAVE_LOGIN.md|rev 5.0.1 -->
 # WAVE access and Site Manager in NetBranch 5.0.0
 
-For the current source installer use [browser enrollment](../../management/server/mesh/v6/README.md) and [agent actions](../../client/internal/meshagent/v6/README.md). The following identity contract applies to version 5 only.
+For the current source installer use [Site Manager and browser enrollment](../../management/server/mesh/v6/README.md#use-site-manager) and [agent actions](../../client/internal/meshagent/v6/README.md). The following identity contract applies to version 5 only.
 
 Use [fresh WAVE enrollment](IDENTITY_TRUST.md) first. The installed
 `netbranch-mesh` command is an operator tool. It does not sign users into
@@ -15,7 +15,7 @@ a VPN. The human, administrator and machine paths use different evidence.
 
 ## Approve a request
 
-Open `/v5/sites` on the exact HTTPS member origin. The page itself exposes
+Open `/v5/sites` on the exact HTTPS member origin and select **Site inventory**. The page itself exposes
 no site inventory. A user who knows the URL cannot administer a site without
 WAVE approval. A current platform administrator from **any enrolled, trusted
 WAVE authority** can operate across sites. Select the issuer independently

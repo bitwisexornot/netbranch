@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/browser/README.md|rev 4.0.0 -->
+<!-- README.md|management/server/mesh/browser/README.md|rev 4.0.1 -->
 # Browser authorization client
 
 This package implements the **NetBranch server side** of the proposed v1
@@ -22,6 +22,12 @@ at this package's URLs.
 | [store.go](store.go) | Save, consume, cancel and expire pending attempts using a supplied PostgreSQL connection pool. |
 | [client_test.go](client_test.go) | Isolated TLS authority and memory store limited to the test binary. |
 | [store_postgres_test.go](store_postgres_test.go) | Tagged tests against a disposable PostgreSQL 17 instance, including concurrent consumption. |
+
+The [Site Manager guide](../v6/README.md#use-site-manager) covers the two
+sign-in options, read-only inventory, management tasks and recovery.
+The dark manager and device review screens belong to the coordinator.
+WAVE owns the authentication and consent page. Keep the enrollment URL
+and callback on their original registered host.
 
 ## Registration
 
