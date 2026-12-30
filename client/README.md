@@ -1,7 +1,9 @@
 <!-- README.md|client/README.md|rev 1.0.0 -->
 # Endpoint software
 
-The [native installer](../installers/README.md) builds `cmd/mesh-agent`
+For Ubuntu 26.04 use [source installation](../installers/native/netbranch-install/README.md) and the [Linux v6 agent](internal/meshagent/v6/README.md). Join an attended machine through the public coordinator. A server uses a private invitation. A gateway additionally needs the assigned site number and its own LAN interface. Inspect `status-v6` and check the actual kernel route before starting dependent applications.
+
+For existing protocol 5 installations the [native installer](../installers/README.md) builds `cmd/mesh-agent`
 and `cmd/mesh-role` for Ubuntu 26.04 and Debian 13. The desktop, mobile
 and embedded application targets are separate build products.
 

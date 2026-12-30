@@ -6,6 +6,10 @@ runs. A historical report applies only to its original revision. Keep fresh
 run directories outside the checkout and attach sanitized results to the
 corresponding pull request.
 
+## Version 6 evidence
+
+[Installer checks](../../tests/installers/README.md) cover both the C++ front end and the dispatcher. [Gateway qualification](../../tests/installers/site-lan.md) checks the actual advertised site route, allowed traffic and withdrawal. Combine these with the [coordinator tests](../../management/server/mesh/v6/) and [agent tests](../../client/internal/meshagent/v6/). Record source hashes with the test conditions. A working direct path does not establish relay fallback or an independent-host takeover. A same-version binary replacement does not prove schema downgrade compatibility.
+
 ## Reproduce the checks
 
 | Step | Procedure | Required observation |

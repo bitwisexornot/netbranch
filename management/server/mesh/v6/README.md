@@ -275,3 +275,7 @@ must increase. On disposable devices only, stop and log out one enrollment.
 Verify the other host drops the withdrawn route and the retired key cannot
 reconnect. Capture journal status, generation, serial and interface names.
 Exclude pairing input, invitations, device state and database credentials.
+
+For subnet delivery, follow the [isolated site LAN exercise](../../../../tests/installers/site-lan.md).
+It checks a dedicated .254 gateway, scoped forwarding, client route
+selection, return translation and withdrawal without a default route.

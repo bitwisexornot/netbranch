@@ -4,7 +4,11 @@
 
 Management synchronizes peer configuration and access policy. This fork requires an external identity authority. Legacy identity configuration, local user bootstrap, interactive proxy sign-in and new personal access token or setup key issuance are unavailable.
 
-## Current deployment
+## Source deployment on Ubuntu 26.04
+
+Use the [native installer](../installers/native/netbranch-install/README.md) for [Management v6](server/mesh/v6/README.md). The coordinator owns Private, invitation redemption, map generations and lease policy. The [browser adapter](server/mesh/browser/) exchanges a code with the approved issuer. A site-specific invitation controls the optional branch route. Apply the owner migrations to a dedicated writer before starting a restricted runtime. Check public HTTPS and the local `/readyz` resource separately.
+
+## Existing schema 5 deployment
 
 Use the [role installer](../installers/README.md) and the
 [mesh coordinator](server/mesh/README.md) for 5.0. The build selects

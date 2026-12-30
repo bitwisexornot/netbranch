@@ -3,10 +3,10 @@
   "contract": "netbranch-5.0",
   "schema_version": 5,
   "surfaces": {
-    "administration": "cedc8554ff27e21f449366c3c6e8ea0b05957867d8e80850099cba84c58e53ee",
+    "administration": "67e625188b0692ff92c222e30ffd4c59fd38ca172a138f160e28648a84c93c7d",
     "audit": "548cc9048b899961b5d52116491a344de6caf8bbc31204247c79aaaf4ed5fc20",
     "credentials": "ff8c6f865ca716c75bc30d17e4288c222efcf49e85fa358ce0207d82dfb8fac7",
-    "desktop": "e1b94314ca02ee6967d75468ff600157676a70025c509f886549c0b1c2a03522",
+    "desktop": "b57c332a05b1b66d9ba5c8b963c6ba46fd2050acb2418619dc979c23c2e84f8b",
     "exchange": "ba89ad6db80d2bb8c7a79431e2a97f290c52e5e4ca28b9f54626ab07ca6af9ec",
     "issuer": "48da6efc992dc34f96c9f5988d6a3ef67a723c08e2007231ddb21234b8642919"
   }

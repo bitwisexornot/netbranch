@@ -1,8 +1,7 @@
 <!-- README.md|docs/README.md|rev 1.0.0 -->
 # NetBranch documentation
 
-Start at the [commissioning guide](../installers/README.md) for new Ubuntu 26.04
-or Debian 13 hosts. A deployment needs a compatible external issuer and
+For Ubuntu 26.04 begin with the [source installer](../installers/native/netbranch-install/README.md), [site inventory](installation/central-sites.md), [HTTPS setup](installation/managed-https.md) and [operations](operations/RUNBOOK.md). Read the [v6 coordinator](../management/server/mesh/v6/README.md) and [agent](../client/internal/meshagent/v6/README.md) contracts together. The packaged schema 5 references below apply to existing Ubuntu and Debian deployments. A deployment needs a compatible external issuer and
 independently administered storage.
 
 | Area | What to read |
@@ -14,7 +13,7 @@ independently administered storage.
 | [Qualification](qualification/README.md) | Current evidence, scope and dependencies. [Earlier measurements](../retired/qualification/) keep their original revisions. |
 | [Reference](reference/) | [Agent Network implementation](reference/agent-networks/README.md), [domain validation](reference/custom-domain-validation.md), media. These optional components have separate deployment contracts. |
 
-## Component manuals
+## Schema 5 component manuals
 
 The [coordinator](../management/server/mesh/README.md) and
 [agent](../client/internal/meshagent/README.md) manuals live with their package

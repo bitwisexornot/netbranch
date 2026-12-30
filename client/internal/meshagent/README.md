@@ -2,6 +2,8 @@
 
 # Linux Mesh Agent
 
+See [direct IPv4 enrollment](v6/README.md) for the version 6 agent. The station and attended workflows below use the schema 5 protocol.
+
 The `netbranch-mesh-agent` binary runs one role per host. A station forwards only when elected. An attended client belongs to one Linux UID and needs a peer-bound WAVE login. A machine client proves its own registered key. Both clients use the selected site's gateway for service routes. The profile fixes the entry site independently of the WAVE issuer. Switching the coordinator from A to B changes neither.
 
 Use Linux kernel WireGuard, nftables with timed sets, an accurate clock, the standard three IPv4 routing rules, a dedicated Unbound resolver and root-owned paths. A station also needs IPv4 forwarding, a reachable UDP port and return routes from its private service LAN. The agent does not alter global forwarding or the LAN routers. The platform installer covers the resolver, firewall and systemd setup.

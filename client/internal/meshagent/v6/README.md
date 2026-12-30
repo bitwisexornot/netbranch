@@ -114,6 +114,22 @@ administrator-enabled forwarding stays enabled. It leaves LAN DHCP,
 site DNS, external interfaces and default routes under their existing
 owners. Use the workstation kit's host mappings for private WAVE names.
 
+### Maintenance and interface ownership
+
+Stop the agent and confirm the route has withdrawn before renaming,
+replacing or repurposing a LAN interface. Do not place the UDP endpoint on
+the same physical interface as the dedicated LAN, including a secondary
+address on that interface. The agent checks the local gateway address and
+prefix. The operator must verify the physical separation and compare the
+selected number with the enrolled inventory.
+
+If interface deletion or forwarding restoration fails, isolate the gateway
+and inspect the owned link, `/var/lib/netbranch/agent/gateway-forwarding`
+and per-interface settings before reuse. Recovery depends on the original
+interface name and index. Confirm the expected LAN forwarding value and
+absence of stale `netbranch6` routes before restoring access. Keep other
+firewall owners and unrelated routing settings intact.
+
 ## Failure handling and code map
 
 | File | Responsibility |

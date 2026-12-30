@@ -1,6 +1,8 @@
 <!-- WAVE_LOGIN.md|docs/identity/WAVE_LOGIN.md|rev 5.0.0 -->
 # WAVE access and Site Manager in NetBranch 5.0.0
 
+For the current source installer use [browser enrollment](../../management/server/mesh/v6/README.md) and [agent actions](../../client/internal/meshagent/v6/README.md). The following identity contract applies to version 5 only.
+
 Use [fresh WAVE enrollment](IDENTITY_TRUST.md) first. The installed
 `netbranch-mesh` command is an operator tool. It does not sign users into
 a VPN. The human, administrator and machine paths use different evidence.
