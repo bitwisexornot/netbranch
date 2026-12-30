@@ -1,4 +1,4 @@
-<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.1.0 -->
+<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.2.0 -->
 # Installer configuration and artifact inventory
 
 This inventory covers the NetBranch C++20 installer and its shared Python
@@ -7,12 +7,21 @@ the build and deployment phases. A separate branch request is reusable
 across reservation and enrollment. The authority keeps its own credentials,
 sessions and deployment configuration.
 
+Use `./setup build` as an ordinary user in the reviewed checkout. Under
+sudo, keep recipes and external enrollment files in private root-owned
+directories. Use mode 0600 or 0400, no symlinks or extra hard links.
+`sudo ./setup prepare central /root/central.toml` validates and saves a
+recipe with mode 0600, retaining any new enrollment file beside it.
+Select `prepare join` for an endpoint. A complete existing recipe can go
+directly to `sudo ./setup install /root/central.toml` or its endpoint
+equivalent after review. See [short commands](README.md#short-commands).
+
 ## Shared build inputs
 
 | TOML setting | Default and validation | Used by |
 | --- | --- | --- |
 | `schema` | Integer 1. Reject duplicate or unknown keys. | Both roles |
-| `role` | `central` or `join`, matching the selected role. | Both roles |
+| `role` | `central` or `join`. Required in the file for `install`. For a new file `prepare` takes the role as its first argument. | Both roles |
 | `dependencies` | `apt` uses Ubuntu prerequisites. `offline` uses a prepared host and a local module proxy. | Source compiler, Caddy and PowerDNS |
 | `go_bin` | `/usr/local/go/bin/go`. Missing default provisions Go 1.26.12. A custom executable must already exist. | NetBranch and Caddy |
 | `source_cache` | Optional absolute Go file proxy root. Supplying it selects offline mode. The build account needs read and directory traversal access. | NetBranch and Caddy |
@@ -33,7 +42,10 @@ The installer verifies a private copy before extracting and checks the
 compiler, version, runtime sources and license. It preserves a conflicting
 destination. It runs application compilers under `nb-build`.
 
-For offline use, a single cache selection also locates the toolchain.
+For an offline build of the **installer**, use `./setup build --offline`
+with [local prerequisites](README.md#1-compile-from-the-checkout).
+To build the **application** offline, select the module cache in TOML.
+This setting also locates the toolchain.
 With `source_cache = "/srv/seed/proxy"`, place the exact tarball at
 `/srv/seed/toolchain/go1.26.12.linux-amd64.tar.gz`. An existing approved
 compiler needs no tarball. Populate the proxy with the modules required
@@ -110,11 +122,16 @@ access. Use a separately managed trusted ingress in an isolated deployment.
 | `label` | Stable name displayed during device approval. Empty uses the lowercased short hostname. |
 | `ca_file` | Optional absolute CA bundle for the coordinator HTTPS origin. Empty selects system trust. |
 | `gateway_site` | Integer `-1` (default) omits site publication. Values `0` through `254` require a machine invitation issued with `--site N` and the directly attached `172.16.N.254/24`. Ordinary rendered agent profiles omit the field. |
-| `--request` with `schema`, `label`, `interface`, `output` | A branch administrator chooses a stable name and dedicated LAN device. Output defaults to the request's parent plus the label. |
+| `reserve-site RECIPE REQUEST` using `schema`, `label`, `interface`, `output` | A branch administrator chooses a stable name and dedicated LAN device. Output defaults to the request's parent plus the label. |
 | `requested_site` | Optional exact branch number, 2 through 254 and below `dns_site_count`. When omitted the allocator selects the first available number. The shared writer serializes reservations. An occupied or mismatched number never falls back to another site. |
 | `[expected_hosts]` | Optional reviewed static hostname to IPv4 mapping. Requires `requested_site` and the three infrastructure addresses. The handoff binds it to the request. Enrollment checks every required address and permits additional valid gateway records. |
 | `request.json`, `lan.toml`, `tsig.key` | Central generates and preserves these together. Reuse the request for retries. The site gets its assigned number and a private update key. |
 | `hosts.json` | The site's return inventory goes into the same private handoff directory before enrollment. Central verifies the request and assigned site, then loads DNS metadata. |
+
+Supply a complete root-owned 0600 request for `reserve-site RECIPE REQUEST`.
+The named `reserve-site --config RECIPE --request REQUEST` form can prompt
+for missing details. Use the same request for `enroll-site RECIPE REQUEST`
+after the branch returns its inventory.
 
 The [migration inventory](../../../examples/installers/migration.toml)
 is separate from these role recipes. See [migration and cutover](MIGRATION.md)

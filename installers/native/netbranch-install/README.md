@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.1.0 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.0 -->
 # NetBranch C++20 source installer
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
@@ -35,14 +35,19 @@ sudo apt-get -o Acquire::ForceIPv4=true install --no-install-recommends --no-rem
 git clone https://github.com/bitwisexornot/netbranch.git
 cd netbranch
 git rev-parse HEAD
-cd installers/native/netbranch-install
-bash bootstrap.sh
-./netbranch-install --help
+```
+
+After verifying the revision, stay at the repository root. Build the
+installer as an ordinary user. The [setup script](../../../setup) locates
+the native executable and passes subsequent commands to it.
+
+```bash
+./setup build
 ```
 
 [bootstrap.sh](bootstrap.sh) installs any missing prerequisites through
 Ubuntu APT, requests no package removals and builds as the invoking user.
-For a prepared offline machine run `bash bootstrap.sh --offline`. This
+For a prepared offline machine run `./setup build --offline`. This
 requires all listed packages and the pinned header locally. The installer
 runs via `sudo` after the bootstrap completes.
 
@@ -51,10 +56,41 @@ downloads [toml++ v3.4.0](https://github.com/marzer/tomlplusplus/blob/v3.4.0/tom
 The build verifies SHA-256
 `6b5172ad4dd6519aec67b919181fa7a38a2234131e5b2afa232dfe444819783e`
 before compilation. For an offline build, supply the exact header in
-`.build/toml.hpp`. Keep [the notices](TOMLPLUSPLUS-LICENSE.txt) with any
-distributed build. The binary and local header cache are excluded from
+`installers/native/netbranch-install/.build/toml.hpp`.
+Keep [the notices](TOMLPLUSPLUS-LICENSE.txt) with any distributed build. The binary and local header cache are excluded from
 Git. Run the compiled binary in this source tree so it can locate the
 deployment helpers and example templates.
+
+### Short commands
+
+Run `./setup --help` after building. Use canonical absolute paths. For
+privileged actions, protect recipes and enrollment inputs as single-link,
+root-owned regular files with mode 0600 or 0400 under root-owned private
+directories. Keep the checkout free of unreviewed changes.
+
+| Command after `sudo ./setup` | Effect |
+| --- | --- |
+| `prepare central /root/central.toml` or `prepare join /root/join.toml` | Ask for missing answers, validate enrollment format and origin, trial-render, plan, save the private recipe and display the plan. Omit the role when the recipe declares it. |
+| `plan RECIPE` | Read the recipe and report package, disk, tool and listener information. |
+| `render RECIPE OUTPUT` | Write a private preview into a new directory for inspection. |
+| `install RECIPE` | Read the declared role from the file, validate and trial-render again, plan, build and activate, then wait for role-specific health checks. |
+| `stage RECIPE` then `install RECIPE RELEASE` | Optionally separate the source build from deployment and use the reviewed absolute release directory. |
+| `status` | Inspect the installed receipt and unit state. Use `status --companion` for the local agent on a central host. |
+
+Only `prepare` prompts in this short form. Append `--non-interactive` to
+prepare from files alone. Append `--json` for a machine-readable plan.
+Check the plan for required ports and missing tools. Verify writer and
+issuer connectivity independently before authorizing installation.
+A successful plan can report issues that still require operator action.
+
+For a reviewed complete recipe the only deployment command needed after
+the build is `sudo ./setup install RECIPE`. The original named commands
+remain available. For example,
+`sudo ./setup configure-source --role central --config /root/central.toml`
+saves the recipe without the combined plan, and
+`sudo ./setup central --config /root/central.toml --non-interactive`
+performs the individual central deployment. Choose one form for each
+operation. Keep named options for v5 migration and for guided site requests.
 
 ## 2. Answer questions once
 
@@ -71,18 +107,27 @@ and inherited membership in `mesh_v6_runtime`. The migration login is a
 different, unprivileged database owner. The optional PowerDNS integration
 uses a separate database and user on that writer.
 
-Run these commands from the build directory on the central host.
+On the WAVE side, use a staged site with pairing enabled and a running
+browser authority. Confirm the organization and exact origins with the
+[WAVE administrator](https://github.com/bitwisexornot/WAVE_Platform/blob/main/netbranch/tools/wave-link/README.md).
+From the separate WAVE checkout, `./setup build paired` prepares the
+installer and link dependencies. On that approved site,
+`sudo ./setup check-pair /root/site.toml` checks issuer reachability
+without issuing a link. When authorized, `sudo ./setup pair /root/site.toml`
+repeats the check and issues the link. Deliver only
+`/root/site.link/wave.link` to the intended coordinator through an
+authenticated private channel. Preserve it for registration recovery.
+
+On the central host, from the **NetBranch checkout**, run the following.
 
 ```bash
-sudo ./netbranch-install configure-source --role central --config /root/central.toml
-sudo ./netbranch-install plan --config /root/central.toml --non-interactive --json
-sudo ./netbranch-install render --config /root/central.toml --output /root/central-preview
+sudo ./setup prepare central /root/central.toml
 ```
 
 Start with a missing or partial recipe. An existing settings file must be
 a regular file owned by the user running the command with mode 0400 or
 0600. Use an absolute path in a private root-owned directory when writing
-a recipe. Enter accepts the displayed default. Passwords, EAB material
+a recipe. Enter accepts the displayed default. Passwords, the EAB MAC key
 and enrollment strings are read with terminal echo disabled.
 
 - Enter the public HTTPS origin and central site, then select automatic
@@ -117,8 +162,7 @@ and enrollment strings are read with terminal echo disabled.
 For a Linux endpoint, run the following on that machine.
 
 ```bash
-sudo ./netbranch-install configure-source --role join --config /root/join.toml
-sudo ./netbranch-install plan --config /root/join.toml --json
+sudo ./setup prepare join /root/join.toml
 ```
 
 The IPv4 endpoint defaults to the address used for the outbound route and
@@ -129,13 +173,13 @@ uses system trust. The label appears during review.
 
 Enter the coordinator origin for a workstation. For an unattended server,
 leave the origin blank and supply the private NBI1 invitation when prompted.
-The gateway site
-prompt defaults to `-1` for an ordinary server. Select an existing site
+The gateway site prompt defaults to `-1` for an ordinary server.
+Select an existing site
 from 0 through 254 only on its authorized LAN gateway.
 The [example recipes](../../../examples/installers/README.md) document the
 exact wire formats. Their example tokens cannot enroll a real site.
 
-Supply `--non-interactive` for automation. Missing required fields are
+For unattended preparation, append `--non-interactive`. Missing required fields are
 reported together. Setting values never need to appear in a command line
 or application environment variable.
 
@@ -171,29 +215,30 @@ original `go.sum`. It fails on missing pins or modified lock files.
 
 ## 4. Stage or activate
 
-Review the JSON plan, [IPv4 rules](../FIREWALL.md) and package requirements.
-A preview renders private service files and settings. Staging additionally
+Review the printed plan, [IPv4 rules](../FIREWALL.md) and package requirements.
+For an optional retained preview, run
+`sudo ./setup render /root/central.toml /root/central-preview`. Keep it
+private and use a fresh directory for each attempt. Optional staging
 builds the application under `nb-build` in `/netbranch-build`. It may
 install prerequisites and create accounts. It leaves application units
 inactive. No live application configuration is staged. Retain the reviewed
 [release manifest](../../README.md#3-stage).
 
 ```bash
-sudo ./netbranch-install stage --config /root/central.toml --non-interactive --json
+sudo ./setup stage /root/central.toml --json
 ```
 
-For a new host, use `central` or `join` alone to build and install in one
-run. To reuse a reviewed source build, append `--release` and the absolute
-directory returned by `stage`. The revision, tree, dependency digests,
+For a new host, `install` builds and deploys in one run. To reuse a
+reviewed source build, append the absolute release directory returned by
+`stage` as the second path after the recipe. The revision, tree, dependency digests,
 compiler, version, role and files must match the current checkout. Keep the
 release root under `/netbranch-build/releases` and root-owned. Live secrets
-are rendered on the destination and are absent from the source release. On the central host, run the following
-once the issuer, writer, address and proxy prerequisites are ready.
+are rendered on the destination and are absent from the source release.
+On the central host, run the following once the issuer, writer, address
+and proxy prerequisites are ready.
 
 ```bash
-sudo ./netbranch-install central --config /root/central.toml --non-interactive
-sudo ./netbranch-install source-status --json
-curl --fail http://127.0.0.1:33080/readyz
+sudo ./setup install /root/central.toml
 ```
 
 Confirm public HTTPS and gRPC forwarding independently. Local readiness
@@ -243,12 +288,19 @@ before completing WAVE sign-in in one tab. The tab can close after
 confirmation. The agent renews its authorization in the background.
 
 ```bash
-sudo ./netbranch-install join --config /root/join.toml --non-interactive
-sudo ./netbranch-install source-status --json
-# For an attended endpoint, run both commands as the desktop user
+sudo ./setup install /root/join.toml
+```
+
+For an attended endpoint, run both commands as the desktop user.
+
+```bash
 netbranch up
 netbranch status --json
-# For a machine endpoint, run only the following status command as root
+```
+
+On a machine endpoint, check the agent and the installed network state.
+
+```bash
 sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config /etc/netbranch/agent.toml
 ip -4 route show dev netbranch6
 sudo nft list table ip netbranch_lease
@@ -259,6 +311,32 @@ A running process can be awaiting approval. If activation fails, inspect
 the affected unit journal and receipt. Preserve the installation identity,
 credentials and staged releases. A fresh install refuses to overwrite
 existing managed paths.
+
+To add a [local agent on a central host](../../../docs/installation/central-sites.md#optional-local-agent-on-a-central-host),
+prepare a separate join recipe and use `sudo ./setup install /root/join.toml --companion`.
+The plan can report the primary installation. Use `--companion` when
+checking or recovering this agent. Keep the coordinator's receipt separate.
+
+### Verify the WAVE connection
+
+1. On the coordinator, run `sudo ./setup status --json` and check the
+   expected revision and active units. Run
+   `curl --fail http://127.0.0.1:33080/readyz` for registration, policy
+   and writer availability. Investigate any non-ready response before enrollment.
+2. From the intended network, open the approved public coordinator HTTPS
+   origin with certificate verification enabled. In Site Manager select
+   **View inventory only**, finish WAVE sign-in in the same tab and check
+   the expected organization and network. This exercises the issuer,
+   callback and a fresh read grant separately from process readiness.
+3. On an attended endpoint, use `netbranch up` in the unlocked local
+   session. Verify the label and code before approving. Check
+   `netbranch status --json` for a current address and unexpired lease.
+   On a machine use the root status command above. Check the assigned
+   route and test an approved service from another authorized peer.
+4. Record revision, readiness, grant outcome, lease and route results
+   separately. Exclude credentials, invitation contents and callback URLs.
+   Use the [operations guide](../../../docs/operations/RUNBOOK.md) for
+   recovery and controlled withdrawal checks.
 
 ## 5. Reserve and enroll a site
 
@@ -272,7 +350,7 @@ existing central recipe. Use this command on each authority with its own
 directory. The central site never consumes a branch reservation.
 
 ```bash
-sudo ./netbranch-install enroll-central --config /root/central.toml --handoff /root/site-0
+sudo ./setup enroll-central /root/central.toml /root/site-0
 ```
 
 A successful transaction writes `hosts.tsv` beside the inputs. Transfer
@@ -285,9 +363,12 @@ can pin `requested_site` and `[expected_hosts]` to preserve an existing LAN.
 An occupied number stops reservation. A changed static address stops enrollment.
 
 ```bash
-sudo ./netbranch-install reserve-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup reserve-site /root/central.toml /root/cedar.toml
 ```
 
+Supply a complete root-owned 0600 request for the short command above.
+For a missing or partial request, use the interactive alternative
+`sudo ./setup reserve-site --config /root/central.toml --request /root/cedar.toml`.
 The [site request](../../../examples/installers/site-request.toml) records
 a stable label, dedicated destination interface and absolute private
 output directory. Deliver the generated LAN TOML and update key to the
@@ -295,7 +376,7 @@ destination, preserving their paths. Return its generated `hosts.json`
 to that directory before enrollment.
 
 ```bash
-sudo ./netbranch-install enroll-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup enroll-site /root/central.toml /root/cedar.toml
 ```
 
 Enrollment writes a verified per-site `hosts.tsv` beside the returned
@@ -304,13 +385,13 @@ to prepare the dedicated PostgreSQL writer and confirm the exported names.
 To recover an export, substitute the assigned site number and a new path.
 
 ```bash
-sudo ./netbranch-install export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv
+sudo ./setup export-hosts /root/central.toml 42 /root/cedar/hosts.tsv
 ```
 
 ## 6. Upgrade or roll back binaries
 
-Run `source-status --json` first. A `commissioning-interrupted` result
-requires `sudo ./netbranch-install resume-install --config /root/central.toml --non-interactive`
+Run `sudo ./setup status --json` first. A `commissioning-interrupted` result
+requires `sudo ./setup resume-install /root/central.toml`
 or the original endpoint recipe. Keep the original inputs. Recovery checks
 the protected transaction record, destination inventory, installation ID
 and staged release. Any conflicting file stops recovery. After a healthy
@@ -318,7 +399,7 @@ startup the installer removes the private configuration copy. A service
 can still need human sign-in after its control socket becomes ready.
 
 To recover a damaged or missing executable on a completed installation,
-run `sudo ./netbranch-install repair`. It can replace only executables
+run `sudo ./setup repair`. It can replace only executables
 from the matching root-owned release. It refuses changed configuration,
 unrelated links, new credentials and uncompleted transitions. Preserve any
 changed service profile until its owner has reconciled the difference.
@@ -328,9 +409,8 @@ dedicated owner on the current writer. Keep the previous binary release
 available. Stop if the current database profile differs from the recipe.
 
 ```bash
-sudo ./netbranch-install stage --config /root/central.toml --non-interactive --json
-sudo ./netbranch-install migrate-coordinator --config /root/central.toml \
-    --release /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab
+sudo ./setup stage /root/central.toml --json
+sudo ./setup migrate-coordinator /root/central.toml /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab
 ```
 
 Use that actual release for `upgrade`. The command checks the version and
@@ -345,13 +425,13 @@ Use the exact release directory from the JSON result. The UUID below is an
 example. Keep the previous release and both manifests for recovery.
 
 ```bash
-sudo ./netbranch-install stage --config /root/join.toml --non-interactive --json
-sudo ./netbranch-install upgrade --release /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab --json
+sudo ./setup stage /root/join.toml --json
+sudo ./setup upgrade /netbranch-build/releases/01234567-89ab-4cde-8fab-0123456789ab --json
 ```
 
 Check readiness on a central host. On an endpoint, verify the same device
 address and identity, a newer lease serial and reciprocal reachability.
-Use `sudo ./netbranch-install rollback --json` to recover an interrupted
+Use `sudo ./setup rollback --json` to recover an interrupted
 transition or restore the preceding release. [release.py](../release.py)
 checks ownership, file modes and digests before replacement. Database
 changes, units, operational settings and device credentials stay in place.
@@ -372,6 +452,7 @@ source-relative path in a disposable Ubuntu 26.04 QEMU guest. Run from
 the repository root.
 
 ```bash
+sudo /usr/bin/python3 -IB tests/installers/short_commands_test.py -v
 sudo /usr/bin/python3 -IB tests/installers/configure_test.py --native -v
 /usr/bin/python3 -IB tests/installers/source_test.py --native -v
 sudo /usr/bin/python3 -IB tests/installers/release_test.py -v

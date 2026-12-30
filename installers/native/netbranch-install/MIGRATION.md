@@ -1,4 +1,4 @@
-<!-- MIGRATION.md|installers/native/netbranch-install/MIGRATION.md|rev 6.1.0 -->
+<!-- MIGRATION.md|installers/native/netbranch-install/MIGRATION.md|rev 6.2.0 -->
 # Move a v5 network to a separate v6 deployment
 
 Use the [source installer](README.md) from a verified checkout. Start with
@@ -11,7 +11,7 @@ It never connects to a legacy database or follows profile references.
 | --- | --- | --- |
 | `migrate --plan` | Private JSON review with the source fingerprints, target origin, mappings and conflicts | None |
 | `migrate --apply` | New directory of partial installer recipes and address checks | None |
-| `configure-source`, `central`, `reserve-site`, `enroll-site`, `join` | Normal v6 commissioning using fresh credentials | Explicit changes on the new installation |
+| `prepare`, `install`, `reserve-site`, `enroll-site` | Normal v6 commissioning using fresh credentials | Explicit changes on the new installation |
 | `migrate-coordinator` | Additive schema update for an existing v6 coordinator | Separate v6 maintenance operation |
 
 ## 1. Freeze an inventory
@@ -21,7 +21,9 @@ control plane. Back up both the application state and the independent
 revocation ledger. Record the source inventory revision and verify that the
 export describes that same revision across sites.
 
-Run from `installers/native/netbranch-install`. This example takes the
+Run `./setup build` as an ordinary user from the reviewed checkout root.
+Keep `migrate --plan` and `migrate --apply` separate. The operator must
+approve the inventory between them. This example takes the
 coordinator's runtime profile. Substitute a site-bound v5 profile for an
 endpoint assessment. Use the private working directory on the assessment
 machine only.
@@ -30,7 +32,7 @@ machine only.
 sudo install -d -o root -g root -m 0700 /root/branch-migration
 sudo install -o root -g root -m 0400 /etc/netbranch/mesh/coordinator/runtime.toml \
     /root/branch-migration/runtime.toml
-sudo install -o root -g root -m 0600 ../../../examples/installers/migration.toml \
+sudo install -o root -g root -m 0600 examples/installers/migration.toml \
     /root/branch-migration/inventory.toml
 sudoedit /root/branch-migration/inventory.toml
 ```
@@ -73,7 +75,7 @@ enrollment. No IPv6 inventory is accepted.
 ## 3. Review and stage
 
 ```bash
-sudo ./netbranch-install migrate --plan \
+sudo ./setup migrate --plan \
     --config /root/branch-migration/inventory.toml \
     --output /root/branch-migration/review.json --json
 sudoedit /root/branch-migration/review.json
@@ -89,7 +91,7 @@ including comments, require another review. Approval is an explicit local
 operator decision and carries no authority over the v6 network.
 
 ```bash
-sudo ./netbranch-install migrate --apply \
+sudo ./setup migrate --apply \
     --config /root/branch-migration/inventory.toml \
     --review /root/branch-migration/review.json \
     --output /root/branch-migration/new --json
@@ -111,19 +113,18 @@ absolute output path from its request.
 | Staged file | Next operation |
 | --- | --- |
 | `migration.json` | Keep the accepted mapping with the migration receipts. Compare it to the current revocation and allocation records before cutover. |
-| `central.toml` | Complete `configure-source --role central` with a new WAVE link, fresh keys, an isolated PostgreSQL writer and the current HTTPS inputs. Install A first. Use the normal shared v6 identity procedure on B. |
+| `central.toml` | Complete `sudo ./setup prepare central /root/central.toml` with a new WAVE link, fresh keys, an isolated PostgreSQL writer and the current HTTPS inputs. Install A first. Use the normal shared v6 identity procedure on B. |
 | `sites/N/request.toml` | Branch only. Reserve the exact reviewed site with the new central recipe. The new handoff is created under `sites/N/handoff`. |
 | `sites/N/hosts.json` | Expected static assignments for comparison. The actual gateway must generate the returned inventory independently. |
 | `sites/N/extra-hosts.toml` | Optional assignments for non-service hosts. Append the entries to the empty `[hosts]` table in the destination's LAN copy before WAVE provisioning. Keep the original central handoff intact. |
-| `workstation.toml` | Complete the join recipe, then sign in as the current local user and approve that device. |
+| `workstation.toml` | Run `prepare join` and `install` with the approved recipe, then sign in as the current local user and approve that device. |
 | `server.toml`, `sites/N/gateway.toml` | Complete the join recipe with a new one-use invitation. A gateway requires an invitation for N and a dedicated `172.16.N.254/24` interface. |
 
 For example, after commissioning the new central using the completed
 `/root/central.toml`, reserve branch 204.
 
 ```bash
-sudo ./netbranch-install reserve-site --config /root/central.toml \
-    --request /root/branch-migration/new/sites/204/request.toml
+sudo ./setup reserve-site /root/central.toml /root/branch-migration/new/sites/204/request.toml
 ```
 
 The shared writer accepts the exact number under its allocator lock or
@@ -132,8 +133,7 @@ retries. Complete WAVE's LAN setup. Place its returned `hosts.json` under
 `sites/204/handoff`. Enroll only after the destination inventory agrees.
 
 ```bash
-sudo ./netbranch-install enroll-site --config /root/central.toml \
-    --request /root/branch-migration/new/sites/204/request.toml
+sudo ./setup enroll-site /root/central.toml /root/branch-migration/new/sites/204/request.toml
 ```
 
 Enrollment checks the reviewed addresses while accepting additional valid

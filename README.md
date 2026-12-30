@@ -1,4 +1,4 @@
-<!-- README.md|README.md|rev 6.0.1 -->
+<!-- README.md|README.md|rev 6.0.2 -->
 # NetBranch 6.0.0
 
 **NetBranch is an independently maintained fork of [NetBird](https://github.com/netbirdio/netbird).**
@@ -222,7 +222,7 @@ answer separate questions about policy, installation and reachability.
 | Android application | Separate v6 application build | Enter the coordinator origin, grant VPN permission and check the code in the system browser. This client uses direct IPv4 peer endpoints. Android builds and device tests are outside Ubuntu qualification. |
 | Unattended Linux host | `join`, machine | Leave the guided origin blank and supply the server invitation when prompted. The installer reads the coordinator origin from the invitation. |
 | Site gateway | `join`, machine with `gateway_site` | Request an invitation bound to the assigned site. Select that number on the host with its local `172.16.N.254/24` interface. |
-| Peer on a central host | `join --companion` after `central` | Use a separate join recipe and enrollment. The local agent and coordinator each have their own release receipt. |
+| Peer on a central host | `install /root/join.toml --companion` after the central installation | Use a separate join recipe and enrollment. The local agent and coordinator each have their own release receipt. |
 
 The overlay is independent of site LANs. Site numbers 0 and 1 are reserved
 for the central locations. A branch receives a number from 2 through 254,
@@ -284,26 +284,37 @@ cd netbranch
 git rev-parse HEAD
 ```
 
-After verifying the revision, build the installer in the same checkout.
+**From the reviewed repository root**, build once as the ordinary user.
+Choose the central host or endpoint recipe on each machine. On the first
+central host, prepare the protected recipe and review the printed plan.
 
 ```bash
-bash installers/native/netbranch-install/bootstrap.sh
-installer=./installers/native/netbranch-install/netbranch-install
-"$installer" --help
+./setup build
+sudo ./setup prepare central /root/central.toml
 ```
 
-On A, give the wizard an absolute file path in a root-owned directory.
-It can start with a missing or partially completed TOML file. It generates
-IDs, keys, service profiles and units. Keep its private inputs together.
-An offline build needs the [prepared dependencies](installers/README.md#3-stage).
+`prepare` asks for missing answers, checks a private trial render and
+publishes the recipe only after planning succeeds. It leaves services
+unchanged. Use a private root-owned directory, keep the 0600 TOML and
+enrollment files together and check the selected issuer, network policy,
+ports and dependencies. For a saved recipe with a `role` field, use
+`sudo ./setup plan /root/central.toml` for a read-only review. To retain a
+private preview, use `sudo ./setup render /root/central.toml /root/central-preview`
+with a new destination. Both actions are optional.
+
+For an offline build use `./setup build --offline` with the pinned header
+and packages present. Configure the [offline application sources](installers/native/netbranch-install/README.md#3-prepare-offline-inputs-when-needed)
+in the recipe separately. Run `./setup --help` for the individual commands.
+Existing named options remain available through the native installer.
+
+Once the plan is approved, issue **one installation command**. The
+`install` action selects the role declared in the file, checks those
+inputs again and verifies service health without prompting.
 
 ```bash
-sudo "$installer" configure-source --role central --config /root/central.toml
-sudo "$installer" plan --config /root/central.toml --non-interactive --json
-sudo "$installer" render --config /root/central.toml --output /root/central-preview --non-interactive
+sudo ./setup install /root/central.toml
 ```
 
-Review the plan and protect both TOML and preview as root-only data.
 The installer generates UUIDs, key material, TOML profiles, units and
 service settings from the answers. Provide issued files and credentials
 as received. The first live installation builds from source and stages
@@ -314,9 +325,13 @@ before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
 System packages supply prerequisites. No prebuilt NetBranch installer
 package is needed.
 
+Check the receipt separately when diagnosing deployment. A local readiness
+response verifies the registered network and writer. Complete
+[WAVE sign-in and peer checks](installers/native/netbranch-install/README.md#verify-the-wave-connection)
+to confirm the public path and an actual authorization.
+
 ```bash
-sudo "$installer" central --config /root/central.toml --non-interactive
-sudo "$installer" source-status --json
+sudo ./setup status --json
 curl --fail http://127.0.0.1:33080/readyz
 ```
 
@@ -324,10 +339,11 @@ curl --fail http://127.0.0.1:33080/readyz
 
 1. Confirm Management readiness and public HTTPS through the selected
    proxy. A local readiness check alone cannot establish end-to-end access.
-2. On A, use `reserve-site` to create a new branch. Deliver `lan.toml`
-   and `tsig.key` securely at the same absolute path on the WAVE host.
-   Import the reservation there with `wave-install import-lan`. Return
-   only the generated `hosts.json` to the reserved directory on A.
+2. On A, pass a completed [site request](examples/installers/site-request.toml)
+   to `reserve-site`. Deliver `lan.toml` and `tsig.key` privately to the
+   WAVE host at the same absolute paths. From the WAVE checkout, stage
+   the reservation with `sudo ./setup stage /root/site.toml /root/cedar/lan.toml`.
+   Return only `/root/site.lan/hosts.json` to the reserved directory on A.
 3. Run `enroll-site` on A. Send the resulting `hosts.tsv` back to WAVE
    for comparison before applying host fallback and activating DHCP and
    Unbound. An initial central site uses `enroll-central` with its own
@@ -335,9 +351,9 @@ curl --fail http://127.0.0.1:33080/readyz
 
 ```bash
 # On A, before provisioning the branch
-sudo "$installer" reserve-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup reserve-site /root/central.toml /root/cedar.toml
 # On A, after receiving the branch inventory
-sudo "$installer" enroll-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup enroll-site /root/central.toml /root/cedar.toml
 ```
 
 For a server, create an invitation in Site Manager or use the local
@@ -366,23 +382,22 @@ sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
 
 ## Activate an endpoint
 
-Repeat checkout and bootstrap on the endpoint. A `join` recipe selects
+Use a reviewed NetBranch checkout on the endpoint. A `join` recipe selects
 one of two enrollment paths. Enter the coordinator origin for a workstation
 or provide the issued invitation for a server. Keep the generated
 `/etc/netbranch/agent.toml` and its state directory on this one host.
 
 ```bash
-installer=./installers/native/netbranch-install/netbranch-install
-sudo "$installer" configure-source --role join --config /root/join.toml
-sudo "$installer" plan --config /root/join.toml --non-interactive --json
+./setup build
+sudo ./setup prepare join /root/join.toml
 ```
 
-Choose **one** activation command according to the existing installation.
+Review the plan. Choose **one** activation command according to the existing installation.
 
 | Host | Command |
 | --- | --- |
-| Ordinary endpoint or gateway | `sudo "$installer" join --config /root/join.toml --non-interactive` |
-| Already commissioned central host | `sudo "$installer" join --companion --config /root/join.toml --non-interactive` |
+| Ordinary endpoint or gateway | `sudo ./setup install /root/join.toml` |
+| Already commissioned central host | `sudo ./setup install /root/join.toml --companion` |
 
 ### Workstation
 
@@ -484,10 +499,11 @@ flowchart TD
 - **Verify traffic.** Check the active lease, peer routes, DNS and a real
   service from the intended peer. Test the reverse direction separately.
   The agent withdraws stale network state on loss of authorization.
-- **Recover an interrupted installation.** Run `source-status --json` and
+- **Recover an interrupted installation.** Run `sudo ./setup status --json` and
   inspect the affected systemd unit and its journal. Preserve the receipt,
   enrollment files, staged release and service state. For an interrupted
-  activation, use `resume-install --config` with the same approved recipe.
+  activation, use `sudo ./setup resume-install /root/central.toml` or
+  substitute the original endpoint recipe.
   Add `--companion` when operating on the local agent of a central host.
 - **Change binaries.** Stage a reviewed checkout for the same role and
   use the [upgrade and rollback procedure](installers/README.md#6-replace-or-roll-back-source-built-binaries).

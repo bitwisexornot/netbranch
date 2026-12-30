@@ -1,7 +1,14 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.0.1 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.0 -->
 # Central site installation contract
 
-The source installer targets Ubuntu 26.04. It stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
+Run the [native source installer](../../installers/native/netbranch-install/README.md)
+from the root of a reviewed NetBranch checkout on Ubuntu 26.04 amd64.
+Use `./setup build` as an ordinary user, then `sudo ./setup prepare central /root/central.toml`.
+Review the plan before `sudo ./setup install /root/central.toml`.
+Verify [WAVE sign-in](../../installers/native/netbranch-install/README.md#verify-the-wave-connection)
+before commissioning peers.
+
+The installer stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
 
 ## Addressing
 
@@ -151,11 +158,10 @@ or branch request is necessary. For the first site, run the following
 from the repository root after schema initialization.
 
 ```bash
-sudo ./installers/native/netbranch-install/netbranch-install enroll-central \
-  --config /root/central.toml --handoff /root/site-0
+sudo ./setup enroll-central /root/central.toml /root/site-0
 ```
 
-The native command and `./installers/install enroll-central` both check the
+The native command and the named `./installers/install enroll-central` form both check the
 site number against the returned inventory. Enrollment uses the same
 transaction and verified export as branches. The resulting
 `/root/site-0/hosts.tsv` carries the fixed names for this site only.
@@ -164,21 +170,31 @@ directory. Retain the original handoff on each site for idempotent replay.
 
 ## Reserve a branch
 
-The guided form keeps answers for retries. Start with no file or an incomplete
-[site request](../../examples/installers/site-request.toml) in a root-only directory.
-On a terminal the installer asks for missing label and interface values. For
-automation add `--non-interactive`. It reports missing fields before allocating.
-The default handoff path is a directory named after the label beside the request.
+For a completed [site request](../../examples/installers/site-request.toml)
+in a private directory, use the short command. The root-owned request
+must have mode 0600, a stable label and the dedicated LAN interface.
+The default handoff directory uses the label beside the request.
 
 ```bash
-sudo ./installers/install reserve-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup reserve-site /root/central.toml /root/cedar.toml
 ```
 
-Return the generated `hosts.json` beside the protected key in the handoff folder.
-Then run the second command with the same input file.
+For a missing or incomplete request, use this guided alternative. It asks
+for the label and interface on a terminal, saves the request and reserves
+the site. Keep the same request and handoff directory when retrying.
 
 ```bash
-sudo ./installers/install enroll-site --config /root/central.toml --request /root/cedar.toml
+sudo ./setup reserve-site --config /root/central.toml --request /root/cedar.toml
+```
+
+Transfer `lan.toml` and `tsig.key` privately to the WAVE gateway, retaining
+their absolute paths. In the WAVE checkout run
+`sudo ./setup stage /root/site.toml /root/cedar/lan.toml` for this example.
+Return `/root/site.lan/hosts.json` beside the protected key in the handoff folder.
+Then run the following in the NetBranch checkout with the same request.
+
+```bash
+sudo ./setup enroll-site /root/central.toml /root/cedar.toml
 ```
 
 ### Direct helper inputs
@@ -274,12 +290,13 @@ command. A matching existing file is safe to reuse. A different file
 requires a new path.
 
 ```bash
-sudo ./installers/native/netbranch-install/netbranch-install export-hosts \
-  --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv
+sudo ./setup export-hosts /root/central.toml 42 /root/cedar/hosts.tsv
 sudo sha256sum /root/cedar/hosts.tsv
 ```
 
-The dispatcher supports the same `export-hosts` arguments. Transfer only
+The Python dispatcher accepts the original named form,
+`sudo ./installers/install export-hosts --config /root/central.toml --site 42 --output /root/cedar/hosts.tsv`.
+Transfer only
 this site's file through the approved private channel. Confirm the printed
 SHA-256 at the destination, revalidate against the destination's reviewed
 LAN inventory and let that host's installer manage its own `/etc/hosts`
@@ -299,9 +316,24 @@ are local to one site. Never combine fallback files from multiple sites.
 A coordinator can also participate as one local network peer. Complete central installation first. Keep a second private recipe for the agent. On a workstation, leave the invitation blank and run `netbranch up` from the active, unlocked local desktop or console after installation. On an unattended host use a distinct machine invitation. A central pair must never share a device identity.
 
 ```bash
-sudo ./installers/install configure-source --role join --config /root/local-peer.toml
-sudo ./installers/install join --companion --config /root/local-peer.toml
-sudo ./installers/install source-status --companion --json
+sudo ./setup prepare join /root/local-peer.toml
+# After reviewing the separate agent plan
+sudo ./setup install /root/local-peer.toml --companion
+sudo ./setup status --companion --json
 ```
 
-Use `--companion` on `resume-install`, `repair`, `upgrade` and `rollback` to select that agent. Omit it to manage the primary installation. Build a join release with `stage` and use its absolute path with `--release`. The agent keeps a separate receipt, transition history and commissioning journal under `/var/lib/netbranch/install/agent/`. The installer serializes both roles under one host lock. It checks the shared license files and refuses a different copy. Recover any interrupted central transaction before servicing the companion. Upgrading the coordinator does not restart this peer. An enrolled machine and an attended user require separate hosts if both must be active at once.
+The plan can report the primary installation as present. The explicit
+`--companion` on `install` selects the separate agent on this host.
+Use `--companion` on `resume-install`, `repair`, `upgrade` and `rollback`
+to select that agent. Omit it to manage the primary installation.
+For a reviewed staged join release use
+`sudo ./setup install /root/local-peer.toml RELEASE --companion` with the
+absolute directory from `sudo ./setup stage /root/local-peer.toml --json`.
+
+The agent keeps a separate receipt, transition history and commissioning
+journal under `/var/lib/netbranch/install/agent/`. The installer serializes
+both roles under one host lock. It checks the shared license files and
+refuses a different copy. Recover any interrupted central transaction
+before servicing the companion. Upgrading the coordinator leaves this
+peer running. An enrolled machine and an attended user require separate
+hosts if both must be active at once.

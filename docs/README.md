@@ -1,8 +1,14 @@
-<!-- README.md|docs/README.md|rev 1.0.0 -->
+<!-- README.md|docs/README.md|rev 1.1.0 -->
 # NetBranch documentation
 
 For Ubuntu 26.04 begin with the [source installer](../installers/native/netbranch-install/README.md), [site inventory](installation/central-sites.md), [HTTPS setup](installation/managed-https.md) and [operations](operations/RUNBOOK.md). Read the [v6 coordinator](../management/server/mesh/v6/README.md) and [agent](../client/internal/meshagent/v6/README.md) contracts together. The packaged schema 5 references below apply to existing Ubuntu and Debian deployments. A deployment needs a compatible external issuer and
 independently administered storage.
+
+For a clean v6 installation, run `./setup build` as an ordinary user at
+the reviewed checkout root. Use the [short commands](../installers/native/netbranch-install/README.md#short-commands)
+to prepare one private recipe and install its declared role. Check
+[WAVE approval and actual peer access](../installers/native/netbranch-install/README.md#verify-the-wave-connection)
+separately from local readiness.
 
 | Area | What to read |
 | --- | --- |
