@@ -1,0 +1,21 @@
+# netbranch-relay.service|/usr/local/lib/systemd/system/netbranch-relay.service|rev 4.0.0
+[Unit]
+Description=NetBranch relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=netbranch-relay
+Group=netbranch-relay
+ExecStart=/usr/local/libexec/netbranch/netbranch-relay --listen-address=127.0.0.1:33075 --exposed-address=rels://connect.example.org:443 --enable-stun --stun-ipv4-only --stun-ports=3478 --health-listen-address=127.0.0.1:33092 --metrics-port=33091 --metrics-listen-host=127.0.0.1 --peer-auth-required --peer-auth-public-keys=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= --peer-auth-hostnames=connect.example.org
+StateDirectory=netbranch/relay
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

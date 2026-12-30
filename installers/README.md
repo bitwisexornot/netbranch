@@ -3,6 +3,15 @@
 
 ## Source installer preview on Ubuntu 26.04 amd64
 
+Start with the [C++20 source installer](native/netbranch-install/README.md).
+Build it using `make -C installers/native/netbranch-install -j2`. Run
+`sudo ./installers/native/netbranch-install/netbranch-install configure-source --role central --config /root/central.toml`
+to create or complete a central settings file. The native executable and
+the Python dispatcher below share deployment helpers and the same file
+contract. Keep the executable in its build directory. Use the
+[configuration inventory](native/netbranch-install/CONFIGURATION.md) to
+trace each setting and generated artifact to its consumer.
+
 The source workflow starts in a **clean, reviewed Git checkout** on the
 target. It builds application binaries locally. APT supplies system
 prerequisites. Do not run sudo from an unreviewed or shared writable tree.
@@ -50,7 +59,8 @@ terminal, accepts defaults with Enter and conceals passwords, EAB keys and
 enrollment strings. No manual TOML editing or UUID entry is necessary.
 
 Central setup asks for a public HTTPS origin, site 0 or 1, HTTPS owner,
-ACME contact and optional EAB, then the DNS writer hostname, port, database,
+ACME email, mandatory ZeroSSL EAB key ID and HMAC in automatic mode,
+optional Caddy source archive, then the DNS writer hostname, port, database,
 role, CA file and password. It asks for the system dependency source,
 Go executable and optional Go file proxy before requesting the one-use
 pairing. On a workstation or server use the following command.
@@ -82,15 +92,21 @@ a collision with carrier address space before deployment.
 ### 3. Stage
 
 Use a verified Go 1.26.10 or 1.26.12 installation accessible to the
-`nb-build` account. Set `go_bin` to its absolute executable path. Set
+`nb-build` account. An absent default `/usr/local/go/bin/go` triggers
+verified Go 1.26.12 provisioning. Existing compilers are preserved.
+For offline provisioning, place `go1.26.12.linux-amd64.tar.gz` under
+`toolchain/` beside the selected module proxy root. Set
 `source_cache` to the root of a local Go file proxy for isolated builds
 and preinstall the system dependencies. An ordinary module cache typically
-exposes that mirror at `cache/download`. Offline managed HTTPS also needs
-`third_party/caddy/caddy-2.11.9.zip` beside its tracked lock file. Git ignores
-only this exact cache filename in that directory. Staging verifies its SHA-256,
+exposes that mirror at `cache/download`. For the [Ubuntu offline bundle](native/netbranch-install/README.md),
+select `/opt/ubuntu-go-4/proxy`. This also detects the adjacent
+`sources/caddy-2.11.9.zip`. Alternatively, use the checkout's
+`third_party/caddy/caddy-2.11.9.zip` or explicitly select an archive with
+`caddy_source_zip`. Git ignores only this exact cache filename in that directory. Staging verifies its SHA-256,
 ZIP integrity and commit before proceeding. No public downloads are attempted
-for offline source staging. Public ACME issuance and APT-backed PowerDNS
-installation require separate network access.
+for offline source staging. Offline DNS activation checks for compatible
+preinstalled PowerDNS 5.1 packages and psql. Public ACME issuance still
+needs network access.
 
 ```bash
 sudo ./installers/install stage --config /root/central.toml --non-interactive --json
@@ -122,24 +138,24 @@ site's `.254` address before activation. A site import uses the helper below.
 Use its actual site files instead of the [illustrations](../examples/installers/generated/README.md).
 
 ```bash
-sudo ./installers/install reserve-site --config /root/central.toml \
-  --label cedar --interface enp2s0 --output /root/cedar
+sudo ./installers/install reserve-site --config /root/central.toml --request /root/cedar.toml
 ```
 
-Reservation records the chosen label, destination interface, LAN number and
+A [site request](../examples/installers/site-request.toml) can start empty
+or partially populated. Reservation records the chosen label, destination interface, LAN number and
 per-site update key. Reuse the same directory and settings to recover a
 prior assignment. Deliver `lan.toml` and `tsig.key` privately to the site at
 the same path. After the site provisions its static addresses, return its
 `hosts.json` to the coordinator and import the records.
 
 ```bash
-sudo ./installers/install enroll-site --config /root/central.toml \
-  --hosts /root/cedar/hosts.json --tsig /root/cedar/tsig.key
+sudo ./installers/install enroll-site --config /root/central.toml --request /root/cedar.toml
 ```
 
 [edge.py](native/edge.py) builds the [pinned Caddy source](../third_party/caddy/source.toml)
-for automatic ZeroSSL management. Supply EAB values together if the account
-requires them. In existing-proxy mode the installer emits
+for automatic ZeroSSL management. Supply both ZeroSSL EAB values and an
+ACME contact email. The managed Caddyfile disables the administration API.
+Use a validated restart for configuration changes. In existing-proxy mode the installer emits
 `/etc/netbranch/proxy.Caddyfile` and leaves external routing to the operator.
 No other program should already own the managed public listener.
 

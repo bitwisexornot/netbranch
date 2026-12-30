@@ -56,6 +56,37 @@ class SourceInstaller(unittest.TestCase):
         self.assertNotIn('zerossl_eab_hmac', cfg)
         self.assertEqual((self.root / cfg['pairing_file'][1:]).stat().st_mode & 0o777, 0o400)
 
+    def test_caddy_settings_and_role_separation(self):
+        file = self.base / 'central.toml'
+        original = file.read_text()
+        for field in ('email', 'zerossl_eab_kid', 'zerossl_eab_hmac'):
+            file.write_text('\n'.join(line for line in original.splitlines() if not line.startswith(field + ' =')))
+            rejected = self.execute('central.toml', 'plan', code=2)
+            self.assertIn(field, rejected.stderr)
+        file.write_text(original.replace('caddy_source_zip = ""', 'caddy_source_zip = "relative.zip"'))
+        self.execute('central.toml', 'plan', code=2)
+        file.write_text(original + 'coordinator = "https://connect.example.org"\n')
+        self.execute('central.toml', 'plan', code=2)
+        self.assertFalse(self.root.exists())
+
+    def test_offline_bundle_paths(self):
+        proxy = self.base / 'proxy'
+        proxy.mkdir()
+        zipfile = self.base / 'sources/caddy-2.11.9.zip'
+        zipfile.parent.mkdir()
+        # Planning resolves paths without accepting this file for installation.
+        zipfile.touch()
+        file = self.base / 'central.toml'
+        content = file.read_text().replace('source_cache = ""', f'source_cache = "{proxy}"')
+        file.write_text(content)
+        result = json.loads(self.execute('central.toml', 'plan').stdout)
+        self.assertEqual(result['dependencies'], 'offline')
+        self.assertEqual(result['go_archive'], str(self.base / 'toolchain/go1.26.12.linux-amd64.tar.gz'))
+        self.assertEqual(result['caddy_archive'], str(zipfile))
+        other = self.base / 'another.zip'
+        file.write_text(content.replace('caddy_source_zip = ""', f'caddy_source_zip = "{other}"'))
+        self.assertEqual(json.loads(self.execute('central.toml', 'plan').stdout)['caddy_archive'], str(other))
+
     def test_transport(self):
         self.execute('central.toml')
         etc = self.root / 'etc/netbranch'

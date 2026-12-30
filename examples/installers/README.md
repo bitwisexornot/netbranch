@@ -10,7 +10,14 @@ one-use enrollment values in the issuing service. Never commit populated files.
 | [central.toml](central.toml) and [wave.link](wave.link) | Central administrator | Public DNS name, issuer, site 0 or 1, ACME and the PostgreSQL writer. |
 | [join.toml](join.toml) | Workstation operator | The public coordinator origin. No per-person host file. |
 | [server.toml](server.toml) and [build.invite](build.invite) | Server administrator | The invitation identifies the coordinator. The issuer controls its expiry and group. |
+| [site-request.toml](site-request.toml) | Central administrator | Branch label, dedicated destination interface and output directory for reservation and enrollment. |
 | [generated/](generated/) | Reviewers and maintainers | Illustrative daemon TOML, systemd unit, release manifest and receipt. JSON file lists are excerpts. All IDs and digests are examples. |
+
+The [configuration inventory](../../installers/native/netbranch-install/CONFIGURATION.md)
+describes the build cache, Go provisioning, Caddy source ZIP and PowerDNS
+dependencies. Automatic HTTPS requires the ZeroSSL ACME email, EAB ID and
+matching unpadded base64url key. The example credentials are inert and
+must be replaced for activation.
 
 ## Address syntax
 

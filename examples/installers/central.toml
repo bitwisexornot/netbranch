@@ -24,7 +24,7 @@ email = "ops@example.org"   # Account contact for automatic ZeroSSL certificate 
 # Replace this synthetic ID with the ZeroSSL ACME external account binding ID.
 # Required only for managed HTTPS. Do not enter the dashboard login password.
 zerossl_eab_kid = "example-eab-id"
-# Matching unpadded base64url MAC key from the ZeroSSL ACME credentials page.
+# Paste the matching MAC key exactly as supplied from the ZeroSSL ACME credentials page.
 # The sample is accepted for rendering only. Keep the actual recipe mode 0600.
 zerossl_eab_hmac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 

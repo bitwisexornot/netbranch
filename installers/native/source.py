@@ -7,6 +7,7 @@ import fcntl
 import getpass
 import grp
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -33,11 +34,16 @@ ETC = Path('/etc/netbranch')
 COMMON = dict(schema=1, dependencies='apt', go_bin='/usr/local/go/bin/go', source_cache='')
 CENTRAL = dict(public_url='', issuer='', site=0, email='', pairing_file='',
                network='100.64.0.0/10', all_to_all=True, https_mode='auto',
-               zerossl_eab_kid='', zerossl_eab_hmac='', dns_enabled=True,
+               zerossl_eab_kid='', zerossl_eab_hmac='', caddy_source_zip='', dns_enabled=True,
                pg_host='pg-writer.internal', pg_port=5432, pg_database='netbranch_dns',
                pg_user='netbranch_dns', pg_password='', pg_ca='/etc/ssl/certs/ca-certificates.crt',
                dns_site_count=255)
 JOIN = dict(coordinator='', invitation_file='')
+# Published examples are deliberately inert. Interactive runs ask for real site settings.
+EXAMPLES = dict(public_url='https://connect.example.org', issuer='https://login.example.org',
+                coordinator='https://connect.example.org', email='ops@example.org',
+                zerossl_eab_kid='example-eab-id', zerossl_eab_hmac='A' * 43, pg_host='pg-writer.internal')
+EXAMPLE_SECRET = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8'
 PROGRAMS = {
     'central': {'netbranch-mesh': './management/tools/mesh',
                 'netbranch-signal': './services/transport/signal',
@@ -119,6 +125,10 @@ def prompt(label, default=''):
 
 
 def guide(raw, cfg, central):
+    for key, sample in EXAMPLES.items():
+        if key in raw and cfg[key] == sample:
+            cfg[key] = ''
+
     def ask(key, label):
         if key in raw and cfg[key] != '':
             return
@@ -137,15 +147,18 @@ def guide(raw, cfg, central):
     if central:
         ask('public_url', 'Public coordinator HTTPS origin, e.g. https://connect.example.org')
         ask('site', 'Central site number, 0 for A or 1 for B')
+        ask('all_to_all', 'Permit communication among all enrolled peers?')
         ask('https_mode', 'HTTPS owner, auto for Caddy or existing for your proxy')
         if cfg['https_mode'] == 'auto':
             ask('email', 'ZeroSSL ACME contact email')
-            if 'zerossl_eab_kid' not in raw or cfg['zerossl_eab_hmac']:
-                ask('zerossl_eab_kid', 'ZeroSSL EAB key ID, blank if unnecessary')
-            if cfg['zerossl_eab_kid'] and not cfg['zerossl_eab_hmac']:
+            ask('zerossl_eab_kid', 'ZeroSSL EAB key ID')
+            if not cfg['zerossl_eab_hmac']:
                 cfg['zerossl_eab_hmac'] = getpass.getpass('ZeroSSL EAB HMAC key: ')
+            if 'caddy_source_zip' not in raw:
+                ask('caddy_source_zip', 'Absolute Caddy source ZIP path, blank for default cache or download')
         ask('dns_enabled', 'Configure authoritative PowerDNS on this central host?')
         if cfg['dns_enabled']:
+            ask('dns_site_count', 'Number of LAN sites including the two central hosts')
             ask('pg_host', 'Shared writable PostgreSQL endpoint on the database certificate')
             ask('pg_port', 'PostgreSQL TCP port')
             ask('pg_database', 'Dedicated PowerDNS database')
@@ -184,11 +197,9 @@ def inputs(raw, role, interactive, *, complete=False):
     if central:
         required = ['public_url']
         if cfg['https_mode'] == 'auto':
-            required.append('email')
+            required.extend(['email', 'zerossl_eab_kid', 'zerossl_eab_hmac'])
         if cfg['dns_enabled'] and complete:
             required.extend(['pg_host', 'pg_database', 'pg_user', 'pg_ca', 'pg_password'])
-        if cfg['zerossl_eab_hmac'] or cfg['zerossl_eab_kid']:
-            required.extend(['zerossl_eab_kid', 'zerossl_eab_hmac'])
         missing.extend(key for key in required if not cfg[key])
 
     token_name = 'pairing_file' if central else 'invitation_file'
@@ -197,7 +208,10 @@ def inputs(raw, role, interactive, *, complete=False):
     path = absolute(cfg[token_name]) if cfg[token_name] else None
     if path and os.path.lexists(path):
         value = read_file(path)
-    elif interactive and (central or path or not cfg['coordinator']):
+    if interactive and value.removesuffix('\n').endswith('.' + EXAMPLE_SECRET):
+        value = ''
+        cfg[token_name] = ''
+    if interactive and not value and (central or path or not cfg['coordinator']):
         value = getpass.getpass(f'Paste {prefix} enrollment string: ')
     if not value and (central or path or not cfg['coordinator']):
         missing.append(token_name if central or path else 'coordinator or invitation_file')
@@ -218,13 +232,55 @@ def inputs(raw, role, interactive, *, complete=False):
         check(cfg['network'] == '100.64.0.0/10', 'expected overlay 100.64.0.0/10')
         check(1 <= cfg['pg_port'] <= 65535, 'invalid database port')
         absolute(cfg['pg_ca'])
+        if cfg['caddy_source_zip']:
+            absolute(cfg['caddy_source_zip'])
+        # Exercise the same renderers before package changes or account creation.
+        integration('edge').render(cfg)
+        if cfg['dns_enabled']:
+            integration('dns').config(cfg)
     else:
         origin(cfg['coordinator'])
     return cfg, value
 
 
+def integration(name):
+    spec = importlib.util.spec_from_file_location(name, HERE / (name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def toml(fields):
     return ''.join(f'{key} = {json.dumps(value, ensure_ascii=False)}\n' for key, value in fields.items())
+
+
+def runtime_toml(name, settings):
+    notes = {
+        'schema': 'Version of this generated runtime profile.',
+        'public_url': 'Public entry point. Relay uses the secure WebSocket path.',
+        'issuer': 'Authorization origin decoded from the approved pairing.',
+        'site': 'Central LAN number. Site 0 is A and site 1 is B.',
+        'network': 'IPv4 peer pool, independent of branch LAN exports.',
+        'all_to_all': 'Allow direct traffic between enrolled peers by default.',
+        'https_mode': 'Exactly one owner for the public HTTPS site.',
+        'email': 'ACME account contact when HTTPS is managed locally.',
+        'installation_id': 'Generated local installation UUID. Preserve across restarts.',
+        'web_listen': 'IPv4 loopback endpoint for the browser interface.',
+        'grpc_listen': 'IPv4 loopback RPC endpoint behind the public proxy.',
+        'pairing_file': 'Private one-use authorization input for registration.',
+        'transport_key_file': 'Locally generated private signing key for transport authentication.',
+        'public_key': 'Management verifier key. The signing key remains private.',
+        'websocket_listen': 'Local destination for the public /relay route.',
+        'stun_listen': 'IPv4 UDP listener outside the HTTPS proxy.',
+        'coordinator': 'Exact public HTTPS origin for the coordinator.',
+        'role': 'Human uses browser sign-in. Machine consumes a one-use invitation.',
+        'state_dir': 'Persistent private endpoint state managed by systemd.',
+        'invitation_file': 'Private NBI1 input for the initial machine enrollment.',
+    }
+    lines = [f'# {name}.toml|/etc/netbranch/{name}.toml|rev 4.0.0']
+    for key, value in settings.items():
+        lines.extend(('# ' + notes[key], toml({key: value}).rstrip()))
+    return '\n'.join(lines) + '\n'
 
 
 def write(path, data, mode=0o600):
@@ -257,7 +313,8 @@ def recipe(cfg, token_path=None):
         lines.append(toml({key: fields.pop(key)}).strip() + ('  #' + comment if comment else ''))
     for key, value in fields.items():
         if value != '':
-            note = '  # Exact origin decoded from the invitation.' if key == 'coordinator' else ''
+            note = {'coordinator': '  # Exact origin decoded from the invitation.',
+                    'caddy_source_zip': '  # Absolute path to a verified Caddy ZIP.'}.get(key, '')
             lines.append(toml({key: value}).strip() + note)
     return '\n'.join(lines) + '\n'
 
@@ -410,11 +467,11 @@ def render(root, cfg, token, *, installation=None):
                        pairing_file='/etc/netbranch/secrets/mesh/wave.link',
                        transport_key_file='/etc/netbranch/secrets/mesh/transport.pem')
         public_key = signing_key(etc)
-        write(etc / 'central.toml', toml(runtime), 0o640)
+        write(etc / 'central.toml', runtime_toml('central', runtime), 0o640)
         write(etc / 'secrets/mesh/wave.link', token + '\n', 0o400)
-        write(etc / 'signal.toml', toml(dict(schema=1, public_url=cfg['public_url'],
+        write(etc / 'signal.toml', runtime_toml('signal', dict(schema=1, public_url=cfg['public_url'],
                                                grpc_listen='127.0.0.1:33074', public_key=public_key)), 0o640)
-        write(etc / 'relay.toml', toml(dict(schema=1, websocket_listen='127.0.0.1:33075',
+        write(etc / 'relay.toml', runtime_toml('relay', dict(schema=1, websocket_listen='127.0.0.1:33075',
                                               public_url='wss://' + cfg['public_url'][8:] + '/relay',
                                               stun_listen='0.0.0.0:3478', public_key=public_key)), 0o640)
         with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
@@ -433,7 +490,7 @@ def render(root, cfg, token, *, installation=None):
         if token:
             runtime['invitation_file'] = '/etc/netbranch/secrets/agent/build.invite'
             write(etc / 'secrets/agent/build.invite', token + '\n')
-        write(etc / 'agent.toml', toml(runtime))
+        write(etc / 'agent.toml', runtime_toml('agent', runtime))
     for binary in PROGRAMS[cfg['role']]:
         write(root / UNITS.relative_to('/') / (binary + '.service'), unit(binary, etc), 0o644)
     return runtime['installation_id']
@@ -471,6 +528,8 @@ def plan(cfg):
                 coordinator=cfg.get('public_url', cfg.get('coordinator')), issuer=cfg.get('issuer'),
                 installation_present=RECEIPT.exists() if os.geteuid() == 0 else 'unchecked',
                 build_free_bytes=shutil.disk_usage(BUILD if BUILD.is_dir() else '/').free,
+                go_archive=str(go_cache_path(cfg) or (GO_URL if cfg['dependencies'] == 'apt' else 'offline')),
+                caddy_archive=str(caddy_archive(cfg)) if cfg.get('https_mode') == 'auto' else None,
                 missing=missing, tcp_ports=ports, udp_ports=([3478] + ([53] if cfg['dns_enabled'] else [])) if central else [],
                 tcp_unavailable_or_privileged=conflicts)
 
@@ -508,6 +567,86 @@ def git(*args):
                                    text=True).strip()
 
 
+GO_ROOT = Path('/usr/local/go')
+GO_TAR = 'go1.26.12.linux-amd64.tar.gz'
+GO_SHA256 = '625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f'
+GO_URL = 'https://go.dev/dl/' + GO_TAR
+
+
+def go_cache_path(cfg):
+    if cfg['source_cache']:
+        return absolute(cfg['source_cache']).parent / 'toolchain' / GO_TAR
+    return None
+
+
+def check_amd64(path):
+    # Validate the Linux/amd64 object header before attempting execution.
+    st = path.lstat()
+    check(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_mode & 0o111 and not st.st_mode & 0o6022,
+          f'expected a protected root-owned executable at {path}')
+    with path.open('rb') as binary:
+        header = binary.read(20)
+    check(len(header) == 20 and header[:7] == b'\x7fELF\x02\x01\x01' and header[7] in (0, 3)
+          and header[16:18] in (b'\x02\x00', b'\x03\x00') and header[18:] == b'\x3e\x00',
+          f'expected a Linux x86-64 executable at {path}')
+
+
+def stage_go(destination, archive):
+    """Publish the exact official tree once. The caller supplies a trusted parent."""
+    check(not os.path.lexists(destination), f'preserving existing {destination}, choose a separate go_bin')
+    with tempfile.TemporaryDirectory(prefix='.nb-go-', dir=destination.parent) as tmp:
+        folder = Path(tmp)
+        candidate = folder / GO_TAR
+        if archive is None:
+            subprocess.run(['/usr/bin/curl', '--disable', '--ipv4', '--proto', '=https', '--proto-redir', '=https',
+                            '--fail', '--silent', '--show-error', '--location', '--retry', '2',
+                            '--max-time', '600', '--output', candidate, GO_URL], check=True)
+        else:
+            check(archive.is_file() and archive.resolve() == archive, f'missing or unsafe offline archive {archive}')
+            with os.fdopen(os.open(archive, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as source:
+                info = os.fstat(source.fileno())
+                check(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 100 * 1024 * 1024,
+                      'expected a regular Go source toolchain archive')
+                with candidate.open('xb') as output:
+                    shutil.copyfileobj(source, output, 1024 * 1024)
+        with candidate.open('rb') as stream:
+            check(hashlib.file_digest(stream, 'sha256').hexdigest() == GO_SHA256,
+                  'incorrect SHA-256 for the official Go toolchain')
+        # The verified archive contains only regular files and directories below go/.
+        subprocess.run(['/usr/bin/tar', '--extract', '--gzip', '--no-same-owner', '--no-same-permissions',
+                        '--file', candidate, '--directory', folder], check=True, umask=0o022,
+                       env={'PATH': '/usr/bin:/bin'})
+        tree = folder / 'go'
+        check((tree / 'VERSION').read_text().splitlines()[0] == 'go1.26.12' and
+              (tree / 'LICENSE').is_file() and (tree / 'src/runtime/proc.go').is_file(),
+              'incomplete Go distribution')
+        check_amd64(tree / 'bin/go')
+        check_amd64(tree / 'pkg/tool/linux_amd64/compile')
+        # Never replace even an empty directory or a concurrently installed toolchain.
+        subprocess.run(['/usr/bin/mv', '--no-clobber', '--no-target-directory', '--', tree, destination],
+                       check=True)
+        check(not tree.exists(), 'another installation created the Go directory')
+
+
+def provision_go(cfg):
+    compiler = absolute(cfg['go_bin'])
+    if not os.path.lexists(compiler):
+        check(compiler == GO_ROOT / 'bin/go', 'custom go_bin does not exist, automatic provisioning uses /usr/local/go')
+        trusted_dir(GO_ROOT.parent)
+        archive = go_cache_path(cfg)
+        check(archive is not None or cfg['dependencies'] == 'apt', 'offline installation needs source_cache')
+        stage_go(GO_ROOT, archive)
+    # Explicit distro symlinks are allowed if both the link and target are trusted.
+    check(compiler.lstat().st_uid == 0, 'expected root ownership of go_bin')
+    resolved = compiler.resolve(strict=True)
+    for folder in set(compiler.parents) | set(resolved.parents):
+        st = folder.lstat()
+        check(stat.S_ISDIR(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o022,
+              f'untrusted compiler path component {folder}')
+    check_amd64(resolved)
+    cfg['go_bin'] = str(resolved)
+
+
 def compile_sources(cfg, revision, root, builder):
     """Copy the exact Git tree and run all compiler processes as nb-build."""
     trusted_dir(BUILD / 'work')
@@ -525,7 +664,9 @@ def compile_sources(cfg, revision, root, builder):
         if cfg['dependencies'] == 'offline':
             compile_env['GOPROXY'] = (Path(cfg['source_cache']).as_uri()
                                       if cfg['source_cache'] else 'off')
-            compile_env['GOSUMDB'] = 'off'  # go.sum is still enforced by -mod=readonly.
+            # Never contact the public sum database in an isolated build.
+            # Enforce the original go.sum below, including module replacements.
+            compile_env['GOSUMDB'] = 'off'
         proc = dict(user=builder.pw_uid, group=builder.pw_gid, extra_groups=[],
                     cwd=work / 'src', env=compile_env)
         with subprocess.Popen(['git', '-c', f'safe.directory={REPO}', '-C', REPO,
@@ -533,9 +674,21 @@ def compile_sources(cfg, revision, root, builder):
             subprocess.run(['tar', '-xf', '-'], stdin=archive.stdout, check=True, **proc)
             check(archive.wait() == 0, 'git archive failed')
         go = cfg['go_bin']
-        version = subprocess.check_output([go, 'env', 'GOVERSION'], text=True, **proc).strip()
+        tools = subprocess.check_output([go, 'env', 'GOVERSION', 'GOHOSTOS', 'GOHOSTARCH'], text=True, **proc).splitlines()
+        check(len(tools) == 3 and tools[1:] == ['linux', 'amd64'], 'Go must target Linux amd64')
+        version = tools[0]
         check(version in ('go1.26.10', 'go1.26.12'), 'use pinned Go 1.26.10 or 1.26.12')
-        for binary, package in PROGRAMS[cfg['role']].items():
+        selected = PROGRAMS[cfg['role']]
+        locked = {name: (REPO / name).read_bytes() for name in ('go.mod', 'go.sum')}
+        expression = ('{{with .Module}}{{if not .Main}}{{with .Replace}}'
+                      '{{.Path}} {{.Version}} {{.Sum}}{{else}}{{.Path}} {{.Version}} {{.Sum}}'
+                      '{{end}}{{end}}{{end}}')
+        rows = subprocess.check_output([go, 'list', '-deps', '-mod=readonly', '-buildvcs=false', '-p', '4',
+                                        '-f', expression, *selected.values()], **proc)
+        modules = set(rows.splitlines()) - {b''}
+        check(modules and modules <= set(locked['go.sum'].splitlines()),
+              'module absent from the reviewed go.sum, refusing to build')
+        for binary, package in selected.items():
             target = work / 'out' / binary
             subprocess.run([go, 'build', '-p', '4', '-mod=readonly', '-trimpath', '-buildvcs=false',
                             '-o', target, package], check=True, **proc)
@@ -543,6 +696,8 @@ def compile_sources(cfg, revision, root, builder):
                   'invalid build output')
             write(root / LIB.relative_to('/') / binary, target.read_bytes(), 0o755)
         subprocess.run([go, 'mod', 'verify'], check=True, **proc)
+        check(all((work / 'src' / name).read_bytes() == original for name, original in locked.items()),
+              'source dependency locks changed during the build')
         for license_file in ['LICENSE', 'management/LICENSE', 'services/transport/signal/LICENSE',
                              'services/transport/relay/LICENSE']:
             if cfg['role'] == 'central' or license_file == 'LICENSE':
@@ -672,17 +827,27 @@ def check_runtime(release, root, role):
         check(proc.returncode == 0, f'{program} rejected check-v6. No deployment performed. Use stage.')
 
 
+def caddy_archive(cfg):
+    if cfg['caddy_source_zip']:
+        return absolute(cfg['caddy_source_zip'])
+    source = REPO / 'third_party/caddy'
+    name = tomllib.loads((source / 'source.toml').read_text())['archive']
+    if cfg['source_cache']:
+        bundled = absolute(cfg['source_cache']).parent / 'sources' / name
+        if os.path.lexists(bundled):
+            return bundled
+    return source / name
+
+
 def verify_caddy_cache(cfg):
     if cfg.get('https_mode') != 'auto':
         return
-    source = REPO / 'third_party/caddy'
-    lock = tomllib.loads((source / 'source.toml').read_text())
-    archive = source / lock['archive']
+    archive = caddy_archive(cfg)
     if os.path.lexists(archive):
-        check(archive.is_file() and not archive.is_symlink(), 'use a regular Caddy source ZIP')
+        check(archive.is_file() and archive.resolve() == archive, 'use a regular Caddy source ZIP')
         subprocess.run([sys.executable, '-IB', HERE / 'edge.py', 'verify', '--archive', archive], check=True)
-    elif cfg['dependencies'] == 'offline':
-        raise ValueError(f'offline HTTPS requires {archive}')
+    elif cfg['dependencies'] == 'offline' or cfg['caddy_source_zip']:
+        raise ValueError(f'provide the selected Caddy archive at {archive}')
 
 
 def activate(role, cfg, transaction):
@@ -696,8 +861,10 @@ def activate(role, cfg, transaction):
                     continue
                 if helper == 'edge' and cfg['https_mode'] == 'existing':
                     continue
-                subprocess.run([sys.executable, '-IB', HERE / (helper + '.py'), 'install',
-                                '--config', settings], check=True)
+                command = [sys.executable, '-IB', HERE / (helper + '.py'), 'install', '--config', settings]
+                if helper == 'edge':
+                    command.extend(['--archive', caddy_archive(cfg)])
+                subprocess.run(command, check=True)
     units = [binary + '.service' for binary in PROGRAMS[role]]
     try:
         subprocess.run(['systemctl', 'start', *units], check=True)
@@ -717,18 +884,24 @@ def install_sources(cfg, token, stage_only):
     check(Path('/run/systemd/system').is_dir(), 'systemd is required')
     role = cfg['role']
     check(not RECEIPT.exists() or stage_only, 'already installed, inspect source-status')
+    if not stage_only:
+        check(not token.endswith('.' + EXAMPLE_SECRET), 'replace the example enrollment input')
+        if cfg.get('https_mode') == 'auto':
+            check(all(cfg[key] != EXAMPLES[key] for key in ('email', 'zerossl_eab_kid', 'zerossl_eab_hmac')),
+                  'replace the example ZeroSSL contact and EAB credentials')
     if not stage_only and cfg.get('dns_enabled'):
         check(cfg['pg_password'], 'provide the shared writer password for DNS activation')
-        check(cfg['dependencies'] == 'apt', 'offline PowerDNS is stage-only')
+        if cfg['dependencies'] == 'offline':
+            integration('dns').verify_packages()
     revision = git('rev-parse', '--verify', 'HEAD')
     check(not git('status', '--porcelain', '--untracked-files=normal'), 'use a clean verified Git checkout')
     verify_caddy_cache(cfg)
-    check(Path(cfg['go_bin']).is_file(), 'missing pinned Go compiler, check go_bin')
     if cfg['dependencies'] == 'apt':
-        subprocess.run(['apt-get', 'update'], check=True)
+        subprocess.run(['apt-get', '-o', 'Acquire::ForceIPv4=true', 'update'], check=True)
         deps = ['build-essential', 'git', 'pkg-config', 'ca-certificates', 'curl', 'wget', 'unzip',
                 'iproute2', 'nftables', 'wireguard-tools', 'openssl', 'libssl-dev']
-        subprocess.run(['apt-get', 'install', '--no-install-recommends', '--no-remove', '-y', *deps], check=True)
+        subprocess.run(['apt-get', '-o', 'Acquire::ForceIPv4=true', 'install', '--no-install-recommends', '--no-remove', '-y', *deps], check=True)
+    provision_go(cfg)
     builder = ensure_account('nb-build')
     for binary in PROGRAMS[role]:
         if ACCOUNTS[binary] != 'root':

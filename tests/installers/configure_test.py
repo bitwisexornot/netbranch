@@ -80,7 +80,7 @@ class Configure(unittest.TestCase):
     def test_missing_report(self):
         result = self.unattended('central')
         self.assertEqual(result.returncode, 2)
-        for key in ('public_url', 'email', 'pg_password', 'pairing_file'):
+        for key in ('public_url', 'email', 'zerossl_eab_kid', 'zerossl_eab_hmac', 'pg_password', 'pairing_file'):
             self.assertIn(key, result.stderr)
         self.assertFalse(self.path.exists())
 
@@ -89,8 +89,10 @@ class Configure(unittest.TestCase):
         self.path.chmod(0o600)
         pairing = (EXAMPLES / 'wave.link').read_text().strip()
         answers = [('Public coordinator HTTPS origin', 'https://connect.example.org'),
-                   ('HTTPS owner', ''), ('ZeroSSL ACME contact email', 'acme@example.org'),
-                   ('ZeroSSL EAB key ID', ''), ('Configure authoritative PowerDNS', ''),
+                   ('Permit communication', ''), ('HTTPS owner', ''), ('ZeroSSL ACME contact email', 'acme@example.org'),
+                   ('ZeroSSL EAB key ID', 'example-eab-id'), ('ZeroSSL EAB HMAC key: ', 'A' * 43),
+                   ('Absolute Caddy source ZIP', ''), ('Configure authoritative PowerDNS', ''),
+                   ('Number of LAN sites', ''),
                    ('Shared writable PostgreSQL', 'writer.example.org'), ('PostgreSQL TCP port', '5433'),
                    ('Dedicated PowerDNS database', ''), ('Database role for PowerDNS', ''),
                    ('Absolute path to the PostgreSQL CA bundle', ''),
@@ -118,6 +120,50 @@ class Configure(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)['state'], 'configured')
         self.assertNotIn('fixture-db-password', result.stdout + result.stderr)
         self.assertEqual(self.path.read_text(), content)
+
+    def test_template_prompts_for_placeholders(self):
+        link = self.base / 'wave.link'
+        link.write_text((EXAMPLES / 'wave.link').read_text())
+        link.chmod(0o600)
+        self.path.write_text((EXAMPLES / 'central.toml').read_text().replace('/root/wave.link', str(link)))
+        self.path.chmod(0o600)
+        answers = [('Public coordinator HTTPS origin', 'https://new.example.org'),
+                   ('ZeroSSL ACME contact email', 'operator@example.org'),
+                   ('ZeroSSL EAB key ID', 'fixture-eab'), ('ZeroSSL EAB HMAC key: ', 'A' * 43),
+                   ('Shared writable PostgreSQL', 'new-writer.example.org'),
+                   ('PowerDNS PostgreSQL password: ', 'test-database-password'),
+                   ('Paste WAV1 enrollment string: ', link.read_text().strip())]
+        terminal(self.command('central'), answers)
+        cfg = tomllib.loads(self.path.read_text())
+        self.assertEqual(cfg['public_url'], 'https://new.example.org')
+        self.assertEqual(cfg['zerossl_eab_kid'], 'fixture-eab')
+        self.assertEqual(cfg['pg_host'], 'new-writer.example.org')
+        self.assertNotEqual(Path(cfg['pairing_file']), link)
+        self.private(Path(cfg['pairing_file']))
+
+    def test_external_https_and_no_dns(self):
+        link = self.base / 'wave.link'
+        link.write_text((EXAMPLES / 'wave.link').read_text())
+        link.chmod(0o600)
+        self.path.write_text('public_url = "https://site.example.org"\nhttps_mode = "existing"\n'
+                             'dns_enabled = false\n' + f'pairing_file = "{link}"\n')
+        self.path.chmod(0o600)
+        result = self.unattended('central')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cfg = tomllib.loads(self.path.read_text())
+        self.assertEqual(cfg['zerossl_eab_hmac'], '')
+        self.assertEqual(cfg['pg_password'], '')
+        self.assertEqual(cfg['issuer'], 'https://login.example.org')
+        self.assertEqual(cfg['network'], '100.64.0.0/10')
+        self.assertTrue(cfg['all_to_all'])
+
+    def test_missing_offline_and_endpoint_inputs(self):
+        self.path.write_text('dependencies = "offline"\n')
+        self.path.chmod(0o600)
+        result = self.unattended('join')
+        self.assertEqual(result.returncode, 2)
+        for name in ('source_cache', 'coordinator', 'invitation_file'):
+            self.assertIn(name, result.stderr)
 
     def test_join_invitation_and_offline_cache(self):
         token = (EXAMPLES / 'build.invite').read_text().strip()

@@ -12,7 +12,7 @@ netbranch-install: .build/schema.o .build/main.o
 .build:
 	mkdir -p $@
 .build/toml.hpp: | .build
-	curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --retry 2 -o $@.new $(URL)
+	curl -4 --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --retry 2 -o $@.new $(URL)
 	echo "$(DIGEST)  $@.new" | sha256sum --check -
 	mv $@.new $@
 verify: .build/toml.hpp

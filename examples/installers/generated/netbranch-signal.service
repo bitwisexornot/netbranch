@@ -1,0 +1,21 @@
+# netbranch-signal.service|/usr/local/lib/systemd/system/netbranch-signal.service|rev 4.0.0
+[Unit]
+Description=NetBranch signal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=netbranch-signal
+Group=netbranch-signal
+ExecStart=/usr/local/libexec/netbranch/netbranch-signal run --port=33074 --metrics-port=33090 --log-file=console --peer-auth-required --peer-auth-public-keys=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= --peer-auth-hostnames=connect.example.org
+StateDirectory=netbranch/signal
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

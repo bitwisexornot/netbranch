@@ -10,6 +10,10 @@ a guest-local directory. From its root, run the unprivileged test suite.
 /usr/bin/python3 -IB tests/installers/source_test.py -v
 ```
 
+Add `--native` to this command and to `configure_test.py` below to select the
+[compiled C++20 installer](../../installers/native/netbranch-install/README.md)
+in the checkout. The same assertions cover both clients.
+
 This exercises the CLI, validates example TOML and origin bindings, reads
 test enrollment files, renders private directories and rejects unsafe inputs.
 It needs no Internet access or live credentials. Empty output directories
@@ -21,6 +25,37 @@ Use [the staging procedure](../../installers/README.md) and inspect the manifest
 owners, modes, absence of credentials from the release, and unit files in the
 transaction. A renderer pass does not establish a successful build, installed
 services, database replication, certificates or enrollment.
+
+## Required file matrix
+
+Use the matching compiled C++ installer in the guest. Run these from the
+checkout root. Neither test enables a service or accesses a public CA.
+
+```sh
+python3 -IB tests/installers/edge_test.py -v
+python3 -IB tests/installers/file_matrix_test.py -v
+```
+
+The edge tests compare the catalog to the actual renderer. They exercise
+missing and malformed external account bindings, account placeholders,
+external proxy ownership, package version checks and both downloader paths.
+The file matrix compares exact relative paths for both central numbers,
+two HTTPS owners, DNS on and off, both default policies and two dependency
+modes. It also covers both join types in each dependency mode and checks
+the eight legacy package recipe names against the package roster. This is
+a rendering test. It does not install legacy packages or redeem credentials.
+
+## Offline Go toolchain fixture
+
+Use a verified official Go archive on the guest's own filesystem. The
+fixture extracts it into temporary space under `/tmp` and leaves the
+existing host compiler untouched. It also tests digest mismatch, a
+symlinked archive, an invalid executable and refusal to replace a compiler.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/toolchain_test.py \
+  --archive /srv/seed/toolchain/go1.26.12.linux-amd64.tar.gz
+```
 
 ## Runtime checks in an isolated guest
 

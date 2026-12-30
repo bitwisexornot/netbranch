@@ -51,7 +51,11 @@ def config(raw):
     check(re.fullmatch('[A-Za-z0-9][A-Za-z0-9.-]{0,252}', c['pg_host']), 'invalid writer name')
     check(type(c['pg_port']) is int and 1 <= c['pg_port'] <= 65535, 'invalid PostgreSQL port')
     check(re.fullmatch('/[A-Za-z0-9_./-]+', c['pg_ca']), 'invalid CA path')
-    check(re.fullmatch(r'[A-Za-z0-9_.@%+=/-]*', c['pg_password']), 'use a single-line base64url password')
+    password = c['pg_password']
+    check(isinstance(password, str) and (not password or
+          (password.isprintable() and password == password.strip()
+           and '#' not in password and not password.endswith('\\'))),
+          'use the actual database password without line breaks, #, edge spaces or a final backslash')
     return c
 
 
@@ -291,7 +295,8 @@ def run(*args, **kwargs):
 def psql(c, text, tmp):
     auth = tmp / 'pgpass'
     if not auth.exists():
-        auth.write_text('{pg_host}:{pg_port}:{pg_database}:{pg_user}:{pg_password}\n'.format(**c))
+        escaped = c['pg_password'].replace('\\', '\\\\').replace(':', '\\:')
+        auth.write_text('{pg_host}:{pg_port}:{pg_database}:{pg_user}:'.format(**c) + escaped + '\n')
         auth.chmod(0o600)
     dsn = ('host={pg_host} port={pg_port} dbname={pg_database} user={pg_user} sslmode=verify-full '
            'sslrootcert={pg_ca} connect_timeout=5 target_session_attrs=read-write').format(**c)

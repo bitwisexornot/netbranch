@@ -137,19 +137,32 @@ void ask(nb::Settings& s,const std::string& key,const std::string& label,bool hi
 
 void guide(nb::Settings& s,bool site_action) {
     const bool central=s.text("role")=="central";
+    auto replace=[&](const std::string& key, const std::string& example){
+        if(s.at(key).supplied && s.text(key)==example) s.text(key).clear();
+    };
     if(central){
+        replace("public_url","https://connect.example.org");
+        replace("issuer","https://login.example.org");
+        replace("email","ops@example.org");
+        replace("zerossl_eab_kid","example-eab-id");
+        replace("zerossl_eab_hmac",std::string(43,'A'));
+
         if(!site_action){
             ask(s,"public_url","Public coordinator HTTPS origin, e.g. https://connect.example.org");
             ask(s,"site","Central site number, 0 for A or 1 for B");
+            ask(s,"all_to_all","Permit communication among all enrolled peers?");
             ask(s,"https_mode","HTTPS owner, auto for Caddy or existing for your proxy");
             if(s.text("https_mode")=="auto"){
                 ask(s,"email","ZeroSSL ACME contact email");
-                ask(s,"zerossl_eab_kid","ZeroSSL EAB key ID, blank if unnecessary",false,true);
-                if(!s.text("zerossl_eab_kid").empty()) ask(s,"zerossl_eab_hmac","ZeroSSL EAB HMAC key",true);
+                ask(s,"zerossl_eab_kid","ZeroSSL EAB key ID");
+                ask(s,"zerossl_eab_hmac","ZeroSSL EAB HMAC key",true);
+                ask(s,"caddy_source_zip","Absolute Caddy source ZIP path, blank for default cache or download",false,true);
             }
             ask(s,"dns_enabled","Configure authoritative PowerDNS on this central host?");
         }
         if(s.flag("dns_enabled")){
+            replace("pg_host","pg-writer.internal");
+            ask(s,"dns_site_count","Number of LAN sites including the two central hosts");
             ask(s,"pg_host","Shared writable PostgreSQL endpoint on the database certificate");
             ask(s,"pg_port","PostgreSQL TCP port");
             ask(s,"pg_database","Dedicated PowerDNS database");
@@ -158,8 +171,10 @@ void guide(nb::Settings& s,bool site_action) {
             ask(s,"pg_password","PowerDNS PostgreSQL password",true);
         }
         if(site_action) return;
-    } else if(s.text("coordinator").empty() && s.text("invitation_file").empty()){
-        ask(s,"coordinator","Coordinator HTTPS origin, blank for a server invitation");
+    } else {
+        replace("coordinator","https://connect.example.org");
+        if(s.text("coordinator").empty() && s.text("invitation_file").empty())
+            ask(s,"coordinator","Coordinator HTTPS origin, blank for a server invitation");
     }
     if(s.text("source_cache").empty()) ask(s,"dependencies","System prerequisites, apt or offline");
     ask(s,"go_bin","Absolute path to Go 1.26.10 or 1.26.12");
@@ -193,10 +208,15 @@ bool enrollment(nb::Settings& s,const fs::path& folder,bool interactive) {
     std::string prefix=central?"WAV1":"NBI1";
     bool present=!path.empty() && fs::symlink_status(path).type()!=fs::file_type::not_found;
     std::string token;
-    if(present) token=read_private(path);
-    else if(interactive) token=question("Paste "+prefix+" enrollment string","",true);
-    else { require(path.empty(),"missing enrollment input file"); return false; }
-    if(token.ends_with('\n')) token.pop_back();
+    if(present){
+        token=read_private(path);
+        if(token.ends_with('\n')) token.pop_back();
+        if(interactive&&token.ends_with(".AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")) present=false;
+    }
+    if(!present){
+        if(interactive) token=question("Paste "+prefix+" enrollment string","",true);
+        else {require(path.empty(),"missing enrollment input file");return false;}
+    }
     auto delimiter=token.find('.',5);
     require(token.starts_with(prefix+".") && delimiter!=token.npos &&
         decode(token.substr(delimiter+1)).size()==32,"expected a single "+prefix+" enrollment line");
@@ -223,9 +243,8 @@ void validate(nb::Settings& s,bool complete,bool site_action) {
         if(!site_action){
             need("pairing_file");
             need("public_url");
-            if(s.text("https_mode")=="auto") need("email");
-            if(!s.text("zerossl_eab_hmac").empty()||!s.text("zerossl_eab_kid").empty()){
-                need("zerossl_eab_kid"); need("zerossl_eab_hmac");
+            if(s.text("https_mode")=="auto"){
+                need("email"); need("zerossl_eab_kid"); need("zerossl_eab_hmac");
             }
             require(s.text("network")=="100.64.0.0/10","use the default private network");
         }

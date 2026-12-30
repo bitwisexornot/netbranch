@@ -41,8 +41,9 @@ Settings parse(const std::string& input, const std::string& requested) {
         add("all_to_all", true, "Allow all enrolled peers to communicate by default. LAN routes remain separate.");
         add("https_mode", "auto"s, "auto manages Caddy. existing generates a proxy fragment for an external ingress.");
         add("email", ""s, "Contact address for ZeroSSL certificate renewal with managed HTTPS.");
-        add("zerossl_eab_kid", ""s, "Optional external account binding identifier assigned by ZeroSSL.");
-        add("zerossl_eab_hmac", ""s, "Matching base64url EAB key. Leave both EAB fields empty when unused.");
+        add("zerossl_eab_kid", ""s, "External Account Binding identifier, required for automatic ZeroSSL HTTPS.");
+        add("zerossl_eab_hmac", ""s, "Paste the provider EAB MAC key unchanged, required when HTTPS is automatic.");
+        add("caddy_source_zip", ""s, "Optional absolute path to caddy-2.11.9.zip. Default uses the pinned local cache or HTTPS.");
         add("dns_enabled", true, "Install the authoritative PowerDNS profile on the central server.");
         add("dns_site_count", std::int64_t{255}, "Number of LANs including sites 0 and 1. Default site numbers are 0 through 254.");
         add("pg_host", "pg-writer.internal"s, "Writable PostgreSQL endpoint named in the database certificate.");
@@ -56,8 +57,8 @@ Settings parse(const std::string& input, const std::string& requested) {
         add("invitation_file", ""s, "Private one-use NBI1 file for servers. Blank for interactive browser sign-in.");
     }
     add("dependencies", "apt"s, "Install Ubuntu prerequisites using APT or select offline for a prepared host.");
-    add("go_bin", "/usr/local/go/bin/go"s, "Absolute path to approved Go 1.26.10 or 1.26.12, readable by nb-build.");
-    add("source_cache", ""s, "Optional Go file proxy root, for example /srv/go/cache/download. Selects offline mode.");
+    add("go_bin", "/usr/local/go/bin/go"s, "Absolute path to approved Go. The default path provisions Go 1.26.12 if missing.");
+    add("source_cache", ""s, "Go file proxy, for example /srv/seed/proxy. Its sibling toolchain/ directory holds offline Go.");
 
     std::set<std::string> known;
     for (const auto& field : result.fields) known.insert("# " + field.help);

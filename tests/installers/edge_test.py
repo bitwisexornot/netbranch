@@ -36,10 +36,14 @@ class EdgeTest(unittest.TestCase):
         for changes in (dict(zerossl_eab_kid=''), dict(zerossl_eab_hmac=''),
                         dict(zerossl_eab_hmac='', zerossl_eab_kid=''),
                         dict(zerossl_eab_hmac='A' * 17), dict(zerossl_eab_hmac='A' * 42 + 'B'),
-                        dict(zerossl_eab_kid='id\nother'), dict(zerossl_eab_hmac='A' * 43 + '='),
+                        dict(zerossl_eab_kid='id\nother'), dict(zerossl_eab_hmac='A' * 43 + '=='),
                         dict(email=''), dict(public_url='https://nb.wave.lan')):
             with self.subTest(keys=tuple(changes)), self.assertRaises(ValueError):
                 edge.render(dict(CENTRAL, **changes))
+
+    def test_paste_provider_value(self):
+        cfg = dict(CENTRAL, zerossl_eab_kid='abc', zerossl_eab_hmac='+/' * 21 + 'A=')
+        self.assertIn('eab abc ' + '-_' * 21 + 'A\n', edge.render(cfg))
 
     def test_existing_proxy(self):
         other = dict(CENTRAL, https_mode='existing')

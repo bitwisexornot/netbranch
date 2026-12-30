@@ -48,6 +48,20 @@ WantedBy=multi-user.target
 """
 
 
+def acme_mac(value):
+    """Accept a ZeroSSL MAC exactly as copied and format it for Caddy."""
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_+/-]{16,512}={0,2}', value):
+        raise ValueError('paste the MAC key from the ZeroSSL ACME credentials page')
+    text = value.rstrip('=').replace('+', '-').replace('/', '_')
+    if len(text) % 4 == 1 or ('=' in value and len(value) % 4):
+        raise ValueError('invalid ZeroSSL MAC key length')
+    binary = base64.urlsafe_b64decode(text + '=' * (-len(text) % 4))
+    result = base64.urlsafe_b64encode(binary).decode().rstrip('=')
+    if result != text:
+        raise ValueError('invalid ZeroSSL MAC key')
+    return result
+
+
 def render(cfg):
     host = urlsplit(cfg['public_url']).hostname or ''
     label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
@@ -70,13 +84,9 @@ def render(cfg):
     if not re.fullmatch(r'[a-zA-Z0-9_.+-]+@[A-Za-z0-9.-]+\.[a-zA-Z]{2,}', email):
         raise ValueError('provide an ACME contact email')
     kid, secret = (cfg.get(k, '') for k in ('zerossl_eab_kid', 'zerossl_eab_hmac'))
-    if not (isinstance(kid, str) and isinstance(secret, str) and
-            re.fullmatch(r'[A-Za-z0-9_.-]{1,256}', kid) and
-            re.fullmatch(r'[A-Za-z0-9_-]{16,512}', secret) and len(secret) % 4 != 1):
-        raise ValueError('ZeroSSL requires an EAB key ID and unpadded base64url MAC key')
-    binary = base64.urlsafe_b64decode(secret + '=' * (-len(secret) % 4))
-    if base64.urlsafe_b64encode(binary).decode().rstrip('=') != secret:
-        raise ValueError('invalid ZeroSSL EAB encoding')
+    if not isinstance(kid, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,256}', kid):
+        raise ValueError('paste the ZeroSSL EAB key ID')
+    secret = acme_mac(secret)
     eab = f'            eab {kid} {secret}\n'
     return header + '{\n    admin off\n    default_bind 0.0.0.0\n    servers {\n        protocols h1 h2\n    }\n}\n' + host + ' {\n' + (
         '    tls {\n        issuer acme {\n            dir https://acme.zerossl.com/v2/DV90\n'
@@ -111,7 +121,7 @@ def install(cfg, archive):
     if os.geteuid() or cfg.get('https_mode', 'auto') != 'auto':
         raise ValueError('installation requires sudo and automatic HTTPS mode')
     render(cfg)
-    if cfg['zerossl_eab_kid'] == 'example-eab-id' or cfg['zerossl_eab_hmac'] == 'A' * 43:
+    if cfg['zerossl_eab_kid'] == 'example-eab-id' or acme_mac(cfg['zerossl_eab_hmac']) == 'A' * 43:
         raise ValueError('replace the example ZeroSSL credentials before activation')
     host = urlsplit(cfg['public_url']).hostname
     if any(host == x or host.endswith('.' + x) for x in ('example.org', 'example.net', 'example.com')):
@@ -157,8 +167,13 @@ def install(cfg, archive):
             env['GOPROXY'] = Path(cfg['source_cache']).as_uri()
         elif cfg.get('dependencies') == 'offline':
             env['GOPROXY'] = 'off'
+        if cfg.get('dependencies') == 'offline':
+            env['GOSUMDB'] = 'off'  # Only the pinned project lock and file proxy are available.
+        locks = {p: p.read_bytes() for p in (project / 'go.sum', project / 'go.mod')}
         for args in (['build', '-mod=readonly', '-trimpath', '-p', '4', '-o', 'caddy', './cmd/caddy'], ['mod', 'verify']):
             run(go, *args, user=builder.pw_uid, group=builder.pw_gid, extra_groups=[], cwd=project, env=env)
+        if any(path.read_bytes() != data for path, data in locks.items()):
+            raise ValueError('Caddy module inputs differ from the verified source')
         target = Path(BINARY)
         target.parent.mkdir(parents=True, exist_ok=True)
         run('install', '-m', '0755', project / 'caddy', str(target) + '.new')
