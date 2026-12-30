@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# install|installers/install|rev 5.1.0
+# install|installers/install|rev 5.2.0
 """Commission one native NetBranch role. Only explicit phases change the host."""
 import argparse
 import fcntl
@@ -368,6 +368,12 @@ def execute(cfg, phase):
 
 def main():
     # Retain the standalone v5 dispatcher for previously packaged deployments.
+    if sys.argv[1:2] == ["migrate"]:
+        require(os.geteuid() == 0 or sys.argv[2:] in (["-h"], ["--help"]), "use sudo for migration")
+        backend = Path(__file__).resolve().parent / "native/migration.py"
+        require(backend.is_file(), "run migration from a complete Git checkout")
+        os.execve(sys.executable, [sys.executable, "-IB", str(backend), *sys.argv[2:]],
+                  {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"})
     site_actions = {"reserve-site": "reserve", "enroll-site": "enroll",
                     "enroll-central": "enroll-central", "export-hosts": "export"}
     if len(sys.argv) > 1 and sys.argv[1] in site_actions:

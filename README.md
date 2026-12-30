@@ -290,6 +290,15 @@ no service authorization.
 
 ### Earlier deployments
 
+For v5, use [reviewed migration](installers/native/netbranch-install/MIGRATION.md).
+Start with the [migration inventory](examples/installers/migration.toml).
+Run `migrate --plan`, resolve conflicts and approve the proposed mapping.
+Use `migrate --apply` to stage the reviewed settings in a fresh directory.
+An approved branch number must still be available at reservation time.
+Keep the original network isolated, pair the destination through a new
+link and enroll each identity again. Existing grants and proofs stay
+with the original deployment.
+
 | Release family | Compatibility boundary |
 | --- | --- |
 | 6.x | Source-built Linux coordinator and agent with new stores and a separate v6 device protocol. |

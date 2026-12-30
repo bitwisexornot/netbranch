@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.0.0 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.1.0 -->
 # NetBranch C++20 source installer
 
 Build this installer from the reviewed NetBranch checkout. Use Ubuntu
@@ -17,8 +17,12 @@ uses a local IPv4 address and a WireGuard UDP port. The coordinator
 issues short-lived credentials for Signal and Relay. Allow outbound
 HTTPS, HTTP/2, WebSocket, UDP and STUN on UDP 3478. Upgrade both central
 members before enabling the new agent. Verify direct and relayed operation
-independently. Keep earlier package installations on their existing
-schema and protocol. There is no in-place v5 migration.
+independently.
+
+**Existing v5 deployment?** Use the [migration and cutover guide](MIGRATION.md)
+before installing. `migrate --plan` inventories the old network and reports
+conflicts. `migrate --apply` stages new inputs for a clean v6 deployment.
+Legacy services continue separately with their own schema and grants.
 
 ## 1. Compile from the checkout
 
@@ -276,7 +280,9 @@ only that site's verified export for fixed host resolution. Repeat with
 the same inputs for recovery. Never reuse the other authority's key.
 
 **Branch sites 2 through 254.** Reserve the next free number using a
-stable label and one dedicated branch interface.
+stable label and one dedicated branch interface. A reviewed migration request
+can pin `requested_site` and `[expected_hosts]` to preserve an existing LAN.
+An occupied number stops reservation. A changed static address stops enrollment.
 
 ```bash
 sudo ./netbranch-install reserve-site --config /root/central.toml --request /root/cedar.toml

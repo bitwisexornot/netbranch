@@ -1,4 +1,4 @@
-# dns.py|installers/native/dns.py|rev 4.0.1
+# dns.py|installers/native/dns.py|rev 4.1.0
 """Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
 import argparse
 import base64
@@ -198,20 +198,30 @@ def active_authority(site):
       FROM records r WHERE r.domain_id=z.id AND r.name=z.name AND r.type='SOA'))"""
 
 
-def reserve_sql(label, key, count):
+def check_requested_site(number, count=255):
+    check(number is None or (type(number) is int and 2 <= number < count),
+          'requested_site must be a branch number within the configured site range')
+
+
+def reserve_sql(label, key, count, requested_site=None):
     """Reserve a branch once. Both HA members must execute on the same fenced writer."""
     check(isinstance(label, str) and re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
     check(type(count) is int and 2 <= count <= 255, 'invalid site count')
+    check_requested_site(requested_site, count)
+    # Pin both the replay and creation branches under the same transaction
+    # lock. A conflicting request must never silently select a different LAN.
+    existing = '' if requested_site is None else f' AND site={requested_site}'
+    requested = '' if requested_site is None else f' AND n={requested_site}'
     digest = key_digest(key)
     return BEGIN + f"""
 DO $$ DECLARE chosen smallint;
 BEGIN
  IF EXISTS(SELECT FROM netbranch_lan WHERE label='{label}') THEN
-    SELECT site INTO chosen FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}' AND site<{count};
-    IF chosen IS NULL THEN RAISE EXCEPTION 'existing label belongs to another key or range'; END IF;
+    SELECT site INTO chosen FROM netbranch_lan WHERE label='{label}' AND key_digest='{digest}' AND site<{count}{existing};
+    IF chosen IS NULL THEN RAISE EXCEPTION 'existing label belongs to another key or range or site'; END IF;
  ELSE
     SELECT n INTO chosen FROM generate_series(2,{count-1}) n
-    WHERE NOT EXISTS(SELECT FROM netbranch_lan WHERE site=n)
+    WHERE NOT EXISTS(SELECT FROM netbranch_lan WHERE site=n){requested}
       AND NOT EXISTS(SELECT FROM tsigkeys WHERE name='site-'||n||'.wave.lan')
       AND EXISTS(SELECT FROM domains WHERE name='dhcp'||n||'.wave.lan' AND type='NATIVE')
       AND EXISTS(SELECT FROM domains WHERE name=n||'.16.172.in-addr.arpa' AND type='NATIVE')
@@ -227,7 +237,26 @@ COMMIT;
 """
 
 
-def reserve(c, tmp, output, label, interface):
+def request_identity(label, interface, requested_site, expected_hosts=None):
+    identity = dict(label=label, interface=interface)
+    if requested_site is not None:
+        identity['requested_site'] = requested_site
+    if expected_hosts is not None:
+        check(requested_site is not None, 'expected_hosts requires requested_site')
+        host_rows(dict(site=requested_site, hosts=expected_hosts), 255)
+        identity['expected_hosts'] = expected_hosts
+    return identity
+
+
+def check_expected_hosts(doc, expected):
+    if expected is not None:
+        check(isinstance(doc.get('hosts'), dict) and
+              all(doc['hosts'].get(name) == address for name, address in expected.items()),
+              'required static addresses missing or changed, review the branch inventory')
+
+
+def reserve(c, tmp, output, label, interface, requested_site=None, expected_hosts=None):
+    check_requested_site(requested_site, c['dns_site_count'])
     check(isinstance(interface, str) and re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface)
           and interface not in ('lo', 'all', 'default'), 'supply a dedicated IPv4 site interface')
     check(output and output.is_absolute() and output.resolve() == output and
@@ -235,7 +264,7 @@ def reserve(c, tmp, output, label, interface):
     output.mkdir(mode=0o700, exist_ok=True)
     check(output.stat().st_uid == 0 and output.stat().st_mode & 0o777 == 0o700, 'use root:root mode 0700')
     request = output / 'request.json'
-    identity = json.dumps(dict(label=label, interface=interface), sort_keys=True) + '\n'
+    identity = json.dumps(request_identity(label, interface, requested_site, expected_hosts), sort_keys=True) + '\n'
     if not request.exists():
         check(not list(output.iterdir()), 'choose a new reservation directory')
         with request.open('x') as f:
@@ -248,8 +277,8 @@ def reserve(c, tmp, output, label, interface):
     check(path.stat().st_mode & 0o777 == 0o600 and path.stat().st_uid == 0 and not path.is_symlink(),
           'expected a root-owned private key file')
     key = path.read_text().strip()
-    n = int(psql(c, reserve_sql(label, key, c['dns_site_count']), tmp))
-    check(2 <= n < c['dns_site_count'], 'unexpected reservation response')
+    n = int(psql(c, reserve_sql(label, key, c['dns_site_count'], requested_site), tmp))
+    check(2 <= n < c['dns_site_count'] and requested_site in (None, n), 'unexpected reservation response')
     text = f"""# lan.toml|lan.toml|rev 4.0.0
 # Branch reservation. Preserve this file and its companion key at the same absolute path.
 schema = 1
@@ -598,8 +627,12 @@ def request_options(args):
         check(info.st_uid == 0 and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
               stat.S_IMODE(info.st_mode) == 0o600 and info.st_size <= 65536, 'expected a private root-owned recipe')
         data = tomllib.loads(path.read_text())
-    check(set(data) <= {'schema', 'label', 'interface', 'output'} and
+    check(set(data) <= {'schema', 'label', 'interface', 'output', 'requested_site', 'expected_hosts'} and
           type(data.get('schema', 1)) == int and data.get('schema', 1) == 1, 'unknown field or schema')
+    requested = data.pop('requested_site', None)
+    check_requested_site(requested)
+    args.requested_site = requested
+    args.expected_hosts = data.pop('expected_hosts', None)
     missing = [field for field in ('label', 'interface') if not data.get(field)]
     if missing and (args.non_interactive or not sys.stdin.isatty()):
         raise ValueError('missing settings: ' + ', '.join(missing))
@@ -608,6 +641,7 @@ def request_options(args):
         data[field] = input(question + ': ').strip()
     check(all(isinstance(data[k], str) for k in data if k != 'schema'), 'expected text settings')
     label, interface = data['label'], data['interface']
+    identity = request_identity(label, interface, requested, args.expected_hosts)
     check(re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
     check(re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface) and interface not in ('lo','all','default'),
           'invalid site interface')
@@ -625,6 +659,12 @@ interface = "{interface}"
 # Return the gateway-generated hosts.json here before enrolling the site.
 output = "{folder}"
 """
+    if requested is not None:
+        body += ('# Preserve this reviewed branch number. Refuse conflicts instead of renumbering.\n'
+                 f'requested_site = {requested}\n')
+    if args.expected_hosts is not None:
+        body += '\n# Reviewed static addresses required in the gateway response.\n[expected_hosts]\n'
+        body += ''.join(f'{name} = "{addr}"\n' for name, addr in sorted(args.expected_hosts.items()))
     if args.action == 'reserve':
         with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as tmp:
             tmp.write(body)
@@ -637,10 +677,11 @@ output = "{folder}"
         args.label, args.interface, args.output = label, interface, folder
     else:
         check(folder.stat().st_uid == 0 and stat.S_IMODE(folder.stat().st_mode) == 0o700, 'private handoff required')
-        check(json.loads((folder / 'request.json').read_text()) == dict(label=label, interface=interface),
+        check(json.loads((folder / 'request.json').read_text(), object_pairs_hook=unique_object) == identity,
               'handoff does not match this request')
         args.hosts, args.tsig = folder / 'hosts.json', folder / 'tsig.key'
         expected = tomllib.loads((folder / 'lan.toml').read_text())['site']
+        check(type(expected) is int and requested in (None, expected), 'reserved site differs from request')
         args.expected = expected
 
 
@@ -714,11 +755,14 @@ def main():
                   'export only needs --site, --config and --output')
             export_hosts(c, tmp, args.site, args.output)
         elif args.action == 'reserve':
-            reserve(c, tmp, args.output, args.label, args.interface)
+            reserve(c, tmp, args.output, args.label, args.interface, getattr(args, 'requested_site', None),
+                    getattr(args, 'expected_hosts', None))
         else:
             check(args.hosts and args.tsig, 'provide --hosts and --tsig')
             doc = read_hosts(args.hosts)
             check(not args.request or doc['site'] == args.expected, 'returned site number changed')
+            if args.request:
+                check_expected_hosts(doc, args.expected_hosts)
             if args.handoff:
                 check(isinstance(doc, dict) and type(doc.get('site')) is int and doc['site'] == c['site'],
                       'handoff does not match the configured central site')

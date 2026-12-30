@@ -1,4 +1,4 @@
-<!-- README.md|examples/installers/README.md|rev 6.0.0 -->
+<!-- README.md|examples/installers/README.md|rev 6.1.0 -->
 # Source installer examples
 
 Use this directory with [the source installer](../../installers/README.md).
@@ -12,6 +12,7 @@ one-use enrollment values in the issuing service. Never commit populated files.
 | [server.toml](server.toml) and [build.invite](build.invite) | Server administrator | The invitation identifies the coordinator. Leave `gateway_site = -1` for a regular machine. |
 | [server.toml](server.toml) and a site invitation | LAN gateway operator | Supply the assigned site number and its matching invitation. The gateway must own `172.16.N.254/24`. See the [rendered profile](generated/gateway.toml). |
 | [site-request.toml](site-request.toml) | Central administrator | Branch label, dedicated destination interface and output directory for reservation and enrollment. |
+| [migration.toml](migration.toml) | Administrator of an existing v5 network | [Review a public inventory and stage new role recipes](../../installers/native/netbranch-install/MIGRATION.md). Preserve compatible branch addresses. Fresh approvals are required. |
 | [generated/](generated/) | Reviewers and maintainers | Illustrative daemon TOML, systemd unit, release manifest and receipt. All IDs and digests are examples. |
 
 The [configuration inventory](../../installers/native/netbranch-install/CONFIGURATION.md)

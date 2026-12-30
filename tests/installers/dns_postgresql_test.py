@@ -1,4 +1,4 @@
-# dns_postgresql_test.py|tests/installers/dns_postgresql_test.py|rev 4.0.1
+# dns_postgresql_test.py|tests/installers/dns_postgresql_test.py|rev 4.1.0
 """Exercise NetBranch DNS SQL in a fresh, private PostgreSQL 17 cluster as a non-root guest user.
 
 Requires OpenSSL, PostgreSQL server tools in --bindir, and /usr/bin/psql. The
@@ -68,7 +68,60 @@ END $$;
 """
 
 
-def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
+def migration_claims(execute, first_free):
+    """Use the real writer and its reservation lock, including two racing owners."""
+    def key():
+        return base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+
+    def claim(sql):
+        try:
+            return execute(sql)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 3:
+                raise
+            return "denied"
+
+    prior = key()
+    pinned = dns.reserve_sql("retained", prior, 255, requested_site=204)
+    assert claim(pinned) == "204" and claim(pinned) == "204"
+    assert claim(dns.reserve_sql("retained", prior, 255)) == "204"
+    assert claim(dns.reserve_sql("retained", prior, 255, requested_site=205)) == "denied"
+    assert claim(dns.reserve_sql("retained", key(), 255, requested_site=204)) == "denied"
+    assert claim(dns.reserve_sql("different", key(), 255, requested_site=204)) == "denied"
+    assert claim(dns.reserve_sql("ordinary", key(), 255)) == str(first_free)
+
+    inventory = dict(site=204, hosts={name: f"172.16.204.{octet}" for name, octet in
+                     (("waveauthserver", 4), ("postgresql", 252), ("resolver", 253), ("gateway", 254))})
+    execute(dns.site_sql(inventory, prior, 255))
+    export = dns.verified_hosts(execute(dns.export_sql(204, 255)), 204, 255)
+    assert "172.16.204.4\t204.waveauthserver.wave.lan\twaveauthserver" in export.splitlines()
+    assert claim(pinned) == "204"
+    print("PASS retained site, original key, requested number, service A/PTR and independent first-free allocation", flush=True)
+
+    execute("UPDATE records SET disabled=true WHERE name='dhcp203.wave.lan' AND type='SOA';")
+    assert claim(dns.reserve_sql("missing-zone", key(), 255, requested_site=203)) == "denied"
+    assert execute("SELECT count(*) FROM netbranch_lan WHERE label IN ('different','missing-zone')") == "0"
+    execute("UPDATE records SET disabled=false WHERE name='dhcp203.wave.lan' AND type='SOA';")
+    for number in (0, 1, 255, -1, True, "3", 2.5):
+        try:
+            dns.reserve_sql("invalid", key(), 255, requested_site=number)
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid preferred site accepted: {number!r}")
+
+    names = ("fir", "spruce")
+    requests = [dns.reserve_sql(name, key(), 255, requested_site=254) for name in names]
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(claim, requests))
+        assert sorted(results) == ["254", "denied"]
+        assert list(workers.map(claim, requests)) == results
+    winner = names[results.index("254")]
+    assert execute("SELECT label FROM netbranch_lan WHERE site=254") == winner
+    assert execute("SELECT count(*) FROM netbranch_lan WHERE label IN ('fir','spruce')") == "1"
+    print("PASS competing site 254 claims, exact replay, no fallback or partial claims, 0/1 and invalid sites rejected", flush=True)
+
+
+def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA, migration_only=False):
     cfg = dns.config(dict(pg_host="127.0.0.1", pg_port=port, pg_database="postgres", pg_user="nbqa",
                           pg_ca=str(tmp / "db.crt"), pg_password=password))
 
@@ -82,6 +135,9 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
     seed = dns.seed(255)
     execute(schema)
     execute(seed)
+    if migration_only:
+        migration_claims(execute, first_free=2)
+        return
     execute("UPDATE records SET content='0.ns.wave.lan hostmaster.wave.lan 11 3600 600 604800 60' "
             "WHERE name='dhcp42.wave.lan' AND type='SOA';")
     execute(seed)
@@ -247,6 +303,7 @@ def exercise(tmp, port, password, *, schema=REDUCED_SCHEMA):
         assert sorted(replies) == ["4", "5"]
         assert list(workers.map(execute, requests)) == replies
     print("PASS independent concurrent reservations and replay on one PostgreSQL writer", flush=True)
+    migration_claims(execute, first_free=6)
 
 
 def run_cluster(bindir, tmp, exercise=exercise):
@@ -285,13 +342,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bindir", type=Path, default=Path("/usr/lib/postgresql/17/bin"))
     parser.add_argument("--schema", type=Path, help="reviewed PowerDNS gpgsql SQL schema file")
+    parser.add_argument("--migration-only", action="store_true",
+                        help="run just explicit v5 site retention, contention and default allocation")
     args = parser.parse_args()
     if not os.geteuid() or not args.bindir.is_absolute() or not __debug__:
         parser.error("use a non-root user, an absolute --bindir and enabled Python assertions")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="nb-dns-", dir="/tmp") as tmp:
         schema = args.schema.read_text() if args.schema else REDUCED_SCHEMA
-        run_cluster(args.bindir, Path(tmp), functools.partial(exercise, schema=schema))
+        run_cluster(args.bindir, Path(tmp), functools.partial(exercise, schema=schema,
+                                                            migration_only=args.migration_only))
 
 
 if __name__ == "__main__":

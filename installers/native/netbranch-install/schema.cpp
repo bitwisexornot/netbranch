@@ -1,4 +1,4 @@
-// schema.cpp|installers/native/netbranch-install/schema.cpp|rev 4.0.0
+// schema.cpp|installers/native/netbranch-install/schema.cpp|rev 4.1.0
 #include "schema.hpp"
 
 #include <algorithm>
@@ -24,7 +24,13 @@ Settings parse(const std::string& input, const std::string& requested) {
     } catch (const toml::parse_error& e) {
         throw std::invalid_argument("invalid or duplicate TOML on line " + std::to_string(e.source().begin.line));
     }
-    std::string role = requested.empty() ? data["role"].value_or(""s) : requested;
+    const std::string supplied = data["role"].value_or(""s);
+    static const std::set<std::string> legacy_roles={
+        "coordinator","station-csr","station-agent","human-client","machine-client",
+        "mobile-client","device-manager","fleet-updater"};
+    if (legacy_roles.contains(supplied) || data["contract"].value_or(""s)=="netbranch-5.0")
+        throw std::invalid_argument("v5 profile detected. Keep the original isolated and use migrate --plan with a migration inventory");
+    std::string role = requested.empty() ? supplied : requested;
     if (role != "central" && role != "join") throw std::invalid_argument("select --role central or join");
     Settings result;
     auto add = [&](std::string key, Value value, std::string help) {

@@ -1,4 +1,4 @@
-// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.0.0
+// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.1.0
 #include "schema.hpp"
 
 #include <openssl/evp.h>
@@ -319,12 +319,12 @@ int helper(const std::string& file,Args args,bool quiet=false){
 
 struct Options {
     std::string action, role, site_number;
-    fs::path config,output,request,handoff,release;
+    fs::path config,output,request,handoff,release,review;
     bool interactive=isatty(STDIN_FILENO),json=false,companion=false;
 
     Options(int argc,char** argv): action(argv[1]) {
         const std::set<std::string> actions={"configure-source","render","plan","stage","central","join",
-            "source-status","upgrade","rollback","repair","resume-install","migrate-coordinator","reserve-site","enroll-site","enroll-central","export-hosts"};
+            "source-status","upgrade","rollback","repair","resume-install","migrate","migrate-coordinator","reserve-site","enroll-site","enroll-central","export-hosts"};
         require(actions.contains(action),"unknown action, see --help");
         std::set<std::string> seen;
         for(int i=2;i<argc;i++){
@@ -332,10 +332,16 @@ struct Options {
             require(seen.insert(key).second,"duplicate argument");
             if(key=="--non-interactive"){interactive=false;continue;}
             if(key=="--json"){json=true;continue;}
+            if(action=="migrate"){
+                if(key=="--plan"||key=="--apply")continue;
+                require(key=="--config"||key=="--output"||key=="--review",
+                        "migrate accepts only a migration recipe, review and output path");
+            }
             if(key=="--companion"){companion=true;continue;}
             require(i+1<argc,"missing argument value");
             const char* value=argv[++i];
             if(key=="--config")config=value;
+            else if(key=="--review"&&action=="migrate")review=value;
             else if(key=="--release")release=value;
             else if(key=="--role")role=value;
             else if(key=="--output")output=value;
@@ -343,6 +349,20 @@ struct Options {
             else if(key=="--handoff")handoff=value;
             else if(key=="--site")site_number=value;
             else throw std::invalid_argument("unknown argument");
+        }
+        if(action=="migrate"){
+            require(geteuid()==0,"use sudo for migration");
+            const bool apply=seen.contains("--apply");
+            require(apply!=seen.contains("--plan"),"select exactly one of --plan or --apply");
+            require(apply==seen.contains("--review") && apply==!review.empty(),
+                    "only migrate --apply requires --review /absolute/review.json");
+            require(config.extension()==".toml"&&!output.empty(),"provide --config /absolute/legacy.toml and --output");
+            verify_path(config);
+            verify_path(output,true);
+            if(apply) verify_path(review);
+            require(config!=output && config!=review && output!=review,
+                    "keep legacy inputs, review and staging output separate");
+            return;
         }
         if(action=="central"||action=="join"){
             require(role.empty()||role==action,"role and action disagree");
@@ -378,6 +398,15 @@ struct Options {
 };
 
 int run(const Options& opts) {
+    if(opts.action=="migrate"){
+        // Planning consumes a separate inventory. Never prompt for enrollment
+        // credentials or pass legacy fields through the live v6 recipe parser.
+        Args args{opts.review.empty()?"--plan":"--apply","--config",opts.config.string(),
+                  "--output",opts.output.string(),"--non-interactive"};
+        if(!opts.review.empty()) args.insert(args.end(),{"--review",opts.review.string()});
+        if(opts.json) args.emplace_back("--json");
+        return helper("migration.py",args);
+    }
     const bool configuring=opts.action=="configure-source";
     if(opts.action=="upgrade"||opts.action=="rollback"||opts.action=="repair"){
         Args args{opts.action};
@@ -465,7 +494,7 @@ int run(const Options& opts) {
 int main(int argc,char** argv) {
     umask(0077);
     if(argc<2||std::string_view(argv[1])=="--help"){
-        std::cout<<"NetBranch source installer 4.0.0\n"
+        std::cout<<"NetBranch source installer 4.1.0\n"
             "  configure-source --role central|join --config /root/recipe.toml\n"
             "  plan|stage|central|join --config /root/recipe.toml\n"
             "  render --config /root/recipe.toml --output /root/new-directory\n"
@@ -477,6 +506,8 @@ int main(int argc,char** argv) {
             "  central | join --config /absolute/recipe.toml [--release /netbranch-build/releases/<uuid>]\n"
             "  resume-install --config /absolute/original.toml\n"
             "  migrate-coordinator --config /absolute/central.toml --release /netbranch-build/releases/<uuid>\n"
+            "  migrate --plan --config /root/legacy.toml --output /root/review.json\n"
+            "  migrate --apply --config /root/legacy.toml --review /root/review.json --output /root/new-staging-dir\n"
             "  source-status\n"
             "  --companion selects a local agent on a central host for join, resume-install, status or transitions\n"
             "Use --non-interactive to require file inputs. --json applies to source commands.\n";

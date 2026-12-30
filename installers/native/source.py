@@ -1,4 +1,4 @@
-# source.py|installers/native/source.py|rev 6.0.0
+# source.py|installers/native/source.py|rev 6.1.0
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
@@ -32,6 +32,14 @@ RECEIPT = Path('/var/lib/netbranch/install/receipt.json')
 LIB = Path('/usr/local/libexec/netbranch')
 UNITS = Path('/usr/local/lib/systemd/system')
 ETC = Path('/etc/netbranch')
+LEGACY_PROFILES = {
+    'coordinator': 'mesh/coordinator/runtime.toml',
+    'reader': 'mesh/readers/readers.toml',
+    **{name: f'{name}.toml' for name in ('station-agent', 'human-client', 'machine-client')},
+    **{name: f'roles/{name}.toml' for name in ('mobile-client', 'device-manager', 'fleet-updater')},
+}
+LEGACY_NOTICE = ('Existing v5 profile. Keep the legacy installation isolated and use '
+                 'migrate --plan with a separate inventory before provisioning a clean host.')
 COMMON = dict(schema=1, dependencies='apt', go_bin='/usr/local/go/bin/go', source_cache='')
 CENTRAL = dict(public_url='', issuer='', site=0, email='', pairing_file='',
                network='100.64.0.0/10', all_to_all=True, https_mode='auto',
@@ -203,7 +211,26 @@ def guide(raw, cfg, central):
         ask('source_cache', 'Local Go file proxy directory, blank for online APT builds')
 
 
+def ensure_no_legacy_profiles():
+    # Merely finding an installed profile is sufficient. Never dereference
+    # package-owned links, credentials or the legacy control-plane stores.
+    check(not ETC.is_symlink(), LEGACY_NOTICE)
+    for relative in LEGACY_PROFILES.values():
+        path = ETC
+        for item in Path(relative).parts:
+            path /= item
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                break
+            check(stat.S_ISDIR(info.st_mode), LEGACY_NOTICE)
+        else:
+            raise ValueError(LEGACY_NOTICE)
+
+
 def inputs(raw, role, interactive, *, complete=False):
+    check(raw.get('contract') != 'netbranch-5.0' and raw.get('schema_version') != 5 and
+          raw.get('role') not in (*LEGACY_PROFILES, 'station-csr'), LEGACY_NOTICE)
     check(role in ('central', 'join') and raw.get('role', role) == role, 'expected role central or join')
     central = role == 'central'
     cfg = dict(COMMON, role=role, **(CENTRAL if central else JOIN))
@@ -1224,6 +1251,7 @@ def checked_stage(path, role, revision):
 
 
 def install_sources(cfg, token, stage_only, staged=None, repair=False, migrate_only=False):
+    ensure_no_legacy_profiles()
     release = platform.freedesktop_os_release()
     check(release['ID'] == 'ubuntu' and release['VERSION_ID'] == '26.04'
           and platform.machine() == 'x86_64', 'source deployment currently requires Ubuntu 26.04 amd64')

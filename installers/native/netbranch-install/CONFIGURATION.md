@@ -1,4 +1,4 @@
-<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.0.0 -->
+<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.1.0 -->
 # Installer configuration and artifact inventory
 
 This inventory covers the NetBranch C++20 installer and its shared Python
@@ -111,8 +111,14 @@ access. Use a separately managed trusted ingress in an isolated deployment.
 | `ca_file` | Optional absolute CA bundle for the coordinator HTTPS origin. Empty selects system trust. |
 | `gateway_site` | Integer `-1` (default) omits site publication. Values `0` through `254` require a machine invitation issued with `--site N` and the directly attached `172.16.N.254/24`. Ordinary rendered agent profiles omit the field. |
 | `--request` with `schema`, `label`, `interface`, `output` | A branch administrator chooses a stable name and dedicated LAN device. Output defaults to the request's parent plus the label. |
+| `requested_site` | Optional exact branch number, 2 through 254 and below `dns_site_count`. When omitted the allocator selects the first available number. The shared writer serializes reservations. An occupied or mismatched number never falls back to another site. |
+| `[expected_hosts]` | Optional reviewed static hostname to IPv4 mapping. Requires `requested_site` and the three infrastructure addresses. The handoff binds it to the request. Enrollment checks every required address and permits additional valid gateway records. |
 | `request.json`, `lan.toml`, `tsig.key` | Central generates and preserves these together. Reuse the request for retries. The site gets its assigned number and a private update key. |
 | `hosts.json` | The site's return inventory goes into the same private handoff directory before enrollment. Central verifies the request and assigned site, then loads DNS metadata. |
+
+The [migration inventory](../../../examples/installers/migration.toml)
+is separate from these role recipes. See [migration and cutover](MIGRATION.md)
+for its required collections, root-only review and fresh enrollment steps.
 
 Join recipes use `role = "join"`. The rendered endpoint profile instead
 uses `role = "human"` or `role = "machine"`. The installer generates the

@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.1.0 -->
+<!-- README.md|tests/installers/README.md|rev 5.2.0 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
@@ -133,6 +133,30 @@ the absolute binary path to the guest installation.
 The fixture exercises the SQL in a disposable database. A successful run
 does not demonstrate authoritative DNS, signed DHCP updates or failover
 between separate sites.
+
+## Reviewed v5 migration
+
+Use a fresh Ubuntu 26.04 guest with the native installer built in its
+checkout. Run the file and CLI cases as root. Run the reservation cases
+as the unprivileged guest account with a PostgreSQL 17 installation.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/migration_test.py --native -v
+/usr/bin/python3 -IB tests/installers/dns_postgresql_test.py --migration-only --bindir /usr/lib/postgresql/17/bin
+```
+
+The first command creates private synthetic v5 profiles under `/root`,
+plans and stages an approved inventory through the C++ entry point,
+and checks the generated v6 recipes and handoff records. It covers
+mixed versions, duplicate sites, address conflicts, approval changes,
+revocation, interruption before publication and modified DNS responses.
+It leaves active services alone. Users and machines require fresh enrollment.
+
+The second command starts an isolated TLS database and exercises concurrent
+claims, exact replay, address retention, disabled authorities and ordinary
+first-free assignment. Supply `--schema /absolute/path/to/schema.sql` to use
+the reviewed PowerDNS PostgreSQL DDL. The full DNS fixture already includes
+these checks, so run only one mode for a given revision.
 
 ## Packaged v5 checks
 
