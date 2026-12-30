@@ -96,7 +96,7 @@ func TestCoordinator(t *testing.T) {
 	if db.QueryRowContext(ctx, `SELECT ssl AND inet_client_addr()='127.0.0.1'::inet FROM pg_stat_ssl WHERE pid=pg_backend_pid()`).Scan(&tls) != nil || !tls {
 		t.Fatal("TLS fixture required")
 	}
-	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema, siteSchema, operationsSchema} {
+	for _, ddl := range []string{browser.PendingSchema(), migration, "CREATE ROLE mesh_v6_runtime NOLOGIN", runtimePrivileges, devices, webSchema, siteSchema, operationsSchema, deliverySchema} {
 		if _, err = db.ExecContext(ctx, ddl); err != nil {
 			t.Fatal(err)
 		}
@@ -241,6 +241,7 @@ func TestCoordinator(t *testing.T) {
 	exerciseSites(t, c, device, db)
 	exerciseParallelAdmissions(t, c, device)
 	exerciseSharedInvitation(t, c, device, db)
+	exerciseOperations(t, c, second, db)
 	exec("UPDATE netbranch_v6.network SET next_address=4194301")
 	last, finalKey := newDevice()
 	final, err := call(last, finalKey)

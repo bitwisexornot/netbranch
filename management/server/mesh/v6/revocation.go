@@ -66,6 +66,7 @@ func (c *Coordinator) retryRevocations(ctx context.Context) {
 	// Claim without holding a transaction across HTTPS. Repeated revocation
 	// is idempotent if a coordinator dies after delivery and before deletion.
 	_, _ = c.db.ExecContext(ctx, `DELETE FROM netbranch_v6.revocation WHERE network=$1 AND expires_at<=clock_timestamp()`, c.networkID)
+	_, _ = c.db.ExecContext(ctx, `DELETE FROM netbranch_v6.invite_delivery WHERE expires_at<=clock_timestamp()`)
 	_, _ = c.db.ExecContext(ctx, `DELETE FROM netbranch_v6.continuation WHERE expires_at<=clock_timestamp()`)
 	_, _ = c.db.ExecContext(ctx, `WITH expired AS (
  DELETE FROM netbranch_v6.web_session WHERE digest IN

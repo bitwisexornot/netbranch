@@ -70,7 +70,7 @@ func setup(t *testing.T, override http.HandlerFunc) *fixture {
 	}
 	now := time.Now().Truncate(time.Second)
 	f.claims = Claims{Active: true, Issuer: issuer, ClientID: cred.ClientID, OrganizationID: f.conn.OrganizationID,
-		Subject: uuid(), Scope: Manage, AuthTime: now.Unix() - 120, MFATime: now.Unix() - 60, Expires: now.Unix() + 300}
+		Subject: uuid(), Scope: Manage, AuthTime: now.Unix() - 120, MFATime: now.Unix(), Expires: now.Unix() + 300}
 	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "login.example.com" || r.TLS == nil || r.URL.RawQuery != "" {
 			t.Error("request outside the issuer contract")
@@ -274,7 +274,7 @@ func TestCallbackBinding(t *testing.T) {
 }
 
 func TestGrantBinding(t *testing.T) {
-	for _, name := range []string{"issuer", "organization", "subject", "scope", "inactive", "expired", "stale-mfa", "client"} {
+	for _, name := range []string{"issuer", "organization", "subject", "scope", "inactive", "expired", "stale-mfa", "previous-challenge", "client"} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t, nil)
 			r := f.begin(t)
@@ -291,6 +291,8 @@ func TestGrantBinding(t *testing.T) {
 				f.claims.Active = false
 			case "expired":
 				f.claims.Expires = f.c.now().Unix()
+			case "previous-challenge":
+				f.claims.MFATime = f.c.now().Unix() - 60
 			case "stale-mfa":
 				f.claims.MFATime = f.c.now().Add(-2 * time.Hour).Unix()
 			case "client":

@@ -42,6 +42,9 @@ var siteSchema string
 //go:embed 006_operations.sql
 var operationsSchema string
 
+//go:embed 007_delivery.sql
+var deliverySchema string
+
 var errDatabase = errors.New("v6 requires a dedicated PostgreSQL 17.11+ writer, verified TLS and the correct database role")
 var errMigration = errors.New("v6 schema migration failed, verify owner rights, existing schemas and mesh_v6_runtime")
 
@@ -158,11 +161,12 @@ func Migrate(ctx context.Context, path string) error {
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(86733073)`); err != nil {
 		return errMigration
 	}
-	var pending, base, complete, web, sites, ops bool
+	var pending, base, complete, web, sites, ops, delivery bool
 	if err = tx.QueryRowContext(ctx, `SELECT to_regclass('netbranch_browser.pending') IS NOT NULL,
         to_regclass('netbranch_v6.peer') IS NOT NULL,to_regclass('netbranch_v6.delivery') IS NOT NULL,to_regclass('netbranch_v6.web_session') IS NOT NULL,
         to_regclass('netbranch_v6.gateway_by_site') IS NOT NULL,
-        to_regclass('netbranch_v6.operation') IS NOT NULL`).Scan(&pending, &base, &complete, &web, &sites, &ops); err != nil || pending != base || complete && !base || web && !complete || sites && !web || ops && !sites {
+        to_regclass('netbranch_v6.operation') IS NOT NULL,
+        to_regclass('netbranch_v6.invite_delivery') IS NOT NULL`).Scan(&pending, &base, &complete, &web, &sites, &ops, &delivery); err != nil || pending != base || complete && !base || web && !complete || sites && !web || ops && !sites || delivery && !ops {
 		return errMigration
 	}
 	scripts := []string{}
@@ -180,6 +184,9 @@ func Migrate(ctx context.Context, path string) error {
 	}
 	if !ops {
 		scripts = append(scripts, operationsSchema)
+	}
+	if !delivery {
+		scripts = append(scripts, deliverySchema)
 	}
 	for _, script := range scripts {
 		_, body, ok := strings.Cut(script, "BEGIN;")
@@ -199,6 +206,7 @@ func Migrate(ctx context.Context, path string) error {
         AND has_column_privilege('mesh_v6_runtime','netbranch_v6.machine','gateway_site','UPDATE')
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.operation','INSERT')
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.revocation','DELETE')
+        AND has_table_privilege('mesh_v6_runtime','netbranch_v6.invite_delivery','DELETE')
         AND has_table_privilege('mesh_v6_runtime','netbranch_v6.continuation','DELETE')
         AND has_column_privilege('mesh_v6_runtime','netbranch_v6.web_session','last_mfa','UPDATE')
         AND NOT has_table_privilege('mesh_v6_runtime','netbranch_v6.network','DELETE')`).Scan(&valid); err != nil || !valid {

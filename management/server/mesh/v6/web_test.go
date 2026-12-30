@@ -24,7 +24,7 @@ func TestAnonymousSiteManager(t *testing.T) {
 	}
 	view := request(httptest.NewRequest(http.MethodGet, origin+"/", nil))
 	if view.Code != http.StatusOK || view.Header().Get("Cache-Control") != "no-store" ||
-		view.Header().Get("Referrer-Policy") != "no-referrer" || !strings.Contains(view.Body.String(), "Sign in with WAVE") ||
+		view.Header().Get("Referrer-Policy") != "strict-origin" || !strings.Contains(view.Body.String(), "Sign in with WAVE") ||
 		strings.Contains(view.Body.String(), "/policy") || strings.Contains(view.Body.String(), "/invite") {
 		t.Fatal("anonymous landing page or private cache controls")
 	}
@@ -38,7 +38,7 @@ func TestAnonymousSiteManager(t *testing.T) {
 			t.Fatal("unexpected origin or unauthenticated callback accepted")
 		}
 	}
-	for _, path := range []string{"/auth/wave/start", "/policy", "/auth/logout", "/invite"} {
+	for _, path := range []string{"/auth/wave/start", "/policy", "/auth/logout", "/withdraw", "/invite"} {
 		r := httptest.NewRequest(http.MethodPost, origin+path, strings.NewReader(url.Values{"csrf": {"incorrect"}}.Encode()))
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")

@@ -93,6 +93,7 @@ type Grant struct {
 	Claims         Claims
 	Expires        time.Time
 	ContinuationID string
+	StepUp         bool
 }
 
 type tokenReply struct {
@@ -128,7 +129,7 @@ func (c *Client) callback(ctx context.Context, db PendingStore, r *http.Request)
 		return Pending{}, "", ErrCallback
 	}
 	if q.Has("error") {
-		return Pending{}, "", ErrDenied
+		return pending, "", ErrDenied
 	}
 	return pending, q.Get("code"), nil
 }
@@ -139,7 +140,7 @@ func (c *Client) callback(ctx context.Context, db PendingStore, r *http.Request)
 func (c *Client) CompleteLogin(ctx context.Context, db PendingStore, r *http.Request) (Grant, error) {
 	pending, code, err := c.callback(ctx, db, r)
 	if err != nil {
-		return Grant{}, err
+		return Grant{ContinuationID: pending.ContinuationID, StepUp: pending.StepUp}, err
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code},
 		"redirect_uri": {pending.RedirectURI}, "code_verifier": {pending.Verifier}}
@@ -168,7 +169,8 @@ func (c *Client) CompleteLogin(ctx context.Context, db PendingStore, r *http.Req
 		return Grant{}, err
 	}
 	now := c.now()
-	if pending.StepUp && (claims.MFATime == 0 || now.Sub(time.Unix(claims.MFATime, 0)) > MaxMFAAge) {
+	// A step-up must represent this challenge, not another recent login.
+	if pending.StepUp && (claims.MFATime < pending.Expires.Add(-LoginLifetime).Unix() || now.Sub(time.Unix(claims.MFATime, 0)) > MaxMFAAge) {
 		return Grant{}, ErrInactive
 	}
 	expiry := issued.Add(time.Duration(token.ExpiresIn) * time.Second)
@@ -179,5 +181,5 @@ func (c *Client) CompleteLogin(ctx context.Context, db PendingStore, r *http.Req
 		return Grant{}, ErrInactive
 	}
 	accepted = true
-	return Grant{AccessToken: token.AccessToken, Claims: claims, Expires: expiry, ContinuationID: pending.ContinuationID}, nil
+	return Grant{AccessToken: token.AccessToken, Claims: claims, Expires: expiry, ContinuationID: pending.ContinuationID, StepUp: pending.StepUp}, nil
 }

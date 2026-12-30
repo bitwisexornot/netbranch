@@ -99,6 +99,7 @@ func (in Inputs) start(ctx context.Context) (*Coordinator, func(), error) {
         AND has_table_privilege(current_user,'netbranch_v6.web_session','SELECT')
         AND has_column_privilege(current_user,'netbranch_v6.machine','gateway_site','UPDATE')
         AND has_table_privilege(current_user,'netbranch_v6.operation','SELECT')
+        AND has_table_privilege(current_user,'netbranch_v6.invite_delivery','DELETE')
         AND has_table_privilege(current_user,'netbranch_v6.invitation','SELECT')`).Scan(&provisioned); err != nil || !provisioned {
 		db.Close()
 		return nil, nil, errMigration

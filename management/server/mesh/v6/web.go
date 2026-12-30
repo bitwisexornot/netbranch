@@ -1,4 +1,4 @@
-// web.go|management/server/mesh/v6/web.go|rev 4.1.0
+// web.go|management/server/mesh/v6/web.go|rev 6.0.0
 package v6
 
 import (
@@ -21,8 +21,14 @@ import (
 
 const adminCookie = "__Host-nb-admin"
 
+type webPeer struct {
+	ID, Label, Address, Site, Operation string
+}
 type webView struct {
+	Peers                                           []webPeer
 	Title, Join, Code, Label, CSRF, Subject, Invite string
+	Operation, Invitation, Notice                   string
+	ReadOnly                                        bool
 	Generation                                      int64
 	All                                             bool
 }
@@ -33,21 +39,32 @@ var webPage = template.Must(template.New("nb").Parse(`<!doctype html>
 <style>body{background:#f2f5f9;color:#15243a;font:17px/1.55 system-ui;margin:8vh auto;max-width:36rem;padding:1.5rem}
 main{background:white;padding:2rem;border-radius:1rem}small{color:#14685f;font-weight:700}button{padding:.7rem 1rem;background:#145750;color:white;border:0;border-radius:.4rem;font:inherit;cursor:pointer}form{margin:1rem 0}code{overflow-wrap:anywhere}strong{letter-spacing:.12em}</style>
 <main><small>NETBRANCH / PRIVATE</small><h1>{{.Title}}</h1>
-{{if .Invite}}<p>Copy this invitation once to the server’s private build.invite file. Close this page when finished.</p><code>{{.Invite}}</code><p><a href="/">Return to Site Manager</a></p>
+{{if .Notice}}<p>{{.Notice}}</p><a href="/">Return to Site Manager</a>{{else if .Invite}}<p>Copy this invitation once to the server’s private build.invite file. Close this page when finished.</p><code>{{.Invite}}</code><p><a href="/">Return to Site Manager</a></p>
 {{else if .Subject}}
 <p>Signed in as <code>{{.Subject}}</code></p>
 <p>The default applies to enrolled peers in Private. LAN publication and administrative access are separate.</p>
-<form action="/policy" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="generation" value="{{.Generation}}">
-<label><input type="checkbox" name="allow" value="yes" {{if .All}}checked{{end}}> Allow all peers to reach one another</label><p><button>Save</button></p></form>
-<form action="/invite" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Create server invitation</button></form>
+{{if not .ReadOnly}}<form action="/policy" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="generation" value="{{.Generation}}">
+<input type="hidden" name="operation_id" value="{{.Operation}}"><label><input type="checkbox" name="allow" value="yes" {{if .All}}checked{{end}}> Allow all peers to reach one another</label><p><button>Save</button></p></form>
+<form action="/invite" method="post"><input type="hidden" name="operation_id" value="{{.Invitation}}"><input type="hidden" name="generation" value="{{.Generation}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><label>Gateway site, if needed <input type="number" min="0" max="254" name="site"></label><p><button>Create server invitation</button></p></form>{{else}}<p>Inventory only. Sign out to use a management account.</p>{{end}}
+<h2>Enrolled devices</h2>
+{{range .Peers}}<article><b>{{.Label}}</b> · <code>{{.Address}}</code>{{if .Site}} · Site {{.Site}}{{end}}
+{{if not $.ReadOnly}}<details><summary>Remove device</summary><form method="post" action="/withdraw">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="operation_id" value="{{.Operation}}">
+<input type="hidden" name="peer" value="{{.ID}}"><input type="hidden" name="generation" value="{{$.Generation}}">
+<button>Confirm removal</button></form></details>{{end}}</article>{{else}}<p>No enrolled devices.</p>{{end}}
 <form action="/auth/logout" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button></form>
 {{else if .Join}}<p>Confirm that <b>{{.Label}}</b> shows this code on the device in front of you.</p>
 <p><strong>{{.Code}}</strong></p><p>Only approve a device you recognize.</p>
 <form method="post" action="/join/{{.Join}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Codes match · Sign in with WAVE</button></form>
-{{else if .CSRF}}<form method="post" action="/auth/wave/start"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign in with WAVE</button></form>
+{{else if .CSRF}}<form method="post" action="/auth/wave/start"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign in with WAVE</button></form><form method="post" action="/auth/wave/read"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>View inventory only</button></form>
 {{else}}<p>Device approval is complete. You may close this tab.</p>{{end}}</main></html>`))
 
 func page(w http.ResponseWriter, v webView) {
+	// Navigation POSTs under no-referrer carry Origin: null. Keep the
+	// initiating origin available without sending a URL path or query.
+	if v.CSRF != "" {
+		w.Header().Set("Referrer-Policy", "strict-origin")
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = webPage.Execute(w, v)
 }
@@ -80,108 +97,20 @@ func mutation(w http.ResponseWriter, r *http.Request, origin, value, path string
 		return false
 	}
 	for k, v := range r.PostForm {
-		if len(v) != 1 || (k != "csrf" && (r.URL.Path != "/policy" || (k != "generation" && k != "allow"))) {
+		op := r.URL.Path == "/policy" || r.URL.Path == "/invite" || r.URL.Path == "/withdraw"
+		if len(v) != 1 || !(k == "csrf" || op && (k == "operation_id" || k == "generation") || k == "site" && r.URL.Path == "/invite" || k == "peer" && r.URL.Path == "/withdraw" || k == "allow" && r.URL.Path == "/policy") {
 			return false
 		}
 	}
 	return true
-}
-func (c *Coordinator) openAdmin(ctx context.Context, w http.ResponseWriter, g browser.Grant) error {
-	cl := g.Claims
-	if cl.Scope != browser.Manage || cl.ClientID != c.binding.ClientID || cl.OrganizationID != c.binding.OrganizationID || cl.Issuer != c.binding.Issuer || !cl.Active || cl.Subject == "" || cl.MFATime <= 0 || time.Since(time.Unix(cl.MFATime, 0)) > browser.MaxMFAAge {
-		return ErrDenied
-	}
-	ck := browser.NewCookie()
-	ck.Name = adminCookie
-	h := sha256.Sum256([]byte(ck.Value))
-	ciphertext := c.wrap.Seal(nil, nil, []byte(g.AccessToken), h[:])
-	_, err := c.db.ExecContext(ctx, `WITH expired AS (DELETE FROM netbranch_v6.web_session WHERE
- expires_at<=clock_timestamp() OR active_at<=clock_timestamp()-interval '2 hours')
- INSERT INTO netbranch_v6.web_session(digest,network,subject,encrypted_grant,expires_at)
- VALUES($1,$2,$3,$4,least($5,clock_timestamp()+interval '12 hours'))`, h[:], c.networkID, cl.Subject, ciphertext, g.Expires)
-	if err != nil {
-		return ErrUnavailable
-	}
-	http.SetCookie(w, ck)
-	return nil
-}
-func (c *Coordinator) session(ctx context.Context, binding string, logout bool) (string, error) {
-	if binding == "" {
-		return "", ErrDenied
-	}
-	h := sha256.Sum256([]byte(binding))
-	var subject string
-	var enc []byte
-	q := `UPDATE netbranch_v6.web_session SET active_at=clock_timestamp()
- WHERE digest=$1 AND network=$2 AND expires_at>clock_timestamp()
- AND active_at>clock_timestamp()-interval '2 hours' RETURNING subject,encrypted_grant`
-	if logout {
-		q = `DELETE FROM netbranch_v6.web_session WHERE digest=$1 AND network=$2 RETURNING subject,encrypted_grant`
-	}
-	if err := c.db.QueryRowContext(ctx, q, h[:], c.networkID).Scan(&subject, &enc); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", ErrDenied
-		}
-		return "", ErrUnavailable
-	}
-	secret, err := c.wrap.Open(nil, nil, enc, h[:])
-	if err != nil {
-		return "", ErrDenied
-	}
-	defer clear(secret)
-	if logout {
-		c.revoke(ctx, string(secret))
-		return "", nil
-	}
-	if err := c.current(ctx); err != nil {
-		return "", err
-	}
-	claims, err := c.auth.Introspect(ctx, string(secret), c.binding.OrganizationID, subject, browser.Manage)
-	if err != nil {
-		if !errors.Is(err, browser.ErrInactive) {
-			return "", ErrUnavailable
-		}
-		return "", ErrDenied
-	}
-	if claims.MFATime <= 0 || time.Since(time.Unix(claims.MFATime, 0)) > browser.MaxMFAAge {
-		return "", ErrDenied
-	}
-	return subject, nil
-}
-
-func (c *Coordinator) setPolicy(ctx context.Context, subject string, generation int64, value bool) error {
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return ErrUnavailable
-	}
-	defer tx.Rollback()
-	var next int64
-	err = tx.QueryRowContext(ctx, `UPDATE netbranch_v6.network SET generation=generation+1
- WHERE id=$1 AND generation=$2 AND enabled RETURNING generation`, c.networkID, generation).Scan(&next)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrConflict
-	}
-	if err != nil {
-		return ErrUnavailable
-	}
-	res, err := tx.ExecContext(ctx, `UPDATE netbranch_v6.policy SET bidirectional_allow_all=$1 WHERE network=$2`, value, c.networkID)
-	if err != nil {
-		return ErrUnavailable
-	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return ErrUnavailable
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO netbranch_v6.policy_action(network,generation,subject,allow_all) VALUES ($1,$2,$3,$4)`, c.networkID, next, subject, value); err != nil {
-		return ErrUnavailable
-	}
-	return tx.Commit()
 }
 
 // RegisterWeb mounts only the reviewed coordinator routes. TLS terminates at
 // the local reverse proxy. The configured public host remains mandatory.
 func (c *Coordinator) RegisterWeb(mux *http.ServeMux) {
 	for _, pattern := range []string{"GET /{$}", "GET /join/{id}", "POST /join/{id}", "POST /auth/wave/start",
-		"GET " + browser.CallbackPath, "GET /approved", "POST /auth/logout", "POST /policy", "POST /invite"} {
+		"GET " + browser.CallbackPath, "GET /approved", "GET /cancelled", "GET /changed", "GET /restart", "GET /result/{id}", "POST /auth/wave/read",
+		"GET /api/v6/{collection}", "GET /api/v6/operations/{id}", "POST /api/v6/operations", "POST /auth/logout", "POST /policy", "POST /invite", "POST /withdraw"} {
 		mux.HandleFunc(pattern, c.web)
 	}
 }
@@ -204,17 +133,46 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 	admin := browserToken(r, adminCookie)
 	attempt := browserToken(r, browser.CookieName)
 	p := r.URL.Path
+	if strings.HasPrefix(p, "/api/v6/") {
+		c.api(ctx, w, r, admin)
+		return
+	}
 	switch p {
 	case "/approved":
 		page(w, webView{Title: "Device approved"})
+	case "/cancelled":
+		page(w, webView{Title: "Sign-in cancelled", Notice: "No change was made. You can return to the initiating device."})
+	case "/changed":
+		page(w, webView{Title: "Network changed", Notice: "Review the current network before submitting a new change."})
+	case "/restart":
+		page(w, webView{Title: "Restart sign-in", Notice: "Sign-in could not finish. Start again from Site Manager or from your device. Check existing receipts before repeating a change."})
 	case browser.CallbackPath:
-		if attempt == "" || c.current(ctx) != nil {
+		if attempt == "" {
 			deny()
+			return
+		}
+		if check := c.current(ctx); check != nil {
+			if errors.Is(check, ErrUnavailable) {
+				unavailable()
+			} else {
+				deny()
+			}
 			return
 		}
 		g, err := c.auth.CompleteLogin(ctx, browser.PostgresPending{DB: c.db}, r)
 		if err != nil {
-			deny()
+			if errors.Is(err, browser.ErrDenied) {
+				clearCookie(w, browser.CookieName)
+				c.cancelStepUp(ctx, attempt, g.ContinuationID)
+				http.Redirect(w, r, "/cancelled", 303)
+				return
+			}
+			if errors.Is(err, browser.ErrCallback) {
+				deny()
+				return
+			}
+			clearCookie(w, browser.CookieName)
+			http.Redirect(w, r, "/restart", 303)
 			return
 		}
 		target := "/"
@@ -222,70 +180,120 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 		case browser.Join:
 			err = c.approve(ctx, g)
 			target = "/approved"
-		case browser.Manage:
-			err = c.openAdmin(ctx, w, g)
+		case browser.Manage, browser.Read:
+			if g.StepUp {
+				var o operation
+				o, err = c.finishStepUp(ctx, w, admin, attempt, g)
+				if o.Action == "invitation.create" {
+					target = "/result/" + o.ID
+				}
+			} else {
+				err = c.openAdmin(ctx, w, admin, g)
+			}
 		default:
 			err = ErrDenied
 		}
 		clearCookie(w, browser.CookieName)
 		if err != nil {
+			c.cancelStepUp(ctx, attempt, g.ContinuationID)
 			c.revoke(ctx, g.AccessToken)
-			deny()
+			if errors.Is(err, ErrConflict) {
+				http.Redirect(w, r, "/changed", 303)
+				return
+			}
+			http.Redirect(w, r, "/restart", 303)
 			return
 		}
 		http.Redirect(w, r, target, 303)
-	case "/auth/logout", "/invite", "/policy":
+	case "/auth/logout", "/invite", "/policy", "/withdraw":
 		if !mutation(w, r, c.binding.Origin, admin, "admin") {
 			deny()
 			return
 		}
 		if p == "/auth/logout" {
-			if _, err := c.session(ctx, admin, true); errors.Is(err, ErrUnavailable) {
+			if err := c.endSession(ctx, admin, attempt); err != nil {
 				unavailable()
 				return
 			}
 			clearCookie(w, adminCookie)
 			clearCookie(w, browser.CookieName)
-			if attempt != "" {
-				_ = (browser.PostgresPending{DB: c.db}).Cancel(ctx, sha256.Sum256([]byte(attempt)))
-			}
 			http.Redirect(w, r, "/", 303)
 			return
 		}
-		subject, err := c.session(ctx, admin, false)
+		actor, err := c.inspectAdmin(ctx, admin, true, true)
+		if errors.Is(err, ErrUnavailable) {
+			unavailable()
+			return
+		}
 		if err != nil {
 			deny()
 			return
 		}
-		if p == "/invite" {
-			value, err := c.Invite(ctx)
-			if err != nil {
-				deny()
-				return
-			}
-			page(w, webView{Title: "Add a server", Invite: value})
-			return
-		}
-		generation, err := strconv.ParseInt(r.PostForm.Get("generation"), 10, 64)
-		if err != nil || generation < 1 || r.PostForm.Has("allow") && r.PostForm.Get("allow") != "yes" {
+		gen, err := strconv.ParseInt(r.PostForm.Get("generation"), 10, 64)
+		if err != nil || gen < 1 || r.PostForm.Has("allow") && r.PostForm.Get("allow") != "yes" {
 			deny()
 			return
 		}
-		if err = c.setPolicy(ctx, subject, generation, r.PostForm.Has("allow")); errors.Is(err, ErrConflict) {
-			http.Error(w, "The network changed. Reload Site Manager and review the policy.", 409)
+		o := operation{ID: r.PostForm.Get("operation_id"), Action: "invitation.create", Resource: c.networkID, Revision: gen}
+		if p == "/withdraw" {
+			o.Action = "peer.revoke"
+			o.Resource = r.PostForm.Get("peer")
+		} else if s := r.PostForm.Get("site"); p == "/invite" && s != "" {
+			n, e := strconv.Atoi(s)
+			if e != nil || strconv.Itoa(n) != s {
+				deny()
+				return
+			}
+			o.Payload.Site = &n
+		} else if p == "/policy" {
+			all := r.PostForm.Has("allow")
+			o.Action = "policy.save"
+			o.Payload.All = &all
+		}
+		if !o.valid(c.networkID) {
+			deny()
 			return
-		} else if err != nil {
+		}
+		target := "/"
+		if o.sensitive() && !actor.recent() {
+			target, err = c.startStepUp(ctx, w, actor, o)
+		} else {
+			_, err = c.applyOperation(ctx, actor, o, nil)
+			if p == "/invite" {
+				target = "/result/" + o.ID
+			}
+		}
+		if errors.Is(err, ErrConflict) {
+			http.Error(w, "The network changed. Reload Site Manager and review the request.", 409)
+			return
+		}
+		if errors.Is(err, ErrUnavailable) {
 			unavailable()
 			return
 		}
-		http.Redirect(w, r, "/", 303)
+		if err != nil {
+			deny()
+			return
+		}
+		http.Redirect(w, r, target, 303)
+
 	case "/":
-		subject, err := c.session(ctx, admin, false)
+		actor, err := c.inspectAdmin(ctx, admin, false, true)
 		if err == nil {
-			view := webView{Title: "Site Manager", Subject: subject, CSRF: csrf(admin, "admin")}
+			op, e := mesh.NewID()
+			invite, ie := mesh.NewID()
+			if e != nil || ie != nil {
+				unavailable()
+				return
+			}
+			view := webView{Title: "Site Manager", Subject: actor.Subject, Operation: op, Invitation: invite, ReadOnly: actor.Scope != browser.Manage, CSRF: csrf(admin, "admin")}
 			err = c.db.QueryRowContext(ctx, `SELECT n.generation,p.bidirectional_allow_all FROM netbranch_v6.network n
       JOIN netbranch_v6.policy p ON p.network=n.id WHERE n.id=$1 AND n.enabled`, c.networkID).Scan(&view.Generation, &view.All)
 			if err != nil {
+				unavailable()
+				return
+			}
+			if err = c.fillPeers(ctx, &view); err != nil {
 				unavailable()
 				return
 			}
@@ -304,6 +312,28 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 		page(w, webView{Title: "Site Manager", CSRF: csrf(ck.Value, "manage")})
 	default:
 		id := r.PathValue("id")
+		if strings.HasPrefix(p, "/result/") {
+			actor, err := c.inspectAdmin(ctx, admin, false, true)
+			if errors.Is(err, ErrUnavailable) {
+				unavailable()
+				return
+			}
+			if err != nil {
+				deny()
+				return
+			}
+			value, err := c.takeInvitation(ctx, actor, id)
+			if errors.Is(err, ErrUnavailable) {
+				unavailable()
+				return
+			}
+			if err != nil {
+				deny()
+				return
+			}
+			page(w, webView{Title: "Add a server", Invite: value})
+			return
+		}
 		if strings.HasPrefix(p, "/join/") {
 			if !mesh.ValidID(id) {
 				deny()
@@ -342,7 +372,11 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			if err = c.current(ctx); err == nil {
 				var op string
 				if op, err = mesh.NewID(); err == nil {
-					next, err = c.auth.StartLogin(ctx, browser.PostgresPending{DB: c.db}, c.binding, ck.Value, browser.Login{ContinuationID: op, Scope: browser.Manage})
+					scope := browser.Manage
+					if p == "/auth/wave/read" {
+						scope = browser.Read
+					}
+					next, err = c.auth.StartLogin(ctx, browser.PostgresPending{DB: c.db}, c.binding, ck.Value, browser.Login{ContinuationID: op, Scope: scope})
 				}
 			}
 		}
@@ -353,4 +387,25 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, ck)
 		http.Redirect(w, r, next, 303)
 	}
+}
+
+func (c *Coordinator) fillPeers(ctx context.Context, v *webView) error {
+	rows, err := c.db.QueryContext(ctx, `SELECT p.id::text,p.label,host(p.address),coalesce(m.gateway_site::text,'')
+    FROM netbranch_v6.peer p JOIN netbranch_v6.admission a ON p.admission=a.id LEFT JOIN netbranch_v6.machine m ON m.admission=a.id
+    WHERE a.network=$1 AND NOT a.revoked ORDER BY p.address LIMIT 500`, c.networkID)
+	if err != nil {
+		return ErrUnavailable
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p webPeer
+		if rows.Scan(&p.ID, &p.Label, &p.Address, &p.Site) != nil {
+			return ErrUnavailable
+		}
+		if p.Operation, err = mesh.NewID(); err != nil {
+			return ErrUnavailable
+		}
+		v.Peers = append(v.Peers, p)
+	}
+	return rows.Err()
 }
