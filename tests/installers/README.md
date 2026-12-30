@@ -22,6 +22,39 @@ owners, modes, absence of credentials from the release, and unit files in the
 transaction. A renderer pass does not establish a successful build, installed
 services, database replication, certificates or enrollment.
 
+## Runtime checks in an isolated guest
+
+The preflight regression runs a local fixture that rejects the proposed
+agent contract and verifies that deployment and activation are never
+called. Run it as root in a disposable QEMU guest.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/source_preflight_test.py -v
+```
+
+[transport_test.py](transport_test.py) requires the paired laboratory's
+`/run/paired-lab` marker, systemd, a fresh guest and an absolute directory
+holding the four reviewed target binaries. It creates the service accounts
+and installs only the two temporary transport units. The test stops the
+units and removes their binaries and files before exit. Discard the overlay
+afterward to discard accounts and service state.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/transport_test.py --bindir /tmp/qa-go
+```
+
+The fixture expects both v5 application binaries to decline the v6 startup
+contract. It independently verifies and starts the rendered Signal and Relay
+units. It checks local listeners, metrics, Relay readiness and an IPv4 STUN
+binding request, then repeats the checks after a systemd restart. There
+is no external network or peer enrollment in this test. Replace the expected
+rejections with positive v6 startup tests when actual v6 entry points land.
+
+The [authorization client](../../management/server/mesh/browser/README.md)
+describes its standalone TLS and PostgreSQL tests. The tagged binary runs
+through [browser_postgresql_test.py](browser_postgresql_test.py) using the
+same temporary cluster lifecycle as the DNS fixture.
+
 ## PostgreSQL DNS fixture
 
 In the same isolated guest, make the PostgreSQL 17 server programs and

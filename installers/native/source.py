@@ -65,13 +65,14 @@ def absolute(s):
 
 def origin(s):
     check(isinstance(s, str) and s.isascii() and re.fullmatch(
-        r'https://[a-z0-9.-]+(?::[1-9][0-9]{0,4})?', s), 'use https://fully.qualified.name[:port] without path')
+        r'https://[a-z0-9.-]+', s), 'use https://fully.qualified.name without a port or path')
     url = urlsplit(s)
     host = url.hostname
     check(host and len(host) <= 253 and '.' in host and all(re.fullmatch(
         r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', x) for x in host.split('.'))
-        and not host.split('.')[-1].isdigit(), 'invalid HTTPS hostname')
-    check(url.port != 443, 'omit the default HTTPS port')
+        and re.fullmatch('[a-z]{2,63}', host.split('.')[-1])
+        and host.split('.')[-1] not in ('lan', 'local', 'localhost', 'invalid', 'test'),
+          'use a public DNS name')
     return s
 
 
@@ -149,7 +150,6 @@ def inputs(raw, role, interactive):
     if central:
         check(value, 'a fresh central installation requires pairing_file or a WAV1 prompt')
         origin(cfg['public_url'])
-        check(urlsplit(cfg['public_url']).port is None, 'use the default public HTTPS port')
         check(cfg['issuer'] != cfg['public_url'], 'use separate site and issuer origins')
         check(cfg['site'] in (0, 1) and 2 <= cfg['dns_site_count'] <= 255, 'invalid central site count')
         check(cfg['https_mode'] in ('auto', 'existing'), 'unknown HTTPS mode')
@@ -170,9 +170,15 @@ def toml(fields):
 
 def write(path, data, mode=0o600):
     path.parent.mkdir(exist_ok=True, parents=True)
-    with path.open('xb') as f:
-        f.write(data.encode() if isinstance(data, str) else data)
-        os.fchmod(f.fileno(), mode)
+    stream = path.open('xb')
+    try:
+        with stream:
+            stream.write(data.encode() if isinstance(data, str) else data)
+            stream.flush()
+            os.fchmod(stream.fileno(), mode)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def recipe(cfg, token_path=None):
@@ -326,7 +332,6 @@ def plan(cfg):
                 tcp_unavailable_or_privileged=conflicts)
 
 
-
 def ensure_account(user):
     try:
         account = pwd.getpwnam(user)
@@ -373,7 +378,7 @@ def compile_sources(cfg, revision, root, builder):
         compile_env = dict(PATH='/usr/local/bin:/usr/bin:/bin', HOME=tmp,
                            GOMODCACHE=str(work / 'cache'), GOCACHE=str(work / 'gocache'),
                            GOTOOLCHAIN='local', GOWORK='off', CGO_ENABLED='1',
-                           CGO_CFLAGS='-O2 -g0', CGO_CXXFLAGS='-O2 -g0')
+                           CGO_CFLAGS='-O2 -g0', CGO_CXXFLAGS='-O2 -g0', CGO_LDFLAGS='-O2 -g0')
         if cfg['dependencies'] == 'offline':
             compile_env['GOPROXY'] = (Path(cfg['source_cache']).as_uri()
                                       if cfg['source_cache'] else 'off')
@@ -588,6 +593,7 @@ def install_sources(cfg, token, stage_only):
     txid = str(uuid.uuid4())
     release_dir = BUILD / 'releases' / txid
     tx = BUILD / 'transactions' / txid
+    check(not os.path.lexists(release_dir) and not os.path.lexists(tx), 'transaction ID collision')
     trusted_dir(release_dir / 'rootfs')
     trusted_dir(tx, 0o700)
     trusted_dir(tx / 'rootfs')
@@ -613,7 +619,8 @@ def install_sources(cfg, token, stage_only):
         receipt = deploy(release_dir, root, role, deployment, revision)
     except BaseException:
         # This transaction was created exclusively by this run.
-        shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(tx, ignore_errors=True)
+        shutil.rmtree(release_dir, ignore_errors=True)
         raise
     try:
         shutil.rmtree(root)
@@ -642,13 +649,16 @@ def main():
     check(not args.role or (args.action == 'render' and not args.config), '--role is for interactive rendering only')
     if args.action == 'source-status':
         check(os.geteuid() == 0, 'use sudo')
-        receipt = json.loads(read_file(RECEIPT))
-        units = {binary: subprocess.run(['systemctl', 'is-active', '--quiet', binary + '.service']).returncode == 0
-                 for binary in PROGRAMS[receipt['role']]}
-        state = receipt['state']
-        if state == 'services-active' and not all(units.values()):
-            state = 'service-stopped'
-        result = dict(state=state, revision=receipt['revision'], units=units)
+        if not os.path.lexists(RECEIPT):
+            result = dict(state='no-source-receipt', units={})
+        else:
+            receipt = json.loads(read_file(RECEIPT))
+            units = {name: subprocess.run(['systemctl', 'is-active', '--quiet', name + '.service']).returncode == 0
+                     for name in PROGRAMS[receipt['role']]}
+            state = receipt['state']
+            if state == 'services-active' and not all(units.values()):
+                state = 'service-stopped'
+            result = dict(state=state, revision=receipt['revision'], units=units)
     else:
         raw = tomllib.loads(read_file(args.config)) if args.config else {}
         role = args.action if args.action in ('central', 'join') else args.role or raw.get('role')

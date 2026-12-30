@@ -16,8 +16,8 @@ one-use enrollment values in the issuing service. Never commit populated files.
 
 Use lowercase HTTPS origins with DNS hostnames only. Omit default port 443,
 path, trailing slash, query, fragment and credentials. The managed public
-coordinator always uses port 443. A non-default port on the external issuer
-or a joined coordinator is explicit, for example `https://login.example.org:8443`.
+coordinator and issuer use port 443. Leave all explicit port suffixes out of
+the origin. Internal names under `wave.lan` are reserved for site services.
 
 | File | Literal decoded origin | Unpadded base64url of that origin |
 | --- | --- | --- |
