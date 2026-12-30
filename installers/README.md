@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 5.1.0 -->
+<!-- README.md|installers/README.md|rev 6.0.0 -->
 # NetBranch installation
 
 ## Source installer preview on Ubuntu 26.04 amd64
@@ -18,11 +18,12 @@ prerequisites. Do not run sudo from an unreviewed or shared writable tree.
 
 **Activation boundary.** The [v6 coordinator](../management/server/mesh/v6/)
 registers with an HTTPS issuer and serves encrypted leases. The [Linux
-agent](../client/internal/meshagent/v6/) uses a direct, routable IPv4 UDP
-endpoint, kernel WireGuard, host routes and nftables deadlines. Select
-`join` for either an interactive device or an unattended server. Automatic
-NAT discovery, relay fallback, arbitrary LAN publication and v5 profile conversion
-remain outside the v6 path. Install each role on a dedicated host.
+agent](../client/internal/meshagent/v6/) uses a local IPv4 endpoint, kernel WireGuard, explicit
+routes and nftables deadlines. Its [transport policy](../client/internal/meshagent/v6/TRANSPORT.md)
+selects direct delivery, ICE or encrypted Relay forwarding. Use `join` for
+a workstation or server. On an installed central host, select a
+[local companion](../docs/installation/central-sites.md#optional-local-agent-on-a-central-host)
+explicitly. Each role retains its own release history.
 The installer validates the staged binary using `check-v6` before it copies
 any application file to the host. A failed runtime check leaves no live
 configuration, enabled service or receipt. Build prerequisites and service
@@ -217,7 +218,7 @@ sudo /usr/local/libexec/netbranch/netbranch-mesh-agent -action status-v6 -config
 sudo ip -4 route show dev netbranch6
 ```
 
-Pending human enrollment prints the review URL and display code. Match
+From an unlocked local console, run `netbranch up` as the desktop user. Pending human enrollment prints the review URL and display code. Match
 the code and label before approving sign-in. Verify reciprocal peer
 connectivity. The service can be active before user approval or tunnel
 setup. Consult the [agent runbook](../client/internal/meshagent/v6/)
@@ -227,7 +228,10 @@ A fresh deployment refuses existing managed paths. If a service cannot
 start, run `sudo ./installers/install source-status --json` and inspect
 `journalctl` for the listed units. A failed activation can leave installed
 files and prerequisite services. The receipt records `activation-failed`. Preserve the receipt, enrollment state and
-operator policy. A failed initial installation needs operator recovery.
+operator policy. Correct the reported prerequisite and use `resume-install` with the same
+private recipe and inputs. For a damaged executable in an otherwise verified
+installation, use `repair`. Review [recovery](native/netbranch-install/README.md)
+before taking action. On a central host add `--companion` to manage its local agent.
 Use a separate migration plan for v5 hosts.
 
 ### 6. Replace or roll back source-built binaries
@@ -235,8 +239,8 @@ Use a separate migration plan for v5 hosts.
 Use [release.py](native/release.py) through the native installer for a
 binary-only upgrade on an enrolled, healthy v6 host. Stage a reviewed
 checkout for the same role first. Take the absolute release directory
-from the staging result. The temporary rendered configuration is for
-validation only. It is never applied by the upgrade.
+from the staging result. The reusable release contains binaries and license notices. Each deployment
+generates its own private runtime files.
 
 ```bash
 installer=./installers/native/netbranch-install/netbranch-install

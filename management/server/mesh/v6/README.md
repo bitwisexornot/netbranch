@@ -1,4 +1,4 @@
-<!-- README.md|management/server/mesh/v6/README.md|rev 4.0.0 -->
+<!-- README.md|management/server/mesh/v6/README.md|rev 6.0.0 -->
 # Protocol v6 coordinator and Linux agents
 
 This package implements PostgreSQL-backed enrollment, interactive approval,
@@ -6,12 +6,12 @@ authenticated machine registration and encrypted map streams. It uses the [confi
 for WAVE registration and OAuth. The v5 coordinator, agents, authority
 database and administrative policies keep their existing contracts.
 
-**Deployment scope.** Use this opt-in runtime for direct IPv4 WireGuard
-connections between Linux endpoints. Each endpoint needs a stable, locally
-assigned, mutually reachable UDP address. Support for NAT traversal, relay
-tickets, arbitrary subnet routing and mobile applications still requires additional
-integration. Keep v5 profiles and databases isolated. Administrators should
-validate the intended topology, withdrawal and recovery before cutover.
+**Deployment scope.** Linux endpoints use IPv4 WireGuard. A lease permits
+the agent to select a direct path, perform IPv4 ICE negotiation or forward
+encrypted datagrams through Relay. See the [transport guide](../../../../client/internal/meshagent/v6/TRANSPORT.md).
+Keep v5 profiles and databases isolated. Publish a numbered LAN only from
+a machine explicitly authorized for that site. Mobile activation is outside
+this Linux release.
 
 ## Source map
 
@@ -24,6 +24,10 @@ validate the intended topology, withdrawal and recovery before cutover.
 | [004_web.sql](004_web.sql) | Browser sessions and administrator policy audit trail. |
 | [005_sites.sql](005_sites.sql) | Bind each optional numbered LAN grant to a gateway-specific invitation. Enforce one gateway per site. |
 | [database.go](database.go) | PostgreSQL role and TLS checks, schema installation and migration replay. |
+| [006_operations.sql](006_operations.sql), [007_delivery.sql](007_delivery.sql), [008_resume.sql](008_resume.sql) | Session scopes, time-limited continuations, action receipts, delivery, revocation queue and retry permissions. |
+| [session.go](session.go), [web.go](web.go), [continuation.go](continuation.go), [recovery.go](recovery.go) | Validate login, display Site Manager, resume pending approval and rotate the browser session. |
+| [api.go](api.go), [operation.go](operation.go), [openapi.json](openapi.json) | Typed requests, ordered mutations and subject-scoped operation results. |
+| [revocation.go](revocation.go) | Retire sessions locally and retry remote withdrawal through a shared PostgreSQL queue. |
 | [runtime.go](runtime.go) | Protected inputs, service startup, RPC limits and health endpoints. |
 | [machine.go](machine.go) | Single-use invitations, transactional admission, operation receipts, application ACK and retirement. |
 | [web.go](web.go) | Same-tab device approval and site administration. |
@@ -78,7 +82,7 @@ lease refresh. Apply the public proxy's connection limits as well.
    optional `hostaddr` (fixed IPv4), `port`, `database`, `user`, `password`
    and absolute `ca_file`. Keep them mode 0600. The migration command
    locks the writer and applies [pending](../browser/001_pending.sql),
-   then SQL files 001 through 005 in one transaction. Replays verify
+   then SQL files 001 through 008 in one transaction. Replays verify
    service grants. The runtime never creates a schema. Preserve the new
    database and keys on rollback.
 3. Supply a verified TLS database pool under the restricted service role
@@ -104,6 +108,48 @@ trust anchor. Each key file contains the standard padded Base64 encoding
 of a distinct 32-byte random key followed by an optional LF. Preserve the
 original protected pairing file across restarts. Registration recovery
 consults the saved binding before attempting any one-time pairing.
+
+## Approve a change in one tab
+
+Sign in at the public coordinator origin. **View inventory only** requests
+`network.read`. The normal administration flow requests `network.manage`.
+The server limits a session to 12 hours with a two-hour idle interval.
+A grant that expires earlier ends access. Closing the tab leaves an enrolled
+device independent of the Site Manager browser session.
+
+1. Load the [inventory](openapi.json) with `GET /api/v6/sites`, `peers`,
+   `policies`, `routes`, `groups` or `invitations` under the same prefix.
+   Keep the returned revision while reviewing a change.
+2. Save once. The same-origin form or `POST /api/v6/operations` supplies
+   an operation UUID, resource, expected revision and typed payload.
+   Writes require a current management grant. A read session cannot save.
+   A policy that permits all peers, an invitation, a route grant or an HA
+   promotion request requires MFA within the preceding hour.
+3. If the API returns 202, open its local `authorize` path in this tab.
+   The HTML form follows it automatically. The coordinator keeps the draft
+   for at most 30 minutes. WAVE must confirm the same person. Approval
+   rotates the session, commits one receipt and redirects away from the
+   callback. Cancellation discards the draft.
+4. After an interruption, open Site Manager again. A still-current draft
+   offers **Resume approval** and **Discard change**. Resuming replaces the
+   browser challenge and obtains a fresh authorization code. A dropped
+   acknowledgement can be reconciled with `GET /api/v6/operations/{id}`.
+   A 409 requires reviewing the current state. A receipt never returns a
+   secret. Collect an invitation once within two minutes of the redirect.
+   Cancel and replace it if delivery was lost.
+
+Group assignments label peers. The All policy governs connectivity. Only a
+machine originally authorized for a site can have its route restored.
+A promotion request records `awaiting_fence`. The database owner must fence
+the former writer and independently verify the successor before switching
+the stable writer address. Web identities have no right to promote a database.
+
+When the issuer suspends a binding, stop new approvals and check both
+coordinators. Re-enabling an issuer does not revive the previous network
+authorization. Keep the retired database and its audit history. For a
+different issuer, commission a new approval and dedicated Management
+database with a new one-time link. Re-enroll peers explicitly. A routine
+A/B failover uses the existing writer state, registration and network.
 
 ## Device RPC
 
