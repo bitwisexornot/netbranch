@@ -1,4 +1,4 @@
-// manager.go|management/server/mesh/manager.go|rev 5.0.0
+// manager.go|management/server/mesh/manager.go|rev 5.1.0
 
 package mesh
 
@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/exchange"
+	"github.com/bitwisexornot/netbranch/third_party/adminlte"
 )
 
 // Site Manager retains the inspection and explicit confirmation workflow of
@@ -39,6 +40,9 @@ func (s *Store) siteManager(w http.ResponseWriter, r *http.Request) bool {
 		}
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		w.Header().Set("Content-Type", mime)
+		if asset == "site/manager.css" {
+			_, _ = io.WriteString(w, adminlte.CSS)
+		}
 		_, _ = w.Write(b)
 	default:
 		return false

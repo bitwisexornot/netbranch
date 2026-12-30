@@ -1,4 +1,4 @@
-<!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.1.1 -->
+<!-- RUNBOOK.md|docs/operations/RUNBOOK.md|rev 1.1.2 -->
 # Operate NetBranch
 
 ## Protocol 6 on Ubuntu 26.04
@@ -10,6 +10,12 @@ Run `./setup` as an ordinary user and choose `status` to inspect the primary ins
 3. On endpoints inspect the [current agent](../../client/internal/meshagent/v6/README.md) and the assigned address. Check `ip -4 route show dev netbranch6`. Confirm actual packet delivery and test denial after withdrawal. Verify [site routes](../../tests/installers/site-lan.md) independently from DNS enrollment. A direct peer requires UDP reachability.
 4. For a planned writer handoff, fence writers, confirm standby replay, stop the old writer and verify that it cannot accept writes. Promote exactly one replacement. Check writer TLS identity, DNS update acceptance and Management database access. Reconnect, confirm the same network, peers and policy and issue a fresh test enrollment before resuming traffic. A database promotion does not transfer a public listener.
 5. Keep prior release files and receipts. Use `sudo ./setup upgrade DIR` with the absolute staged release directory only after checking schema compatibility. Use `rollback` to restore binaries. Restore a database solely under a separate reviewed recovery plan. Keep enrollment keys, DNS signing material and ACME state outside routine logs and source control.
+
+### Review a Site Manager change
+
+Open [Site Manager](../../management/server/mesh/v6/README.md#use-site-manager). Check the signed-in identity and scope, then verify the intended address in **Devices**. Inventory counts cover at most 500 entries. They do not establish availability. Use the agent checks above for live access. Before removing a gateway, check the LAN dependency and confirm its replacement plan.
+
+After interrupted authentication, open **Pending approval** if present. Review the saved request before choosing **Resume approval** or **Discard change**. If a request may already have committed, check its receipt before repeating it. A consumed invitation is never redisplayed. End the browser session with **Sign out**.
 
 ### Recover the selected role
 

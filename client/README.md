@@ -1,4 +1,4 @@
-<!-- README.md|client/README.md|rev 6.1.1 -->
+<!-- README.md|client/README.md|rev 6.1.2 -->
 # Endpoint software
 
 The [Linux v6 agent](internal/meshagent/v6/README.md) joins an Ubuntu
@@ -47,7 +47,10 @@ for each UID. An operator never edits a per-user connection profile.
 | `netbranch logout` | Retire this enrollment and request revocation of its WAVE grant. |
 
 A desktop may open the review URL using `xdg-open`. A local TTY displays
-it for manual review. Keep pending URLs and codes private. The browser
+it for manual review. On **Join Private**, check the device name and code
+before selecting **Codes match · Sign in with WAVE**. Use the original
+device URL even when [Site Manager](../management/server/mesh/v6/README.md#use-site-manager)
+has a private shortcut. Keep pending URLs and codes private. The browser
 can close after approval. A lock, sleep request, login change or loss of
 logind monitoring closes access. Unlock and run `netbranch up` to reconnect.
 A new login needs a new approval. SSH does not qualify as the active

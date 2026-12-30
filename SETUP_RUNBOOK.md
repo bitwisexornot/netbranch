@@ -1,4 +1,4 @@
-<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.0.0 -->
+<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.0.1 -->
 # NetBranch setup runbook
 
 Use this runbook for the Ubuntu 26.04 amd64 source installer. Start in the root of the reviewed Git checkout. Run `./setup --help` at any time, including before the native installer exists.
@@ -116,6 +116,8 @@ Use [join.toml](examples/installers/join.toml) for an attended login or [server.
 | `gateway_site` | `-1` | Optional. Keep -1 to disable LAN publication. Use 0–254 only with a matching site invitation and the assigned .254/24 LAN. |
 | `coordinator` | `"https://connect.example.org"` | Required for human sign-in. Use the registered HTTPS origin without a port, path or trailing slash. |
 
+For an unattended host, choose **Sign in with WAVE** in [Site Manager](management/server/mesh/v6/README.md#use-site-manager) and open **Invite server**. Leave **Gateway site** blank for a standard endpoint. A gateway needs the approved site number here and the same `gateway_site` in its join recipe. Select **Create server invitation**, complete any additional approval and save the one-time result privately.
+
 An unattended machine consumes one invitation. An unused invitation expires after 24 hours. For an attended device, launch `netbranch up` as the intended desktop user after installation. Check the displayed device label and matching code before approving in the same browser tab. For a gateway, confirm the exact LAN and invitation scope before replacing -1. Enrolling ordinary peers does not publish a LAN.
 
 ## 5. Prepare, confirm and verify
@@ -148,7 +150,7 @@ To separate the build from activation, stage with `sudo ./setup stage /root/cent
 ### Acceptance checks
 
 1. Confirm the expected units in `sudo ./setup status --json`. On the coordinator check `curl --fail http://127.0.0.1:33080/readyz` and the registered HTTPS manager from a separate client.
-2. Select **View inventory only**. Complete WAVE authentication and consent. Check the network and device list. Use **Sign in with WAVE** when a management operation is required. Sign out and verify that inventory disappears.
+2. Select **View inventory only**. Complete WAVE authentication and consent. Open **Devices**, check the labels and private addresses and confirm that the **Peer policy**, **Invite server** and removal controls are absent. Select **Sign out** and verify that inventory disappears. Use **Sign in with WAVE** for a separate management session.
 3. Confirm an active lease using `netbranch status --json` in the correct user context. Check that the peer route uses `netbranch6` and test a permitted service in both directions. Use the [operator guide](docs/operations/RUNBOOK.md) for withdrawal and recovery.
 4. For a published site, use an independent LAN client to verify address assignment, renewal and DNS. Confirm the correct gateway and site before bringing additional clients online.
 

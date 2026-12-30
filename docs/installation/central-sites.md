@@ -1,4 +1,4 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.2 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.3 -->
 # Central site installation contract
 
 Run the [native source installer](../../installers/native/netbranch-install/README.md)
@@ -7,7 +7,7 @@ Start with `./setup` and choose `central` for [guided setup](../../installers/na
 For separate commands, use `./setup build` as an ordinary user, then `sudo ./setup prepare central /root/central.toml`.
 Review the plan before `sudo ./setup install /root/central.toml`.
 Verify [WAVE sign-in](../../installers/native/netbranch-install/README.md#verify-the-wave-connection)
-before commissioning peers.
+before commissioning peers. In [Site Manager](../../management/server/mesh/v6/README.md#use-site-manager), check the gateway's site number in **Devices** after enrollment. Confirm route delivery independently.
 
 The installer stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
 

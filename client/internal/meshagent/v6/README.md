@@ -1,4 +1,4 @@
-<!-- README.md|client/internal/meshagent/v6/README.md|rev 6.0.2 -->
+<!-- README.md|client/internal/meshagent/v6/README.md|rev 6.0.3 -->
 # NetBranch 6.0 Linux agent
 
 This client joins the [NetBranch v6 coordinator](../../../../management/server/mesh/v6/)
@@ -58,7 +58,10 @@ netbranch status --json
 The commands above also work with the installed
 `/usr/local/libexec/netbranch/netbranch-mesh-agent` executable. Graphical
 login opens the review page using `xdg-open` if present. A TTY displays
-the exact link. Check the label and code before approving. Use the same
+the exact link. On **Join Private** compare the label and code with the
+agent. If both match, choose **Codes match · Sign in with WAVE**. A
+[Site Manager](../../../../management/server/mesh/v6/README.md#use-site-manager)
+inventory link cannot continue this device approval. Use the same
 browser tab to finish sign-in. The daemon never receives a password.
 The JSON command succeeds only for an active session. It reports the UID,
 role, coordinator, IPv4 address, applied generation and serial, UTC expiry

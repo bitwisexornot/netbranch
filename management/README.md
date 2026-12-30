@@ -1,4 +1,4 @@
-<!-- README.md|management/README.md|rev 4.2.1 -->
+<!-- README.md|management/README.md|rev 4.2.2 -->
 
 # NetBranch Management
 
@@ -16,6 +16,8 @@ approved issuer, private inputs and deployment plan. After review run
 `sudo ./setup install /root/central.toml`. Confirm
 [WAVE enrollment and peer access](../installers/native/netbranch-install/README.md#verify-the-wave-connection)
 before assigning routes.
+
+The built-in [Site Manager](server/mesh/v6/README.md#use-site-manager) opens at the registered HTTPS origin. Its dark menu provides the device inventory, peer policy, invitations and pending approvals according to the WAVE grant. Rebuild the coordinator to ship UI changes. The browser requires no separate frontend installation.
 
 ## Existing schema 5 deployment
 
