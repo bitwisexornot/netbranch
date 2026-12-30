@@ -1,4 +1,4 @@
-// integration_test.go|management/server/mesh/v6/integration_test.go|rev 4.0.0
+// integration_test.go|management/server/mesh/v6/integration_test.go|rev 4.0.1
 package v6
 
 import (
@@ -72,6 +72,70 @@ func id(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return v
+}
+
+// Cross the authorization cutoff after the optimistic check, before issuance.
+// The test changes the fixture timestamp only while the real issuer transaction
+// is waiting for the network row. No sleep determines the outcome.
+func exerciseRefreshBoundary(t *testing.T, db *sql.DB, c *Coordinator, req Request, key wgtypes.Key, original Peer) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	if _, err := db.ExecContext(ctx, "UPDATE netbranch_v6.admission SET checked_at=clock_timestamp() WHERE id=$1", req.Join); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var pid int
+	var serial int64
+	if err := tx.QueryRowContext(ctx, `SELECT pg_backend_pid(),p.serial FROM netbranch_v6.network n
+ JOIN netbranch_v6.peer p ON p.admission=$2 WHERE n.id=$1 FOR UPDATE OF n`, c.networkID, req.Join).Scan(&pid, &serial); err != nil {
+		t.Fatal(err)
+	}
+	type outcome struct {
+		l   *Lease
+		err error
+	}
+	result := make(chan outcome, 1)
+	go func() {
+		l, err := c.lease(ctx, key, req)
+		result <- outcome{l, err}
+	}()
+	for {
+		var waiting bool
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT FROM pg_stat_activity
+   WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case r := <-result:
+			t.Fatal("renewal did not reach network lock", r.err)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE netbranch_v6.admission SET checked_at=clock_timestamp()-interval '61 seconds' WHERE id=$1`, req.Join); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	r := <-result
+	if r.err != nil || r.l == nil || r.l.Self != original || r.l.Serial != serial+1 {
+		t.Fatal("lost enrollment crossing authorization cutoff", r.err)
+	}
+	var fresh bool
+	if err := db.QueryRowContext(ctx, `SELECT checked_at>clock_timestamp()-interval '60 seconds' FROM netbranch_v6.admission WHERE id=$1`, req.Join).Scan(&fresh); err != nil || !fresh {
+		t.Fatal("renewal did not revalidate", err)
+	}
+	t.Log("PASS renewal crossed the freshness cutoff, revalidated and allocated one serial on the same peer")
 }
 
 func TestCoordinator(t *testing.T) {
@@ -211,6 +275,7 @@ func TestCoordinator(t *testing.T) {
 		}
 	}
 	req.Method = "Sync"
+	exerciseRefreshBoundary(t, db, c, req, key.PublicKey(), a.Self)
 	exec("UPDATE netbranch_v6.policy SET bidirectional_allow_all=false")
 	exec("UPDATE netbranch_v6.admission SET grant_expires=clock_timestamp()+interval '45 seconds' WHERE id=$1", req.Join)
 	limited, err := call(req, key)

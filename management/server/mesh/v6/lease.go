@@ -1,4 +1,4 @@
-// lease.go|management/server/mesh/v6/lease.go|rev 6.0.1
+// lease.go|management/server/mesh/v6/lease.go|rev 6.0.2
 package v6
 
 import (
@@ -18,10 +18,26 @@ import (
 type Peer = wire.Peer
 type Lease = wire.Lease
 
+// A valid admission can outlive its cached authorization while waiting for
+// the network lock. Never treat that boundary as a revocation.
+var errRefreshRequired = errors.New("authorization freshness check required")
+
 func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (*Lease, error) {
-	if err := c.refresh(ctx, key, req); err != nil {
-		return nil, err
+	for range 2 {
+		if err := c.refresh(ctx, key, req); err != nil {
+			return nil, err
+		}
+		lease, err := c.issueAttempt(ctx, key, req)
+		if err != errRefreshRequired {
+			return lease, err
+		}
+		// The transaction has released its locks before any issuer call.
+		// Retry once, with the same identity, grant and original deadline.
 	}
+	return nil, ErrUnavailable
+}
+
+func (c *Coordinator) issueAttempt(ctx context.Context, key wgtypes.Key, req Request) (*Lease, error) {
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, ErrUnavailable
@@ -47,18 +63,24 @@ func (c *Coordinator) issue(ctx context.Context, tx *sql.Tx, key wgtypes.Key, re
 		return nil, ErrUnavailable
 	}
 	var enrolled string
-	err = tx.QueryRowContext(ctx, `SELECT a.label,coalesce(p.id::text,'') FROM netbranch_v6.admission a
+	var fresh bool
+	err = tx.QueryRowContext(ctx, `SELECT a.label,coalesce(p.id::text,''),
+        coalesce(m.checked_at,a.checked_at)>clock_timestamp()-interval '60 seconds'
+        FROM netbranch_v6.admission a
         LEFT JOIN netbranch_v6.peer p ON p.admission=a.id LEFT JOIN netbranch_v6.machine m ON m.admission=a.id
         WHERE a.id=$1 AND a.network=$2 AND a.installation_id=$3 AND a.device_key=$4
         AND (a.expires_at>clock_timestamp() OR p.id IS NOT NULL)
         AND NOT a.revoked AND (m.admission IS NOT NULL OR a.grant_expires>clock_timestamp())
-        AND coalesce(m.checked_at,a.checked_at)>clock_timestamp()-interval '60 seconds' FOR UPDATE OF a`,
-		req.Join, c.networkID, req.Installation, key[:]).Scan(&label, &enrolled)
+        AND coalesce(m.checked_at,a.checked_at) IS NOT NULL FOR UPDATE OF a`,
+		req.Join, c.networkID, req.Installation, key[:]).Scan(&label, &enrolled, &fresh)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrDenied
 	}
 	if err != nil {
 		return nil, ErrUnavailable
+	}
+	if !fresh {
+		return nil, errRefreshRequired
 	}
 	if enrolled == "" {
 		if req.Method != "FinishJoin" {

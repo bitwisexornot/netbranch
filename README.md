@@ -1,5 +1,11 @@
-<!-- README.md|README.md|rev 6.0.0 -->
+<!-- README.md|README.md|rev 6.0.1 -->
 # NetBranch 6.0.0
+
+**NetBranch is an independently maintained fork of [NetBird](https://github.com/netbirdio/netbird).**
+It started from [NetBird v0.85.1](docs/governance/licenses-v0.85.1.md).
+The version numbers, installation steps and enrollment protocol below
+apply to NetBranch. See [Source and licenses](#source-and-licenses) for
+upstream credits and the licenses that apply to each component.
 
 NetBranch gives approved workstations and servers a private IPv4 network
 across sites. A user can open an existing application, connect to a server
@@ -124,6 +130,12 @@ flowchart TD
   matters when an operator has approved a change but a device still reports
   the previous state. See the [device protocol](shared/management/proto/netbranch_v6.proto)
   and [lease implementation](management/server/mesh/v6/lease.go).
+
+If the cached authorization reaches its 60-second limit while a lease
+request waits for the network lock, Management releases the lock and
+checks authorization again. It retries issuance once within the original
+request deadline. An expired user grant or a revoked enrollment still
+blocks renewal. The retry preserves the device identity and peer key.
 
 ### 3. Select a Linux transport
 
