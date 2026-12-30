@@ -1,0 +1,3 @@
+# .gitignore|installers/native/netbranch-install/.gitignore|rev 4.0.0
+/.build/
+/netbranch-install

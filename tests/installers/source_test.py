@@ -13,6 +13,10 @@ import uuid
 
 REPO = Path(__file__).resolve().parents[2]
 INSTALL = REPO / 'installers/install'
+COMMAND = [sys.executable, '-IB', str(INSTALL)]
+if '--native' in sys.argv:
+    sys.argv.remove('--native')
+    COMMAND = [str(REPO / 'installers/native/netbranch-install/netbranch-install')]
 EXAMPLES = REPO / 'examples/installers'
 
 
@@ -28,7 +32,7 @@ class SourceInstaller(unittest.TestCase):
             file.chmod(0o600)
 
     def execute(self, name, action='render', *, code=0):
-        argv = [sys.executable, '-IB', INSTALL, action, '--config', self.base / name,
+        argv = [*COMMAND, action, '--config', self.base / name,
                 '--non-interactive', '--json']
         if action == 'render':
             argv.extend(['--output', self.root])

@@ -15,13 +15,17 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[2]
 INSTALL = REPO / 'installers/install'
+COMMAND = [sys.executable, '-IB', str(INSTALL)]
+if '--native' in sys.argv:
+    sys.argv.remove('--native')
+    COMMAND = [str(REPO / 'installers/native/netbranch-install/netbranch-install')]
 EXAMPLES = REPO / 'examples/installers'
 
 
 def terminal(argv, steps):
     pid, fd = pty.fork()
     if not pid:
-        os.execv(sys.executable, [sys.executable, '-IB', INSTALL, *argv])
+        os.execv(COMMAND[0], [*COMMAND, *argv])
     response = b''
     try:
         for expected, answer in steps:
@@ -70,7 +74,7 @@ class Configure(unittest.TestCase):
         return ['configure-source', '--config', str(self.path), '--role', role, '--json']
 
     def unattended(self, role):
-        return subprocess.run([sys.executable, '-IB', INSTALL, *self.command(role), '--non-interactive'],
+        return subprocess.run([*COMMAND, *self.command(role), '--non-interactive'],
                               text=True, capture_output=True, timeout=30)
 
     def test_missing_report(self):
