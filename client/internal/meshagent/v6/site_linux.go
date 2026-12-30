@@ -1,4 +1,4 @@
-// site_linux.go|client/internal/meshagent/v6/site_linux.go|rev 6.0.1
+// site_linux.go|client/internal/meshagent/v6/site_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -160,9 +160,16 @@ func (c config) planSites(l *wire.Lease, routes []netlink.Route, own int) (siteP
 		return g, err
 	}
 	localRoute := !g.local.IsValid()
+	connected := make(map[string]int)
 	for _, r := range routes {
-		if r.LinkIndex == g.index && g.index > 0 && r.Dst != nil && r.Dst.String() == g.local.String() && r.Scope == netlink.SCOPE_LINK && r.Gw == nil {
+		if r.Table != unix.RT_TABLE_MAIN || r.Dst == nil || r.Scope != netlink.SCOPE_LINK || r.Gw != nil {
+			continue
+		}
+		if r.LinkIndex == g.index && g.index > 0 && r.Dst.String() == g.local.String() {
 			localRoute = true
+		}
+		if r.Protocol == unix.RTPROT_KERNEL && r.LinkIndex > 0 && r.LinkIndex != own {
+			connected[r.Dst.String()] = r.LinkIndex
 		}
 	}
 	if !localRoute {
@@ -173,9 +180,9 @@ func (c config) planSites(l *wire.Lease, routes []netlink.Route, own int) (siteP
 			continue
 		}
 		prefix := wire.SiteNetwork(*p.GatewaySite)
-		local := false
+		local := connected[prefix.String()]
 		for _, r := range routes {
-			if own > 0 && r.LinkIndex == own || r.Dst == nil {
+			if r.Dst == nil || own > 0 && r.LinkIndex == own && r.Table == unix.RT_TABLE_MAIN {
 				continue
 			}
 			existing, e := netip.ParsePrefix(r.Dst.String())
@@ -185,14 +192,19 @@ func (c config) planSites(l *wire.Lease, routes []netlink.Route, own int) (siteP
 			if existing.Bits() == 0 || !existing.Overlaps(prefix) {
 				continue
 			}
-			if existing == prefix && r.Scope == netlink.SCOPE_LINK && r.Gw == nil && r.Protocol == unix.RTPROT_KERNEL {
-				// Roaming devices keep their direct, kernel-owned connected /24.
-				local = true
-				continue
+			// An attached LAN also has kernel host and broadcast routes
+			// in the local table. Only its own link gets this exception.
+			if local > 0 && r.LinkIndex == local && r.Gw == nil && r.Protocol == unix.RTPROT_KERNEL {
+				if r.Table == unix.RT_TABLE_MAIN && existing == prefix && r.Scope == netlink.SCOPE_LINK {
+					continue
+				}
+				if r.Table == unix.RT_TABLE_LOCAL && existing.Bits() == 32 && (r.Type == unix.RTN_LOCAL || r.Type == unix.RTN_BROADCAST) {
+					continue
+				}
 			}
-			return g, fmt.Errorf("%w (existing route overlaps site %s)", errDevice, prefix)
+			return g, fmt.Errorf("%w (existing route %s in table %d overlaps site %s)", errDevice, existing, r.Table, prefix)
 		}
-		if local {
+		if local > 0 {
 			continue
 		}
 		for _, peer := range append([]wire.Peer{l.Self}, l.Peers...) {

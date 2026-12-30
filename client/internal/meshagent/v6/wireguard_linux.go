@@ -1,4 +1,4 @@
-// wireguard_linux.go|client/internal/meshagent/v6/wireguard_linux.go|rev 6.0.1
+// wireguard_linux.go|client/internal/meshagent/v6/wireguard_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -332,7 +332,7 @@ func (c config) apply(s *state, l *wire.Lease) error {
 		return fmt.Errorf("%w (WireGuard configuration)", errDevice)
 	}
 	for _, r := range routes {
-		if r.LinkIndex != link.Attrs().Index || r.Dst == nil {
+		if r.Table != unix.RT_TABLE_MAIN || r.LinkIndex != link.Attrs().Index || r.Dst == nil {
 			continue
 		}
 		ip := r.Dst.String()
@@ -385,11 +385,7 @@ func (c config) checkRoutes(link netlink.Link) ([]netlink.Route, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w (IPv4 inventory)", errDevice)
 	}
-	routes := make([]netlink.Route, 0, len(all))
 	for _, r := range all {
-		if r.Table == unix.RT_TABLE_MAIN {
-			routes = append(routes, r)
-		}
 		if link != nil && r.LinkIndex == link.Attrs().Index || r.Dst == nil || c.dns != nil && r.LinkIndex == c.dns.link.Attrs().Index && r.Dst.String() == dnsAddress+"/32" {
 			continue
 		}
@@ -406,7 +402,7 @@ func (c config) checkRoutes(link netlink.Link) ([]netlink.Route, error) {
 			return nil, fmt.Errorf("Private conflicts with IPv4 route %s on %s (table %d)", r.Dst, name, r.Table)
 		}
 	}
-	return routes, nil
+	return all, nil
 }
 
 func disableIPv6(name string) error {

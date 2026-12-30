@@ -1,4 +1,4 @@
-// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.2
+// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.3
 //go:build linux && !android
 
 package v6
@@ -16,6 +16,7 @@ import (
 	wire "github.com/bitwisexornot/netbranch/shared/mesh/v6"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/vishvananda/netlink"
+	"golang.org/x/sys/unix"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
@@ -136,11 +137,19 @@ func TestKernel(t *testing.T) {
 	}
 	// The renewal must retain the peer and restrict this workstation's
 	// application traffic to the active non-root UID before allowing it.
+	// Renewal can only reconcile main-table routes, even on its own link.
+	foreign := &netlink.Route{LinkIndex: routes[0].LinkIndex, Table: 4827, Dst: hostNet("192.0.2.7"), Scope: netlink.SCOPE_LINK}
+	if err := netlink.RouteAdd(foreign); err != nil {
+		t.Fatal(err)
+	}
 	c.Role = "human"
 	c.uid = 1001
 	lease.Serial++
 	if err := c.apply(s, lease); err != nil {
 		t.Fatal("attended renewal", err)
+	}
+	if err := netlink.RouteDel(foreign); err != nil {
+		t.Fatal("renewal removed a policy-table route", err)
 	}
 	table, err = nft("", "-n", "list", "table", "ip", "netbranch_lease")
 	// Numeric output keeps UID checks independent of the local user database.
@@ -214,10 +223,22 @@ func TestSiteOwnership(t *testing.T) {
 		t.Fatal(g, err)
 	}
 	_, subnet, _ := net.ParseCIDR("172.16.42.0/24")
-	local := netlink.Route{LinkIndex: 2, Dst: subnet, Scope: netlink.SCOPE_LINK, Protocol: 2}
-	g, err = c.planSites(&l, []netlink.Route{local}, 0)
+	local := netlink.Route{LinkIndex: 2, Dst: subnet, Table: unix.RT_TABLE_MAIN, Scope: netlink.SCOPE_LINK, Protocol: unix.RTPROT_KERNEL}
+	host := netlink.Route{LinkIndex: 2, Dst: hostNet("172.16.42.6"), Table: unix.RT_TABLE_LOCAL, Protocol: unix.RTPROT_KERNEL, Type: unix.RTN_LOCAL}
+	broadcast := host
+	broadcast.Dst, broadcast.Type = hostNet("172.16.42.255"), unix.RTN_BROADCAST
+	g, err = c.planSites(&l, []netlink.Route{host, broadcast, local}, 0)
 	if err != nil || len(g.routes) != 0 {
 		t.Fatal("local site should stay local", err)
+	}
+	host.LinkIndex = 3
+	if _, err := c.planSites(&l, []netlink.Route{local, host}, 0); err == nil {
+		t.Fatal("local address on another interface conflicts")
+	}
+	policy := local
+	policy.Table = 4827
+	if _, err := c.planSites(&l, []netlink.Route{policy}, 0); err == nil {
+		t.Fatal("a policy table cannot prove local LAN attachment")
 	}
 	local.Gw = net.ParseIP("192.0.2.1")
 	if _, err := c.planSites(&l, []netlink.Route{local}, 0); err == nil {
@@ -250,12 +271,39 @@ func exercisePolicyTable(t *testing.T, c config) {
 	if err := netlink.RouteDel(r); err != nil {
 		t.Fatal("changed unrelated route", err)
 	}
+	site := 2
+	lease := wire.Lease{Peers: []wire.Peer{{ID: "branch", GatewaySite: &site, Endpoint: "192.0.2.9:51820"}}}
+	for _, conflict := range []struct {
+		table int
+		cidr  string
+	}{{4827, "172.16.0.0/16"}, {4827, "172.16.2.0/24"}, {2053, "172.16.2.254/32"}} {
+		_, r.Dst, _ = net.ParseCIDR(conflict.cidr)
+		r.Table = conflict.table
+		if err := netlink.RouteAdd(r); err != nil {
+			t.Fatal(err)
+		}
+		routes, err := c.checkRoutes(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = c.planSites(&lease, routes, 0); err == nil || !strings.Contains(err.Error(), conflict.cidr) {
+			t.Fatalf("missing site conflict for %s in table %d: %v", conflict.cidr, conflict.table, err)
+		}
+		if err = netlink.RouteDel(r); err != nil {
+			t.Fatal("changed unrelated site route", err)
+		}
+	}
+	t.Log("PASS site conflicts in policy tables 4827 and 2053; foreign routes retained")
 	_, r.Dst, _ = net.ParseCIDR("0.0.0.0/0")
 	if err := netlink.RouteAdd(r); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.checkRoutes(nil); err != nil {
+	routes, err := c.checkRoutes(nil)
+	if err != nil {
 		t.Fatal("ordinary default conflicts", err)
+	}
+	if plan, err := c.planSites(&lease, routes, 0); err != nil || plan.routes["branch"].String() != "172.16.2.0/24" {
+		t.Fatal("a default route must not hide an advertised site", err)
 	}
 	t.Log("PASS policy-table conflict identifies the exact interface, CIDR and table while preserving the default")
 }
