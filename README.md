@@ -1,13 +1,17 @@
 <!-- README.md|README.md|rev 6.0.0 -->
 # NetBranch 6.0.0
 
-NetBranch connects Linux hosts over a private IPv4 WireGuard network.
-Install a central coordinator first. Pair it with the WAVE site that
-authenticates operators, then join a workstation in one browser tab or
-give an unattended host a one-use invitation. The coordinator allocates
-peer addresses and distributes encrypted network maps. An enrolled device
-keeps its own identity across restarts. Each person uses their existing
-WAVE account.
+NetBranch connects Linux workstations, servers and numbered site LANs
+over an IPv4 WireGuard network. Install the coordinator first and pair it
+with the WAVE site that authenticates operators. The coordinator creates
+**Private**, assigns peer addresses and publishes encrypted maps. A
+workstation user approves a device in one browser tab. A server redeems
+one invitation and keeps its identity across restarts.
+
+The first traffic path is direct UDP. If that path is unavailable, the
+Linux agent negotiates IPv4 ICE candidates through Signal and STUN. It
+can also carry WireGuard packets through Relay over HTTPS WebSocket.
+These paths use the same approved peer keys and permissions.
 
 **Plan for open peer connectivity.** A new Private network uses
 `100.64.0.0/10` and permits bidirectional traffic between all enrolled
@@ -19,9 +23,9 @@ the LAN behind it automatically.
 [Version 6.0.0](VERSION) introduces a new source installer and a separate
 coordinator protocol. The initial target is **Ubuntu Server 26.04 LTS
 amd64 with systemd**. Build from a clean, reviewed Git revision.
-This workflow needs direct IPv4 UDP reachability between enrolled hosts.
-The v6 endpoint currently targets Linux. Automatic NAT traversal, relay
-fallback and mobile enrollment require additional integration.
+The current endpoint uses Linux systemd, logind for attended sessions,
+kernel WireGuard and nftables. The desktop and mobile application trees
+have separate build and enrollment contracts.
 
 ## Start here
 
@@ -31,7 +35,9 @@ fallback and mobile enrollment require additional integration.
 | Find inputs, generated files and permissions | [Configuration inventory](installers/native/netbranch-install/CONFIGURATION.md) and [examples](examples/installers/README.md) |
 | Prepare Management, pair WAVE and approve devices | [Coordinator](management/server/mesh/v6/README.md) and [browser client](management/server/mesh/browser/README.md) |
 | Reserve a branch, import its inventory or check DNS | [Central sites](docs/installation/central-sites.md) and [generated files](examples/installers/generated/README.md) |
-| Check a Linux connection or retire an endpoint | [Agent runbook](client/internal/meshagent/v6/README.md) |
+| Allow the required listeners and verify HTTPS ownership | [Packages and central firewall](installers/native/FIREWALL.md) |
+| Start a local session, check a gateway or retire an endpoint | [Linux client](client/README.md) and [agent runbook](client/internal/meshagent/v6/README.md) |
+| Trace an IPv4 route, private peer name or fallback path | [Transport and split DNS](client/internal/meshagent/v6/TRANSPORT.md) |
 | Build, test or inspect the repository | [Development](CONTRIBUTING.md), [QEMU lab](tests/labs/README.md) and [source map](#repository-map) |
 
 ## Choose the network profile
@@ -40,9 +46,10 @@ fallback and mobile enrollment require additional integration.
 | --- | --- | --- |
 | Central A | `central`, site 0 | Commission the first network and register the approved issuer. Bind local DNS at `172.16.0.254` when enabled. |
 | Central B | `central`, site 1 | Use the same approved origins, securely transferred identity material and a common fenced database writer. DNS uses `172.16.1.254`. |
-| Attended Linux host | `join`, human | Enter the exact HTTPS coordinator origin. Open the displayed approval URL, compare the label and code and finish WAVE sign-in in the same tab. |
+| Attended Linux host | `join`, human | Enter the HTTPS coordinator origin. Run `netbranch up` from an unlocked local session and confirm the label and code at WAVE sign-in. |
 | Unattended Linux host | `join`, machine | Leave the guided origin blank and supply the server invitation when prompted. The installer reads the coordinator origin from the invitation. |
 | Site gateway | `join`, machine with `gateway_site` | Request an invitation bound to the assigned site. Select that number on the host with its local `172.16.N.254/24` interface. |
+| Peer on a central host | `join --companion` after `central` | Use a separate join recipe and enrollment. The local agent and coordinator each have their own release receipt. |
 
 The overlay is independent of site LANs. Site numbers 0 and 1 are reserved
 for the central locations. A branch receives a number from 2 through 254,
@@ -73,11 +80,19 @@ updates over the intended route before enabling DHCP.
    pinned source and uses ZeroSSL ACME with your email, EAB ID and HMAC.
    Existing-proxy mode leaves the public listener with its current owner.
    Check HTTP, HTTPS, gRPC forwarding and DNS reachability before pairing.
-4. Reserve the central LAN address before enabling PowerDNS. Plan a stable,
-   directly reachable IPv4 address and UDP port for each agent. Verify
-   that upstream and local firewalls allow the selected traffic. Use separate
-   hosts for the central and endpoint roles. The coordinator does not
-   automatically participate as a data peer.
+4. Reserve the central LAN address before enabling PowerDNS. Assign each
+   agent a stable **local** IPv4 endpoint outside the overlay. The guided
+   default uses the outbound interface address and UDP 51820. Set the
+   address explicitly on a multi-homed host or one without a default route.
+   Permit TCP 443 and UDP 3478 to the coordinator. Direct paths also need
+   the chosen UDP port or ICE's ephemeral UDP traffic between hosts.
+   Check the [ingress and firewall contract](installers/native/FIREWALL.md).
+5. For two central servers, keep one trusted ingress origin. Route both
+   peers to the same active Signal and Relay services. Use the same
+   transport signing identity on the central pair, one fenced PostgreSQL
+   writer and the shared PowerDNS database. A standby needs its own tested
+   ingress and promotion procedure. A central installation alone provides
+   no local WireGuard endpoint.
 
 ## Build and install from source
 
@@ -108,9 +123,12 @@ sudo "$installer" plan --config /root/central.toml --non-interactive --json
 sudo "$installer" render --config /root/central.toml --output /root/central-preview --non-interactive
 ```
 
-Review the plan and private preview. The first live installation builds
-from source and stages binaries under `/netbranch-build/releases` and
-private host data under `/netbranch-build/transactions`. The installer
+Review the plan and protect both TOML and preview as root-only data.
+The installer generates UUIDs, key material, TOML profiles, units and
+service settings from the answers. Provide issued files and credentials
+as received. The first live installation builds from source and stages
+binaries under `/netbranch-build/releases` and private host data under
+`/netbranch-build/transactions` while activation is in progress. The installer
 creates dedicated service accounts and validates the staged runtime
 before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
 System packages supply prerequisites. No prebuilt NetBranch installer
@@ -166,19 +184,83 @@ sudo /usr/local/libexec/netbranch/netbranch-mesh invite-v6 \
   --config /etc/netbranch/central.toml --output /root/site-2.invite --site 2
 ```
 
-On each endpoint repeat the checkout and bootstrap steps, then run the
-following commands in that checkout. A pending human enrollment needs
-approval before the status check can report an active lease.
+## Activate an endpoint
+
+Repeat checkout and bootstrap on the endpoint. A `join` recipe selects
+one of two enrollment paths. Enter the coordinator origin for a workstation
+or provide the issued invitation for a server. Keep the generated
+`/etc/netbranch/agent.toml` and its state directory on this one host.
 
 ```bash
 installer=./installers/native/netbranch-install/netbranch-install
 sudo "$installer" configure-source --role join --config /root/join.toml
 sudo "$installer" plan --config /root/join.toml --non-interactive --json
-sudo "$installer" join --config /root/join.toml --non-interactive
+```
+
+Choose **one** activation command according to the existing installation.
+
+| Host | Command |
+| --- | --- |
+| Ordinary endpoint or gateway | `sudo "$installer" join --config /root/join.toml --non-interactive` |
+| Already commissioned central host | `sudo "$installer" join --companion --config /root/join.toml --non-interactive` |
+
+### Workstation
+
+The installer starts the service. Sign in locally to an unlocked console,
+X11 or Wayland session. As that user, run the following commands in order.
+Finish the approval before checking status.
+
+```bash
+netbranch doctor
+netbranch up
+netbranch status
+netbranch status --json
+ip -4 route show dev netbranch6
+```
+
+A graphical session can open the review page through `xdg-open`. A console
+prints the address. Verify the device name and displayed code before
+accepting. The tab may close after approval. No browser heartbeat or
+personal TOML is needed. The daemon checks the caller's Unix credentials
+and logind session and retains ownership of the device keys.
+
+Locking, suspending, switching away or ending the session withdraws access.
+Run `netbranch up` when the session is active again. A different login
+needs its own approval. `netbranch down` disconnects locally.
+`netbranch logout` retires the registration and starts grant revocation.
+SSH sessions cannot control the foreground enrollment. The attended
+firewall restricts locally initiated overlay traffic to the active UID.
+Use a machine role for inbound application services.
+
+### Server or gateway
+
+The service uses its private invitation on first enrollment. A durable
+receipt lets that machine reconnect after the unused-invitation lifetime
+of 24 hours. For a gateway, verify the remote LAN from another approved
+host and check the return path to a real service.
+
+```bash
 sudo /usr/local/libexec/netbranch/netbranch-mesh-agent \
   -action status-v6 -config /etc/netbranch/agent.toml
 ip -4 route show dev netbranch6
+sudo nft list table ip netbranch_lease
 ```
+
+### Check the active map
+
+| Check | Expected result |
+| --- | --- |
+| Address and routes | Each allowed peer has a /32. An authorized gateway adds a site /24. The agent leaves Internet default routes alone. |
+| Peer DNS | A label such as `build` becomes `build.nb.connect.example.org` with the example coordinator. A local resolver on `100.127.255.254` answers for authorized peers and the current device. |
+| Site DNS | PowerDNS holds numbered service records such as `2.postgresql.wave.lan`. Unbound, Kea and the WAVE workstation kit handle their own site configuration. |
+| Path | In the agent journal, `path=direct`, `path=ice4` or `path=relay` identifies observed WireGuard receive activity. Verify traffic in both directions. |
+| Withdrawal | Removed peers lose their routes and peer DNS entries. A brief management outage cannot extend an existing lease. Denial or expiry closes the affected path. |
+
+With systemd-resolved the agent requests a route-only DNS suffix. Hosts
+using another resolver need an equivalent local rule. Follow the
+[transport procedure](client/internal/meshagent/v6/TRANSPORT.md) for
+resolver setup and packet-path diagnostics. A peer label alone grants
+no service authorization.
 
 ## Operate and recover
 
@@ -187,11 +269,16 @@ ip -4 route show dev netbranch6
   The agent withdraws stale network state on loss of authorization.
 - **Recover an interrupted installation.** Run `source-status --json` and
   inspect the affected systemd unit and its journal. Preserve the receipt,
-  enrollment files, staged release and service state before retrying.
+  enrollment files, staged release and service state. For an interrupted
+  activation, use `resume-install --config` with the same approved recipe.
+  Add `--companion` when operating on the local agent of a central host.
 - **Change binaries.** Stage a reviewed checkout for the same role and
   use the [upgrade and rollback procedure](installers/README.md#6-replace-or-roll-back-source-built-binaries).
   Protect the previous release and manifest. Binary rollback leaves
   database changes, runtime configuration and device identity in place.
+  Migrate and update the coordinator before deploying transport-aware
+  agents. Retire a legacy unscoped human enrollment before starting the
+  foreground-session service. See the [agent migration steps](client/internal/meshagent/v6/README.md#upgrade-order).
 - **Recover a writer.** Quiesce writers, verify replica replay, fence the
   old primary and promote the chosen standby. Confirm the writer endpoint
   and certificate identity, then check Management readiness, authoritative

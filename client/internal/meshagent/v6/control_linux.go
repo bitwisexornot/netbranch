@@ -95,7 +95,13 @@ func activeStatus(c config, out io.Writer) error {
 	if r.Coordinator != c.Origin || r.Role != "human" {
 		return errConfig
 	}
-	return show(r, out)
+	if err := show(r, out); err != nil {
+		return err
+	}
+	if r.State != "active" {
+		return errDevice
+	}
+	return nil
 }
 func show(r localStatus, out io.Writer) error {
 	switch r.State {

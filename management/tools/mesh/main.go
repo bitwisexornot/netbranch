@@ -1,4 +1,4 @@
-// main.go|management/tools/mesh/main.go|rev 5.0.1
+// main.go|management/tools/mesh/main.go|rev 6.0.0
 
 // Command netbranch-mesh installs and serves one current-contract coordinator.
 package main
@@ -59,7 +59,7 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Fprintln(os.Stdout, "netbranch-mesh 5.0.0")
+		fmt.Fprintln(os.Stdout, "netbranch-mesh 6.0.0")
 		return nil
 	}
 	if len(args) == 1 && args[0] == "id" {

@@ -95,6 +95,7 @@ func (d *device) decode(req wire.Request, packet *envelope.EncryptedMessage) (wi
 }
 
 var pending = errors.New("approval pending")
+var errMapExpired = errors.New("map expired during coordinator interruption")
 
 func remoteError(err error) error {
 	switch status.Code(err) {
@@ -352,7 +353,20 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 		} else {
 			var s *state
 			if s, err = c.load(true); err == nil {
-				err = c.run(running, s, action, out)
+				for {
+					err = c.run(running, s, action, out)
+					if !errors.Is(err, errMapExpired) {
+						break
+					}
+					// Preserve the negative private DNS route while disconnected.
+					// The expired interface is already gone. A fresh Login and
+					// Sync are both necessary to restore any machine traffic.
+					fmt.Fprintln(out, err)
+					if !wait(running, time.Duration(5+rand.IntN(6))*time.Second) {
+						err = nil
+						break
+					}
+				}
 			}
 		}
 		if err == nil && ctx.Err() == nil && running.Err() != nil {
@@ -453,7 +467,7 @@ func (c config) run(parent context.Context, s *state, action string, out io.Writ
 		return nil
 	}
 	if d.paths.expired() {
-		return errors.New("map expired during coordinator interruption")
+		return errMapExpired
 	}
 	return err
 }

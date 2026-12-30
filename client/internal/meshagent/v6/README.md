@@ -203,7 +203,9 @@ An application error removes the interface and reports failure. Loss of
 the management stream triggers a new challenge and jittered backoff.
 A disconnected device may use only its current permissions until the
 original absolute or elapsed cutoff, whichever occurs first. A denial or
-expired lease withdraws the path. The dedicated
+expired lease withdraws the path. A machine keeps private peer names
+unavailable locally during the outage and automatically requests a fresh
+login and map when the coordinator returns. The dedicated
 IPv4 nftables table accepts current peer addresses only until the map
 expires. Transit is denied unless an explicit gateway grant and the
 local site setting match. A systemd post-stop cleanup can delete the interface after a crash.
