@@ -18,44 +18,24 @@ engineering	.goreleaser_ui_darwin.yaml
 engineering	.goreleaser_ui_gtk3.yaml
 engineering	.goreleaser_ui_linux_arm64.yaml
 engineering	LICENSES/REUSE.toml
+client assets	client/android/app-integration/v6/build.gradle.kts
+client assets	client/android/app-integration/v6/settings.gradle.kts
 client assets	client/android/app-integration/v6/src/main/AndroidManifest.xml
-client assets	client/cmd/service.go
-client assets	client/iface/freebsd/link.go
-client assets	client/iface/netstack/env.go
-client assets	client/internal/dns/service.go
-client assets	client/internal/ipcauth/target.go
-client assets	client/internal/lazyconn/env.go
+client assets	client/installer.nsis
 test or lab	client/internal/meshagent/testdata/site/dummy.conf
-client assets	client/internal/metrics/env.go
 client assets	client/internal/metrics/infra/grafana/provisioning/dashboards/dashboard.yml
 client assets	client/internal/metrics/infra/grafana/provisioning/dashboards/json/netbranch-influxdb-metrics.json
 client assets	client/internal/metrics/infra/grafana/provisioning/dashboards/json/netbranch-sync-phases.json
 client assets	client/internal/metrics/infra/grafana/provisioning/datasources/influxdb.yml
-client assets	client/internal/peer/env.go
-client assets	client/internal/peer/guard/env.go
-client assets	client/internal/peer/ice/config.go
-client assets	client/internal/peer/ice/env.go
-client assets	client/internal/portforward/env.go
-client assets	client/internal/pqkem/env.go
-client assets	client/internal/profilemanager/config.go
-client assets	client/internal/profilemanager/prefs.go
-client assets	client/internal/profilemanager/service.go
-client assets	client/internal/routemanager/client/env.go
-client assets	client/internal/routemanager/common/params.go
-client assets	client/internal/sleep/service.go
-client assets	client/internal/updater/installer/policy.go
+engineering	client/internal/metrics/infra/ingest/go.mod
+engineering	client/internal/metrics/infra/ingest/go.sum
 client assets	client/internal/updater/reposign/certs/root-pub.pem
 client assets	client/internal/updater/reposign/certsdev/root-pub.pem
-client assets	client/internal/updater/reposign/key.go
-client assets	client/link/config.go
-client assets	client/link/link.go
 client assets	client/manifest.xml
-client assets	client/mdm/policy.go
-client assets	client/net/env.go
-client assets	client/server/network.go
+client assets	client/netbranch.wxs
+client assets	client/resources.rc
 test or lab	client/testdata/management.json
 client assets	client/ui/Taskfile.yml
-client assets	client/ui/authsession/service.go
 client assets	client/ui/build/Taskfile.yml
 client assets	client/ui/build/appicon.icon/icon.json
 client assets	client/ui/build/config.yml
@@ -63,7 +43,6 @@ client assets	client/ui/build/darwin/Info.dev.plist
 client assets	client/ui/build/darwin/Info.plist
 client assets	client/ui/build/darwin/Taskfile.yml
 client assets	client/ui/build/linux/Taskfile.yml
-client assets	client/ui/build/linux/desktop
 client assets	client/ui/build/linux/netbranch-ui.desktop
 client assets	client/ui/build/linux/netbranch.desktop
 client assets	client/ui/build/linux/nfpm/nfpm.yaml
@@ -72,7 +51,10 @@ client assets	client/ui/build/windows/Taskfile.yml
 client assets	client/ui/build/windows/info.json
 client assets	client/ui/build/windows/msix/app_manifest.xml
 client assets	client/ui/build/windows/msix/template.xml
-client assets	client/ui/desktop/desktop.go
+client assets	client/ui/build/windows/nsis/project.nsi
+client assets	client/ui/build/windows/nsis/wails_tools.nsh
+client assets	client/ui/build/windows/wails.exe.manifest
+engineering	client/ui/frontend/.prettierrc
 client assets	client/ui/frontend/eslint.config.js
 client assets	client/ui/frontend/package.json
 client assets	client/ui/frontend/pnpm-lock.yaml
@@ -96,10 +78,14 @@ client assets	client/ui/i18n/locales/ru/common.json
 client assets	client/ui/i18n/locales/uk/common.json
 client assets	client/ui/i18n/locales/zh-CN/common.json
 client assets	client/ui/i18n/locales/zh-HK/common.json
-client assets	client/ui/services/network.go
-client assets	client/wasm/internal/netutil/network.go
+client assets	client/ui/netbranch-ui.rb.tmpl
 engineering	crowdin.yml
-component or integration	examples/client/policy/io.netbranch.client.plist
+endpoint policy	examples/client/policy/io.netbranch.client.plist
+endpoint policy	examples/client/policy/netbranch-macos.mobileconfig
+endpoint policy	examples/client/policy/netbranch-policy.reg
+endpoint policy	examples/client/policy/netbranch-policy.reg.ps1
+endpoint policy	examples/client/policy/netbranch.adml
+endpoint policy	examples/client/policy/netbranch.admx
 component or integration	examples/composition/config.yaml.example
 synthetic enrollment	examples/installers/build.invite
 host recipe	examples/installers/central.toml
@@ -213,6 +199,8 @@ external integration	examples/proxy/management-resource.example.json
 external integration	examples/proxy/proxy-resource.example.json
 external integration	examples/proxy/resource-client.example.json
 test or lab	examples/tests/artifacts.example.json
+engineering	go.mod
+engineering	go.sum
 package or legacy	installers/native/mesh/agent.service.in
 package or legacy	installers/native/mesh/netbranch-mesh.service
 package or legacy	installers/native/mesh/netbranch-readers.service
@@ -221,9 +209,9 @@ package or legacy	installers/native/mesh/role.service.in
 package or legacy	installers/native/mesh/roles.json
 package or legacy	installers/native/mesh/sysusers.conf
 package or legacy	installers/native/mesh/tmpfiles.conf
+package or legacy	installers/native/mesh/unbound.apparmor
 installer input	installers/native/sources.lock.json
 package or legacy	installers/packaging/netbranch.sysconfig
-package or legacy	installers/packaging/systemd/env
 package or legacy	installers/packaging/systemd/netbranch-management.service
 package or legacy	installers/packaging/systemd/netbranch-signal.service
 package or legacy	installers/packaging/systemd/netbranch@.service
@@ -380,29 +368,13 @@ test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases
 test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-legacy-disabled/case.json
 test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-legacy-disabled/golden/peer-srv.json
 test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-legacy-disabled/nmdata.json
-component or integration	management/internals/integrations/config/config.go
-component or integration	management/internals/modules/agentnetwork/types/policy.go
 component or integration	management/internals/modules/mcpapi/catalog-review.json
-component or integration	management/internals/modules/reverseproxy/service/service.go
-component or integration	management/internals/network_map_db/pgsql/network.go
-component or integration	management/internals/network_map_db/pgsql/policy.go
-component or integration	management/internals/network_map_db/pgsql/service.go
-component or integration	management/internals/network_map_db/sqlite/network.go
-component or integration	management/internals/network_map_db/sqlite/policy.go
-component or integration	management/internals/network_map_db/sqlite/service.go
-component or integration	management/internals/server/config/config.go
-component or integration	management/server/auth/test_data/jwks.json
-component or integration	management/server/mesh/config.go
+test or lab	management/server/auth/test_data/jwks.json
+test or lab	management/server/auth/test_data/sample_key
+test or lab	management/server/auth/test_data/sample_key.pub
 component or integration	management/server/mesh/v6/openapi.json
-component or integration	management/server/networks/types/network.go
-component or integration	management/server/policy.go
-component or integration	management/server/posture/network.go
-component or integration	management/server/resourcegate/policy.go
 test or lab	management/server/testdata/management.json
-component or integration	management/server/types/network.go
-component or integration	management/server/types/policy.go
 component or integration	management/server/workload/openapi.yaml
-component or integration	management/server/workload/policy.go
 component or integration	management/tools/mcp-observer/netbranch-mcp-certs.service
 component or integration	management/tools/mcp-observer/netbranch-mcp-certs.socket
 component or integration	management/tools/mcp-observer/netbranch-mcp-signal.service
@@ -463,21 +435,17 @@ retired	retired/qualification/native/observed-07.json
 retired	retired/qualification/native/surfaces-06-resolver.json
 retired	retired/qualification/native/surfaces-06.json
 retired	retired/qualification/native/transport-06.json
-component or integration	services/composition/combined/cmd/config.go
 test or lab	services/edge/proxy/internal/llm/fixtures/anthropic_messages.json
 test or lab	services/edge/proxy/internal/llm/fixtures/openai_chat_completion.json
 test or lab	services/edge/proxy/internal/llm/fixtures/openai_responses.json
+component or integration	services/edge/proxy/web/dist/robots.txt
 component or integration	services/edge/proxy/web/eslint.config.js
 component or integration	services/edge/proxy/web/package-lock.json
 component or integration	services/edge/proxy/web/package.json
+component or integration	services/edge/proxy/web/public/robots.txt
 component or integration	services/edge/proxy/web/tsconfig.json
 component or integration	services/edge/proxy/web/vite.config.ts
-component or integration	services/transport/relay/cmd/env.go
-component or integration	services/transport/signal/cmd/env.go
-engineering	shared/auth/jwt/json.go
-engineering	shared/distributed/config.go
-engineering	shared/management/domain/list.go
-engineering	shared/management/endpoint/policy.go
+engineering	shared/management/client/go.sum
 engineering	shared/management/http/api/cfg.yaml
 engineering	shared/management/http/api/openapi.yml
 engineering	shared/management/http/apiv1alpha1/bundle.yaml
@@ -488,18 +456,18 @@ engineering	shared/management/http/apiv1alpha1/peer/peer.yaml
 engineering	shared/management/http/apiv1alpha1/peer/peers.yaml
 engineering	shared/management/http/apiv1alpha1/user/user_components.yaml
 engineering	shared/management/http/apiv1alpha1/user/user_paths.yaml
-engineering	shared/management/networkmap/nmdata/network.go
-engineering	shared/management/networkmap/nmdata/policy.go
-engineering	shared/management/networkmap/nmdata/service.go
-engineering	shared/management/types/network.go
-engineering	shared/relay/healthcheck/env.go
+engineering	shared/management/proto/go.sum
+engineering	shared/relay/auth/go.sum
+engineering	shared/relay/client/go.sum
+engineering	shared/signal/client/go.sum
+engineering	shared/signal/proto/go.sum
 engineering	sonar-project.properties
-test or lab	tests/e2e/harness/config.go
 test or lab	tests/integration/management/network_map_db/network_map_data_golden.json
 test or lab	tests/integration/native/contract-pins-07.json
 test or lab	tests/integration/native/contract.json
 test or lab	tests/integration/native/inputs.json
 test or lab	tests/labs/guest/revision.fixture.json
 test or lab	tests/labs/qemu/ha-layout.plan.json
+engineering	tools/pki/nb-cert/debian-amd64.lock
 component or integration	tools/pki/nb-cert/nb-cert-portal.service
 engineering	versioninfo.json

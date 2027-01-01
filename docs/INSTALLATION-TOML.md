@@ -1,4 +1,4 @@
-<!-- INSTALLATION-TOML.md|docs/INSTALLATION-TOML.md|rev 1.0.0 -->
+<!-- INSTALLATION-TOML.md|docs/INSTALLATION-TOML.md|rev 1.0.1 -->
 
 # NetBranch installation from one host TOML
 
@@ -129,3 +129,21 @@ The checkout lists [configuration candidates](installation/configuration-files.t
 Identical expansion is safe. For a changed input, wrong permissions or an unrelated generated file, stop and compare against the approved generation. Preserve the current master, active credentials, generated directory, receipt and handoff. Prepare a new private directory for a changed generation. A fresh directory does not authorize overwriting existing trust or gateway files. Use the owning service's rotation procedure. A failed native deployment has its own recovery contract in [SETUP_RUNBOOK.md](../SETUP_RUNBOOK.md). Legacy 5.x profiles require the separate migration plan.
 
 To propose a newly allocated UUID, run `./setup uuidv8`, `./setup uuidv8 --count 3` or `./setup uuidv8 --toml organization_id`. These commands write stdout. NetBranch 6.x derives its runtime identity from registration and installer state. Do not add arbitrary UUID fields to the master, regenerate an enrolled identity or replace an invitation with this output.
+
+
+## Configuration survey and installation boundaries
+
+The source index is a catalog of candidates checked into Git. The installer also generates host-specific files that do not exist in the checkout. Treat the two lists separately. Use `python3 -IB tools/configuration_inventory.py` to refresh the index after staging new inputs in Git. Use `--check` in review. Neither action opens the host master or scans a live configuration directory. A path entry describes its purpose. It does not mean that all optional software should be installed together.
+
+The [render matrix](installation/configuration-render.tsv) starts from the native file-matrix test's expected path sets and annotates the intended installed access policy. It includes conditional alternatives. The seed SQL is a transaction input, never a background service. Check the active receipt and owner-specific status commands after deployment.
+
+| Family | Additional generated files and responsibilities |
+|---|---|
+| Source release | `/netbranch-build/releases/<id>/rootfs` and `metadata/manifest.json` hold the reviewed release. Deployment uses `/netbranch-build/transactions/<id>/rootfs` and validates installed files before recording a receipt. A database owner profile is temporary and stays outside the service configuration. |
+| Central and companion | Keep the source receipt at `/var/lib/netbranch/install/receipt.json`. A local agent uses `agent/receipt.json` beneath that directory. Preserve the commissioning, transition and previous records where applicable. Never copy a Central secret directory to a workstation. |
+| DNS | In addition to the render targets, the package helper uses the verified publisher key, matching PowerDNS packages and their own database schema. Keep request.json, lan.toml, tsig.key, hosts.json and hosts.tsv together in the approved private handoff. The enrollment and DNS transactions require the actual writer. |
+| Firewall and gateway | The Central firewall writes `/run/netbranch-firewall/active.json`. The separate entry gateway generates `/etc/nb-auth/Caddyfile`, `/etc/systemd/system/nb-auth.service` and `/etc/unbound/unbound.conf.d/nb-auth.conf`. Public entry uses the temporary `/run/systemd/system/nb-auth-public.service`, a separate Caddyfile and 0600 snapshot in `/run/nb-auth-entry`. Public open and close are explicit operations. |
+| Other platforms | Managed client policies under `examples/client/policy` belong to the applicable desktop management system. Platform installers, AppArmor packaging, third-party ingress, independent PKI and observability examples have their own deployment owners. Review them only when selected. |
+| Historical and support files | Eight legacy role templates, the migration inventory and retired installers retain separate procedures. Build and UI resources, tests, dashboard samples and synthetic invitations are classified for review and excluded from universal installation. |
+
+See [Central sites](installation/central-sites.md), [managed ingress](installation/managed-https.md) and [generated examples](../examples/installers/generated/README.md) for the related handoffs.

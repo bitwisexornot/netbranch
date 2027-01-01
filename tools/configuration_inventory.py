@@ -1,4 +1,4 @@
-# configuration_inventory.py|tools/configuration_inventory.py|rev 1.0.0
+# configuration_inventory.py|tools/configuration_inventory.py|rev 1.1.0
 """Refresh the tracked configuration index without consulting live host files."""
 import argparse
 from collections import Counter
@@ -10,19 +10,23 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs/installation"
 PATTERN = re.compile(
-    r"(?:^|\.)(?:toml|cfg|ini|conf|cnf|config|env|jsonc?|ya?ml|xml|properties|plist|"
+    r"\.(?:toml|cfg|ini|conf|cnf|config|env|jsonc?|ya?ml|xml|properties|plist|"
     r"service|timer|socket|path|mount|target|network|netdev|link|rules|policy|nft|caddyfile|"
     r"desktop|list|sources|invite|key|pem|crt|pgpass|sysconfig|hba|dconf|params|prefs|"
+    r"preset|apparmor|mobileconfig|reg|adml|admx|manifest|rc|nsi|nsis|nsh|wxs|kts|prettierrc|"
     r"logrotate|editorconfig|gitattributes|gitmodules)(?:\.[^.]+)*$", re.I)
 
 
 
 def extra(path):
-    return path.startswith("examples/installers/generated/") and not path.endswith(".md")
+    return (path.startswith("examples/installers/generated/") and not path.endswith(".md")
+            or path.endswith(("netbranch-ui.rb.tmpl", "test_data/sample_key", "test_data/sample_key.pub")))
 
 
 def classify(path):
     p = Path(path)
+    if path.startswith("examples/client/policy/"):
+        return "endpoint policy"
     if path.startswith("examples/installers/generated/"):
         return "rendered example"
     if path.startswith("examples/installers/"):
@@ -51,7 +55,7 @@ def additional():
     # Import only the static path sets. The unittest entry point remains inactive.
     constants = runpy.run_path(str(ROOT / "tests/installers/file_matrix_test.py"))
     groups = ("CENTRAL", "FIREWALL", "DNS", "HTTPS", "AGENT")
-    rows = ["selection\tdestination\towner\tgroup\tmode"]
+    rows = ["selection\tdestination\towner\tgroup\tmode\tstage"]
     def add(kind, name):
         user, group, mode = "root", "root", "0644"
         if name.startswith("etc/netbranch/secrets/mesh/"):
@@ -71,7 +75,14 @@ def additional():
             group, mode = "pdns", "0640"
         elif name == "usr/local/bin/netbranch":
             mode = "0755"
-        rows.append("\t".join((kind, "/" + name, user, group, mode)))
+        stage = "native deployment"
+        if name.endswith("zones.sql"):
+            stage = "seed transaction only"
+        elif kind == "dns" and "95-netbranch" not in name:
+            stage = "PowerDNS provisioning"
+        elif kind == "https" and "95-netbranch" not in name:
+            stage = "Caddy provisioning"
+        rows.append("\t".join((kind, "/" + name, user, group, mode, stage)))
     for name in groups:
         for path in sorted(constants[name]):
             add(name.lower(), path)
@@ -86,7 +97,8 @@ def paths():
     for name in sorted(set(raw.decode().split("\0")) - {""}):
         if name.startswith("docs/installation/configuration-"):
             continue
-        if PATTERN.search(Path(name).name) or extra(name):
+        if (PATTERN.search(Path(name).name) or extra(name) or
+                Path(name).name in {"go.mod", "go.sum", "robots.txt", "debian-amd64.lock", "Caddyfile"}):
             if any(c in name for c in "\t\r\n"):
                 raise ValueError("Invalid path for TSV")
             yield name
@@ -98,8 +110,10 @@ def disposition(name):
         return "dependency"
     if parts[0] == "retired":
         return "retired"
-    if {"test", "tests", "testdata", "fixtures", "golden", "testing", "labs", "benchmarks"} & set(parts):
+    if {"test", "tests", "testdata", "test_data", "fixtures", "golden", "testing", "labs", "benchmarks"} & set(parts):
         return "test or lab"
+    if Path(name).name in {"go.mod", "go.sum", "debian-amd64.lock", ".prettierrc"}:
+        return "engineering"
     if name.startswith((".github/", ".git", ".go", ".editorconfig", ".coderabbit", "LICENSES/")):
         return "engineering"
     return classify(name)
