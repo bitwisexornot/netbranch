@@ -1,4 +1,4 @@
-# master.py|installers/native/master.py|rev 1.1.0
+# master.py|installers/native/master.py|rev 1.2.0
 """Project one host's private TOML onto the existing NetBranch v6 installer contracts."""
 import argparse
 import base64
@@ -148,7 +148,7 @@ def recipe(master, kind, generated, outputs):
 
 def site_request(site, cfg, generated, outputs):
     check(cfg['dns_enabled'], 'Site reservations require central DNS')
-    data = dict(table(site, 'site', {'label', 'interface', 'output', 'requested_site', 'expected_hosts'}))
+    data = dict(table(site, 'site', {'label', 'interface', 'output', 'requested_site', 'expected_hosts', 'hosts'}))
     check(data.get('label') and data.get('interface'), 'Provide site.label and site.interface')
     number = data.pop('requested_site', None)
     dns.check_requested_site(number, cfg['dns_site_count'])
@@ -159,7 +159,8 @@ def site_request(site, cfg, generated, outputs):
         for name, last in dns.INFRA.items():
             hosts.setdefault(name, f'172.16.{number}.{last}')
     path = generated / 'site-request.toml'
-    body, folder, _ = dns.request_body(path, data, number, hosts)
+    extra = data.pop('hosts', None)
+    body, folder, _ = dns.request_body(path, data, number, hosts, extra)
     parents(folder, allow_missing=True)
     check(folder not in generated.parents, 'Keep the handoff separate from the master')
     outputs[path] = (body.encode(), 0o600)

@@ -1,4 +1,4 @@
-# master_test.py|tests/installers/master_test.py|rev 1.1.0
+# master_test.py|tests/installers/master_test.py|rev 1.2.0
 """Run as root on a disposable Ubuntu guest. No activation or network required."""
 import hashlib
 import os
@@ -108,18 +108,51 @@ class Master(unittest.TestCase):
             self.assertNotIn('pg_password', runtime)
 
     def test_verify_after_reservation_request_rewrite(self):
-        self.write(CENTRAL + SITE)
+        self.addCleanup(os.umask, os.umask(0o077))
+        self.write(CENTRAL + SITE + '[site.hosts]\narchive=204\n')
         self.run_setup()
-        args = SimpleNamespace(action='reserve', request=self.out / 'site-request.toml',
-                               config=self.out / 'central.toml', non_interactive=True,
-                               label=None, interface=None, output=None, hosts=None, tsig=None)
-        master.dns.request_options(args)
+
+        def options(action):
+            args = SimpleNamespace(action=action, request=self.out / 'site-request.toml',
+                                   config=self.out / 'central.toml', non_interactive=True,
+                                   label=None, interface=None, output=None, hosts=None, tsig=None)
+            master.dns.request_options(args)
+            return args
+
+        args = options('reserve')
         self.assertEqual(args.output, self.out / 'cedar')
-        args.output.mkdir(mode=0o700)
-        (args.output / 'request.json').write_text('{}')
+        with patch.object(master.dns, 'psql', return_value='42') as writer:
+            for _ in range(2):
+                master.dns.reserve({'dns_site_count': 255}, self.root, args.output, args.label,
+                                   args.interface, args.requested_site, args.expected_hosts, args.extra_hosts)
+            with self.assertRaises(ValueError):
+                master.dns.reserve({'dns_site_count': 255}, self.root, args.output, args.label,
+                                   args.interface, args.requested_site, args.expected_hosts, dict(archive=205))
+            self.assertEqual(writer.call_count, 2)
+        lan = tomllib.loads((args.output / 'lan.toml').read_text())
+        self.assertEqual(lan['hosts'], dict(archive=204))
+        self.assertEqual(lan['tsig_file'], str(args.output / 'tsig.key'))
+        original = (args.output / 'tsig.key').read_bytes()
         self.run_setup('verify-master')
         self.run_setup()
-        self.assertEqual((args.output / 'request.json').read_text(), '{}')
+        self.assertEqual((args.output / 'tsig.key').read_bytes(), original)
+        expected = options('enroll').expected_hosts
+        self.assertEqual(expected['archive'], '172.16.42.204')
+        self.assertEqual(expected['files'], '172.16.42.202')
+        with self.assertRaises(ValueError):
+            master.dns.check_expected_hosts(dict(hosts=args.expected_hosts), expected)
+
+    def test_static_slot_validation_and_first_free(self):
+        for invalid in ('archive = true', 'archive = "204"', 'archive = 100', 'archive = 252',
+                        'archive = 202', 'archive = 204\ndata = 204', 'files = 204',
+                        'gateway = 204', 'unbound = 204', 'lease-new = 204'):
+            with self.assertRaises(ValueError):
+                master.project(tomllib.loads(CENTRAL + SITE + '[site.hosts]\n' + invalid), self.out)
+        self.write(CENTRAL + SITE.split('requested_site')[0] + '[site.hosts]\narchive=204\n')
+        self.run_setup()
+        request = self.settings('site-request.toml')
+        self.assertNotIn('requested_site', request)
+        self.assertEqual(request['hosts'], dict(archive=204))
 
     def test_verify_requires_all_files_and_never_repairs(self):
         self.write(CENTRAL)

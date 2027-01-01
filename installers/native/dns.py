@@ -1,4 +1,4 @@
-# dns.py|installers/native/dns.py|rev 4.2.0
+# dns.py|installers/native/dns.py|rev 4.3.0
 """Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
 import argparse
 import base64
@@ -237,7 +237,14 @@ COMMIT;
 """
 
 
-def request_identity(label, interface, requested_site, expected_hosts=None):
+def static_addresses(site, hosts):
+    """Project the integer octets understood by a WAVE reservation into enrollment addresses."""
+    check(type(hosts) is dict and all(type(n) is int and (2 <= n <= 99 or 200 <= n <= 251)
+                                      for n in hosts.values()), 'use static integer octets 2–99 or 200–251')
+    return {name: f'172.16.{site}.{n}' for name, n in hosts.items()}
+
+
+def request_identity(label, interface, requested_site, expected_hosts=None, extra_hosts=None):
     identity = dict(label=label, interface=interface)
     if requested_site is not None:
         identity['requested_site'] = requested_site
@@ -245,6 +252,15 @@ def request_identity(label, interface, requested_site, expected_hosts=None):
         check(requested_site is not None, 'expected_hosts requires requested_site')
         host_rows(dict(site=requested_site, hosts=expected_hosts), 255)
         identity['expected_hosts'] = expected_hosts
+    if extra_hosts is not None:
+        # A free allocation has no site number yet. Static slot and label rules
+        # are identical on all branch LANs. The allocator supplies the actual number.
+        number = requested_site if requested_site is not None else 2
+        extra = static_addresses(number, extra_hosts)
+        fixed = expected_hosts or {name: f'172.16.{number}.{end}' for name, end in INFRA.items()}
+        check(not extra.keys() & fixed.keys(), 'duplicate static host label')
+        host_rows(dict(site=number, hosts={**fixed, **extra}), 255)
+        identity['hosts'] = extra_hosts
     return identity
 
 
@@ -255,7 +271,7 @@ def check_expected_hosts(doc, expected):
               'required static addresses missing or changed, review the branch inventory')
 
 
-def reserve(c, tmp, output, label, interface, requested_site=None, expected_hosts=None):
+def reserve(c, tmp, output, label, interface, requested_site=None, expected_hosts=None, extra_hosts=None):
     check_requested_site(requested_site, c['dns_site_count'])
     check(isinstance(interface, str) and re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface)
           and interface not in ('lo', 'all', 'default'), 'supply a dedicated IPv4 site interface')
@@ -264,7 +280,8 @@ def reserve(c, tmp, output, label, interface, requested_site=None, expected_host
     output.mkdir(mode=0o700, exist_ok=True)
     check(output.stat().st_uid == 0 and output.stat().st_mode & 0o777 == 0o700, 'use root:root mode 0700')
     request = output / 'request.json'
-    identity = json.dumps(request_identity(label, interface, requested_site, expected_hosts), sort_keys=True) + '\n'
+    bound = request_identity(label, interface, requested_site, expected_hosts, extra_hosts)
+    identity = json.dumps(bound, sort_keys=True) + '\n'
     if not request.exists():
         check(not list(output.iterdir()), 'choose a new reservation directory')
         with request.open('x') as f:
@@ -294,6 +311,8 @@ tsig_file = "{path}"
 # Extra static labels can be added in a local copy for the gateway.
 [hosts]
 """
+    if extra_hosts:
+        text += ''.join(f'{name} = {octet}\n' for name, octet in sorted(extra_hosts.items()))
     lan = output / 'lan.toml'
     if not lan.exists():
         with lan.open('x') as f:
@@ -611,12 +630,12 @@ def install(c, tmp):
     run('systemctl', 'is-active', '--quiet', 'pdns.service')
 
 
-def request_body(path, data, requested, expected_hosts):
+def request_body(path, data, requested, expected_hosts, extra_hosts=None):
     """Validate and serialize identically for reservation, enrollment and host expansion."""
     check_requested_site(requested)
     check(all(isinstance(data[k], str) for k in data if k != 'schema'), 'expected text settings')
     label, interface = data['label'], data['interface']
-    identity = request_identity(label, interface, requested, expected_hosts)
+    identity = request_identity(label, interface, requested, expected_hosts, extra_hosts)
     check(re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
     check(re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface) and interface not in ('lo','all','default'),
           'invalid site interface')
@@ -640,6 +659,9 @@ output = "{folder}"
     if expected_hosts is not None:
         body += '\n# Reviewed static addresses required in the gateway response.\n[expected_hosts]\n'
         body += ''.join(f'{name} = "{addr}"\n' for name, addr in sorted(expected_hosts.items()))
+    if extra_hosts is not None:
+        body += '\n# Additional WAVE LAN hosts, propagated to lan.toml and checked on return.\n[hosts]\n'
+        body += ''.join(f'{name} = {octet}\n' for name, octet in sorted(extra_hosts.items()))
     return body, folder, identity
 
 
@@ -659,12 +681,13 @@ def request_options(args):
         check(info.st_uid == 0 and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
               stat.S_IMODE(info.st_mode) == 0o600 and info.st_size <= 65536, 'expected a private root-owned recipe')
         data = tomllib.loads(path.read_text())
-    check(set(data) <= {'schema', 'label', 'interface', 'output', 'requested_site', 'expected_hosts'} and
+    check(set(data) <= {'schema', 'label', 'interface', 'output', 'requested_site', 'expected_hosts', 'hosts'} and
           type(data.get('schema', 1)) == int and data.get('schema', 1) == 1, 'unknown field or schema')
     requested = data.pop('requested_site', None)
     check_requested_site(requested)
     args.requested_site = requested
     args.expected_hosts = data.pop('expected_hosts', None)
+    args.extra_hosts = data.pop('hosts', None)
     missing = [field for field in ('label', 'interface') if not data.get(field)]
     if missing and (args.non_interactive or not sys.stdin.isatty()):
         raise ValueError('missing settings: ' + ', '.join(missing))
@@ -672,7 +695,7 @@ def request_options(args):
         question = 'Unique branch label' if field == 'label' else 'Dedicated IPv4 Ethernet port on the destination'
         data[field] = input(question + ': ').strip()
     label, interface = data['label'], data['interface']
-    body, folder, identity = request_body(path, data, requested, args.expected_hosts)
+    body, folder, identity = request_body(path, data, requested, args.expected_hosts, args.extra_hosts)
     if args.action == 'reserve':
         with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as tmp:
             tmp.write(body)
@@ -688,8 +711,12 @@ def request_options(args):
         check(json.loads((folder / 'request.json').read_text(), object_pairs_hook=unique_object) == identity,
               'handoff does not match this request')
         args.hosts, args.tsig = folder / 'hosts.json', folder / 'tsig.key'
-        expected = tomllib.loads((folder / 'lan.toml').read_text())['site']
+        lan = tomllib.loads((folder / 'lan.toml').read_text())
+        expected = lan['site']
         check(type(expected) is int and requested in (None, expected), 'reserved site differs from request')
+        if args.extra_hosts is not None:
+            check(lan.get('hosts') == args.extra_hosts, 'reserved static inventory changed')
+            args.expected_hosts = {**(args.expected_hosts or {}), **static_addresses(expected, args.extra_hosts)}
         args.expected = expected
 
 
@@ -764,7 +791,7 @@ def main():
             export_hosts(c, tmp, args.site, args.output)
         elif args.action == 'reserve':
             reserve(c, tmp, args.output, args.label, args.interface, getattr(args, 'requested_site', None),
-                    getattr(args, 'expected_hosts', None))
+                    getattr(args, 'expected_hosts', None), getattr(args, 'extra_hosts', None))
         else:
             check(args.hosts and args.tsig, 'provide --hosts and --tsig')
             doc = read_hosts(args.hosts)
