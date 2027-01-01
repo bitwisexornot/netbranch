@@ -1,4 +1,4 @@
-# configuration_inventory.py|tools/configuration_inventory.py|rev 1.1.0
+# configuration_inventory.py|tools/configuration_inventory.py|rev 1.1.1
 """Refresh the tracked configuration index without consulting live host files."""
 import argparse
 from collections import Counter
@@ -106,6 +106,9 @@ def paths():
 
 def disposition(name):
     parts = Path(name).parts
+    # The installer reads this pin directly when selecting the Caddy source.
+    if name == "third_party/caddy/source.toml":
+        return "installer input"
     if "third_party" in parts or "vendor" in parts or "node_modules" in parts:
         return "dependency"
     if parts[0] == "retired":
@@ -122,8 +125,15 @@ def disposition(name):
 def main():
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--check", action="store_true", help="exit nonzero on inventory drift")
+    options.add_argument("--list-dependencies", action="store_true",
+                         help="list dependency candidates on stdout without changing the indexes")
     args = options.parse_args()
     rows = [(disposition(p), p) for p in paths()]
+    if args.list_dependencies:
+        for kind, path in rows:
+            if kind == "dependency":
+                print(path)
+        return
     counts = Counter(label for label, _ in rows)
     print(len(rows), "configuration candidates including dependencies")
     for label, count in sorted(counts.items()):

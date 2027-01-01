@@ -468,6 +468,7 @@ test or lab	tests/integration/native/contract.json
 test or lab	tests/integration/native/inputs.json
 test or lab	tests/labs/guest/revision.fixture.json
 test or lab	tests/labs/qemu/ha-layout.plan.json
+installer input	third_party/caddy/source.toml
 engineering	tools/pki/nb-cert/debian-amd64.lock
 component or integration	tools/pki/nb-cert/nb-cert-portal.service
 engineering	versioninfo.json
