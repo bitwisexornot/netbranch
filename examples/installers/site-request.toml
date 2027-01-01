@@ -1,4 +1,4 @@
-# site-request.toml|examples/installers/site-request.toml|rev 4.1.0
+# site-request.toml|examples/installers/site-request.toml|rev 4.2.0
 # Automatic. Keep integer 1 for the current installer format.
 schema = 1
 
@@ -18,3 +18,10 @@ output = "/root/cedar"
 # postgresql = "172.16.42.252"
 # resolver = "172.16.42.253"
 # gateway = "172.16.42.254"
+
+# Optional. Example archive = 204 assigns this additional host at 172.16.N.204.
+# The reservation carries this integer to WAVE even when N is allocated automatically.
+# Choose a free slot in 2–99 or 200–251 outside the WAVE service inventory.
+# Do not repeat labels or addresses from expected_hosts. Enrollment checks both.
+# [hosts]
+# archive = 204

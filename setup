@@ -1,5 +1,5 @@
 #!/bin/bash
-# setup|setup|rev 1.3.1
+# setup|setup|rev 1.5.0
 set -euo pipefail
 cd -P -- "$(dirname -- "$0")"
 native=installers/native/netbranch-install
@@ -15,6 +15,17 @@ Start here as an ordinary user
   ./setup build              Build the installer, using sudo for APT if needed
   ./setup build --offline    Use installed packages and the pinned header at
                              installers/native/netbranch-install/.build/toml.hpp
+
+Use one host master (see docs/INSTALLATION-TOML.md)
+  sudo ./setup check-master /root/netbranch/install.toml
+  sudo ./setup expand /root/netbranch/install.toml
+  sudo ./setup verify-master /root/netbranch/install.toml
+  sudo ./setup install-master /root/netbranch/install.toml [RELEASE]
+  ./setup uuidv8 [--count N | --toml KEY ...]
+Check validates without writing. Expand places the selected host inputs only.
+Verify-master checks every projected file without writing.
+Install-master repeats expansion and starts installation of the primary role.
+Keep approved identities and enrollment tokens. Generate only newly allocated IDs.
 
 Choose central with an approved WAVE link (WAV1) and a PostgreSQL writer.
 Choose join with the coordinator origin (workstation) or NBI1 invitation (server).
@@ -52,7 +63,8 @@ entry_usage() {
     /usr/bin/cat <<'HELP'
 Optional browser entry on a separate Ubuntu gateway
 Start with SETUP_RUNBOOK.md and examples/installers/private-entry/README.md.
-Copy examples/installers/private-entry/entry.toml to /etc/nb-auth/. Install the
+To place credentials from a host master, see examples/installers/install-entry.toml.
+For manual setup copy private-entry/entry.toml to /etc/nb-auth/. Install the
 reviewed Caddy executable, trusted certificates and keys first. Keep the
 root-owned /etc/nb-auth/entry.toml private (0600). No installer build is needed.
 
@@ -72,6 +84,15 @@ HELP
 
 if (( $# == 0 )) && [[ -t 0 && -t 1 ]]; then set -- guide; fi
 case "${1-}" in
+    check-master|expand|verify-master|install-master)
+        exec /usr/bin/python3 -IB installers/native/master.py "$@" ;;
+    uuidv8)
+        shift
+        if [[ ! -x $native/uuidv8 ]]; then
+            echo 'Run ./setup build as an ordinary user to build the UUIDv8 generator.' >&2
+            exit 1
+        fi
+        exec "./$native/uuidv8" "$@" ;;
     entry)
         shift
         if (( $# == 0 )); then entry_usage >&2; exit 2; fi

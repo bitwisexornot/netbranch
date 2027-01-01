@@ -1,5 +1,7 @@
-<!-- README.md|README.md|rev 6.0.8 -->
+<!-- README.md|README.md|rev 6.0.9 -->
 # NetBranch 6.0.0
+
+**Install from one TOML.** Choose the [Central](examples/installers/install.toml), [agent](examples/installers/install-join.toml) or [gateway](examples/installers/install-entry.toml) master. The [installation TOML runbook](docs/INSTALLATION-TOML.md) covers `check-master`, `expand`, `verify-master` and `install-master`, including the optional companion and branch handoff. Use the [render inventory](docs/installation/configuration-render.tsv) to review destinations and access. `./setup uuidv8` generates new identifiers on demand. Existing enrollment identifiers stay with their issuers.
 
 **Set up Ubuntu 26.04.** From the root of a reviewed checkout, run `./setup` in a terminal as an ordinary user with sudo access. Run `./setup --help` for the inputs even before building. The [setup runbook](SETUP_RUNBOOK.md) explains the TOML settings for each role and how to verify or resume an installation. For a new host, [get the source and start the guide](#build-and-install-from-source).
 

@@ -1,4 +1,4 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.3 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.3.0 -->
 # Central site installation contract
 
 Run the [native source installer](../../installers/native/netbranch-install/README.md)
@@ -12,6 +12,44 @@ before commissioning peers. In [Site Manager](../../management/server/mesh/v6/RE
 The installer stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
 
 The optional [browser shortcuts](../../examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
+
+## Use a host master for the central recipe and site request
+
+The [central master](../../examples/installers/install.toml) shares the
+approved origin, writer, DNS and build inputs. Add `[site]` for one branch.
+When setting `[site.expected_hosts]`, pin `requested_site` first. Specify only
+extra approved host addresses. Expansion fills PostgreSQL, resolver and gateway
+from the requested LAN number and checks the selected DNS site count. The
+gateway still owns its actual inventory and any local MAC reservations.
+
+Use `[site.hosts]` for additional static records that the gateway must
+configure. For example, `archive = 204` installs `archive` at 172.16.N.204
+on the assigned branch. Central copies these integer octets to `[hosts]`
+in the reserved `lan.toml`. They work with requested or first-free numbers.
+Use 2–99 or 200–251 and check the target WAVE checkout's
+`installers/site/hosts.toml` before choosing a free name and slot. WAVE
+checks collisions with its own service inventory during import. For a
+standalone request, use `[hosts]` directly.
+
+Each additional name must start with a lowercase letter, end with a lowercase
+letter or digit and use 2–63 lowercase letters, digits or hyphens. Infrastructure,
+DHCP and lease names are reserved. Keep the names and slots distinct from
+`expected_hosts`, which checks records already managed by the gateway. A
+changed request conflicts with its saved reservation. Enrollment verifies
+the returned address for every extra host before writing DNS metadata.
+
+After the [master installation](../INSTALLATION-TOML.md) and readiness checks,
+reserve the site with the generated files. Return the gateway inventory through
+the established handoff before enrollment.
+
+```bash
+sudo ./setup reserve-site /root/netbranch/generated/central.toml /root/netbranch/generated/site-request.toml
+# After the assigned gateway returns its matching hosts.json
+sudo ./setup enroll-site /root/netbranch/generated/central.toml /root/netbranch/generated/site-request.toml
+```
+
+Do not transfer the central master or `generated/` directory. Send only the
+branch handoff. The flat recipes in the remaining examples remain supported.
 
 ## Addressing
 

@@ -1,5 +1,9 @@
-<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.0.1 -->
+<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.1.0 -->
 # NetBranch setup runbook
+
+## Use a single installation file
+
+For new hosts start with [the installation TOML runbook](docs/INSTALLATION-TOML.md). Choose [Central](examples/installers/install.toml), [join](examples/installers/install-join.toml) or [entry](examples/installers/install-entry.toml) and use a dedicated root-owned 0700 directory. Run `sudo ./setup check-master /root/netbranch/install.toml` before expansion. The flat recipes below remain supported. For a host master, use the appropriate file under `/root/netbranch/generated/` in place of each standalone recipe. The shared coordinator origin and trust paths are supplied once. Check [source categories](docs/installation/configuration-files.tsv) and [render destinations](docs/installation/configuration-render.tsv) before activation.
 
 Use this runbook for the Ubuntu 26.04 amd64 source installer. Start in the root of the reviewed Git checkout. Run `./setup --help` at any time, including before the native installer exists.
 

@@ -1,4 +1,4 @@
-# source.py|installers/native/source.py|rev 6.1.2
+# source.py|installers/native/source.py|rev 6.2.0
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
@@ -228,7 +228,7 @@ def ensure_no_legacy_profiles():
             raise ValueError(LEGACY_NOTICE)
 
 
-def inputs(raw, role, interactive, *, complete=False):
+def inputs(raw, role, interactive, *, complete=False, enrollment=None):
     check(raw.get('contract') != 'netbranch-5.0' and raw.get('schema_version') != 5 and
           raw.get('role') not in (*LEGACY_PROFILES, 'station-csr'), LEGACY_NOTICE)
     check(role in ('central', 'join') and raw.get('role', role) == role, 'expected role central or join')
@@ -273,9 +273,10 @@ def inputs(raw, role, interactive, *, complete=False):
 
     token_name = 'pairing_file' if central else 'invitation_file'
     prefix = 'WAV1' if central else 'NBI1'
-    value = ''
+    # The host master validates the in-memory enrollment before publishing its path.
+    value = enrollment or ''
     path = absolute(cfg[token_name]) if cfg[token_name] else None
-    if path and os.path.lexists(path):
+    if enrollment is None and path and os.path.lexists(path):
         value = read_file(path)
     if interactive and value.removesuffix('\n').endswith('.' + EXAMPLE_SECRET):
         value = ''

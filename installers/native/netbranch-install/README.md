@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.7 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.4.0 -->
 # NetBranch C++20 source installer
 
 Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -47,6 +47,25 @@ In a terminal, run `./setup` from the reviewed repository root as an ordinary us
 An active installation is left intact. An interrupted first install offers `resume` with the original files. Any other unresolved installation state needs inspection before recovery. The guide never selects an upgrade or rollback. Use `sudo ./setup status --companion` to inspect the separate local agent without beginning enrollment.
 
 Without an interactive terminal, bare `./setup` prints help and `./setup guide` refuses to start. Use the [short commands](#short-commands) for automation. The individual commands below are also useful for separate build and deployment hosts.
+
+## One private host master
+
+The [host master workflow](../../../docs/INSTALLATION-TOML.md) uses the
+[Python projector](../master.py) from the root `./setup` script. The native
+executable still consumes a flat v6 recipe. Run `sudo ./setup check-master MASTER`
+for local validation and `sudo ./setup expand MASTER` to publish reviewed inputs.
+Use `sudo ./setup verify-master MASTER` to check all projected files, then
+`sudo ./setup install-master MASTER [RELEASE]` for noninteractive installation.
+Use absolute paths. Successful expansion is sufficient preparation for direct
+native `plan`, `render`, `stage` or `install` on the resulting role recipe.
+The entry gateway follows its dedicated Python installation path.
+
+The build also provides the C17 UUIDv8 generator. Use `./setup uuidv8` for
+one new identifier, `./setup uuidv8 --count 3` for a batch or
+`./setup uuidv8 --toml organization_id` to format a new external field.
+The v6 Management deployment and release IDs keep their native UUIDv4
+contract. Treat invitations, approvals and existing WAVE identifiers as issued.
+The CLI does not enroll an organization or replace any of those credentials.
 
 ## 1. Compile from the checkout
 
@@ -398,6 +417,11 @@ the same inputs for recovery. Never reuse the other authority's key.
 stable label and one dedicated branch interface. A reviewed migration request
 can pin `requested_site` and `[expected_hosts]` to preserve an existing LAN.
 An occupied number stops reservation. A changed static address stops enrollment.
+For extra gateway-managed records, specify `[site.hosts]` in the host master
+or `[hosts]` in the generated-format request. For example, `archive = 204`
+reserves the site's .204 address. WAVE imports the integer octet with the
+LAN reservation. See [address rules](../../../docs/installation/central-sites.md)
+before selecting a label and address.
 
 ```bash
 sudo ./setup reserve-site /root/central.toml /root/cedar.toml
