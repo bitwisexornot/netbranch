@@ -1,7 +1,37 @@
-<!-- README.md|installers/README.md|rev 6.1.4 -->
+<!-- README.md|installers/README.md|rev 6.2.0 -->
 # NetBranch installation
 
 Start with the [setup runbook](../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
+
+## Deploy from a single host master
+
+For a new v6 host, use the [installation TOML runbook](../docs/INSTALLATION-TOML.md).
+Make a root-owned 0600 copy of the [coordinator](../examples/installers/install.toml),
+[endpoint](../examples/installers/install-join.toml) or
+[entry gateway](../examples/installers/install-entry.toml) master in a private
+0700 directory. Provide only that host's credentials. Build the native installer
+as an ordinary user for central and join roles. After completing the master,
+run these commands from the reviewed checkout.
+
+```bash
+sudo ./setup check-master /root/netbranch/install.toml
+sudo ./setup expand /root/netbranch/install.toml
+sudo ./setup verify-master /root/netbranch/install.toml
+# For a coordinator, inspect the native plan before proceeding.
+sudo ./setup plan /root/netbranch/generated/central.toml
+sudo ./setup install-master /root/netbranch/install.toml
+```
+
+For an endpoint plan, use `generated/join.toml`. On a separate entry gateway
+skip the native build and plan. The master validates and places the certificates,
+keys and private entry recipe. Public access stays closed. Install-master repeats
+expansion and activates only the primary role. If using a reviewed release for
+central or join, append its absolute directory. Use the generated recipe with
+existing stage, render and recovery commands. Keep any generated credentials
+together with the master and out of Git. See [input ownership](native/netbranch-install/CONFIGURATION.md).
+
+The interactive guide and individual recipes below remain available. Choose
+one preparation method for an installation. Do not run two first installs.
 
 ## Source installer preview on Ubuntu 26.04 amd64
 

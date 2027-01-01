@@ -1,7 +1,27 @@
-<!-- README.md|examples/installers/README.md|rev 6.2.3 -->
+<!-- README.md|examples/installers/README.md|rev 6.3.0 -->
 # Source installer examples
 
 Start with the [setup runbook](../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
+
+## Start with one host file
+
+Follow the [installation TOML runbook](../../docs/INSTALLATION-TOML.md) and
+choose one template for the new host. Each field includes an example or
+an explanation of the example value. Keep populated files root-only.
+
+| Host | Template | Result |
+| --- | --- | --- |
+| Central A or B | [install.toml](install.toml) | Central configuration plus optional local companion and one site request. Starts with explicit peer isolation. |
+| Workstation, server or site agent | [install-join.toml](install-join.toml) | One join recipe using the coordinator origin, a protected invitation or both. |
+| Separate gateway | [install-entry.toml](install-entry.toml) | Credential placement and the browser entry configuration. The public shortcut stays disabled. |
+
+Run `sudo ./setup check-master /root/netbranch/install.toml` before
+`sudo ./setup expand /root/netbranch/install.toml`. Use
+`sudo ./setup verify-master /root/netbranch/install.toml` to check the resulting
+files and permissions. Keep the generated recipes private. Choose the individual flat inputs below only if preparing
+them separately or using the existing guide.
+
+## Individual recipes
 
 Use this directory with [the source installer](../../installers/README.md).
 These are example origins, identities and inert fixture strings. Generate actual

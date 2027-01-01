@@ -1,4 +1,4 @@
-<!-- README.md|examples/installers/private-entry/README.md|rev 1.0.1 -->
+<!-- README.md|examples/installers/private-entry/README.md|rev 1.1.0 -->
 # Open Site Manager from a browser
 
 See [Site Manager controls and approval](../../../management/server/mesh/v6/README.md#use-site-manager) for the dashboard and device screens. The installer runs in a terminal. The browser handles WAVE sign-in, management, read-only inventory and human enrollment approval. A server holding an approved one-use invitation can join from the CLI. An operator can always start at the registered Site Manager address if the shortcut is absent.
@@ -13,6 +13,28 @@ See [Site Manager controls and approval](../../../management/server/mesh/v6/READ
 Each shortcut sends a fixed HTTP 303 to the registered Site Manager homepage. The browser changes address. The shortcut sets no cookie and accepts only GET and HEAD at the exact root. Requests carrying query strings, callback paths, enrollment paths or credentials through POST are rejected. The address in an enrollment link remains authoritative. Never substitute the shortcut into an invitation, callback, issuer or pairing file.
 
 The public switch controls only the shortcut. It does not publish a private coordinator, change existing access to its registered origin, or modify upstream routing. The client must already resolve and reach **both** registered HTTPS origins. The sign-in page is visible before authentication. WAVE controls inventory and administration.
+
+## Place gateway files automatically
+
+Use the [entry master](../install-entry.toml) on this separate gateway.
+Set the registered origin, addresses, certificate and protected private key
+paths. Supply either the existing reviewed Caddy executable at its final path
+or a protected amd64 executable source and its independently verified SHA-256.
+The [host master workflow](../../../docs/INSTALLATION-TOML.md) checks the
+server keys against the certificate chains, names and trust anchor before copying.
+It leaves account approval, public DNS and listener activation separate.
+
+```bash
+sudo ./setup check-master /root/netbranch/install.toml
+sudo ./setup expand /root/netbranch/install.toml
+sudo ./setup verify-master /root/netbranch/install.toml
+sudo ./setup entry install
+```
+
+Alternatively `sudo ./setup install-master /root/netbranch/install.toml`
+combines expansion and private installation. An existing destination with
+different bytes, ownership or permissions requires review. Use the prerequisites
+below for either method. Skip manual file placement when using this master.
 
 ## Prepare the gateway
 

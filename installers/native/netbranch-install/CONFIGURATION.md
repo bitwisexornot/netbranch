@@ -1,4 +1,4 @@
-<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.2.1 -->
+<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.3.0 -->
 # Installer configuration and artifact inventory
 
 This inventory covers the NetBranch C++20 installer and its shared Python
@@ -15,6 +15,45 @@ recipe with mode 0600, retaining any new enrollment file beside it.
 Select `prepare join` for an endpoint. A complete existing recipe can go
 directly to `sudo ./setup install /root/central.toml` or its endpoint
 equivalent after review. See [short commands](README.md#short-commands).
+
+## Host master inputs and publication
+
+A [host master](../../../docs/INSTALLATION-TOML.md) is an optional preparation
+layer. The [annotated templates](../../../examples/installers/README.md)
+cover all three host types. The master must be a root-owned regular
+single-link TOML below 64 KiB, mode 0400 or 0600, in a root-owned 0700
+directory outside Git and the installed tree. For the table below,
+`generated/` is a sibling of that master. New directories are 0700 for private
+recipes and 0755 for public service paths. Root owns the generated inputs.
+
+| Setting | Generated artifact and consumer | Mode |
+| --- | --- | --- |
+| `schema = 1`, `role`, `coordinator`, `[build]`, `[central]` | `generated/central.toml` for the native coordinator installer. Includes the approved writer settings. The coordinator origin becomes `public_url`. | 0600 |
+| `[join]` or a central host's optional `[companion]` | `generated/join.toml` or `generated/companion.toml`. The companion inherits build inputs and coordinator, without central credentials. Activate it explicitly with `--companion`. | 0600 |
+| `pairing` or `invitation` | Inline WAV1 becomes `generated/wave.link`. Inline NBI1 becomes `generated/build.invite`. Use an existing `pairing_file` or `invitation_file` instead to keep the original path. | 0600 |
+| `[trust]` | Certificate-only PEM inputs named `writer`, `issuer`, `coordinator` become `/etc/netbranch/roots/writer.crt`, `issuer.crt`, `coordinator.crt`. System trust applies to omitted fields. These copies serve Management and PowerDNS, WAVE HTTPS verification, or the agent respectively. | 0644 |
+| `[site]`, `[site.expected_hosts]` | `generated/site-request.toml` for a later reserve/enroll operation. A static map and requested number imply the three infrastructure IPv4 records. No site is allocated during expansion. | 0600 |
+| `[entry.private]` and optional `[entry.public]` | `/etc/nb-auth/entry.toml` for the separate browser gateway. The primary installation starts only the private link. | 0600 |
+| `[entry.files]` | Under `/etc/nb-auth/`, `ca.crt`, `nb-auth.crt` and optional `public.crt`, plus matching `nb-auth.key` and optional `public.key`. | Certificates 0644, keys 0600 |
+| `entry.files.caddy` and `caddy_sha256` | Optional reviewed amd64 executable at `/usr/local/libexec/nb-auth-caddy`. A preinstalled executable is required when omitted. | 0755 when copied |
+
+**Replays and changes.** Check-master inspects the inputs and existing file
+conflicts without publishing. Expand performs the same checks and links complete
+files without overwriting a destination. Verify-master repeats the checks and
+fails if any projected file is missing. It makes no changes. Verification
+covers the projected inputs, excluding the branch handoff contents and later
+runtime files. Matching bytes, modes and ownership allow a retry. A stale role, unused enrollment file or unrelated file in
+`generated/` stops the run. Preserve the original directory and use a new
+private directory for changed plans. Keep the original credentials and receipt
+for an interrupted activation. Existing trust roots and gateway credentials
+need a separately reviewed rotation before replacing live copies. The
+master's preparatory files are outside the binary-upgrade receipt.
+
+**Compatibility.** This workflow requires a fresh master with its own role
+selection. Existing flat recipes keep schema 1, the existing guide and the
+same native commands. No v5 profile is converted in place. In v6 the central
+example selects isolation explicitly. Omitting `all_to_all` retains the existing
+default of true.
 
 ## Shared build inputs
 

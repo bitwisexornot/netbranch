@@ -1,4 +1,4 @@
-<!-- managed-https.md|docs/installation/managed-https.md|rev 4.0.0 -->
+<!-- managed-https.md|docs/installation/managed-https.md|rev 4.1.0 -->
 # Operate the NetBranch HTTPS endpoint
 
 Use this procedure on a commissioned Ubuntu 26.04 central server with
@@ -6,6 +6,12 @@ Use this procedure on a commissioned Ubuntu 26.04 central server with
 operator owns the certificate, renewal schedule and public listeners.
 The installer generates a proxy fragment for that owner. Never start
 another Caddy instance against the same public address.
+
+The [host master](../INSTALLATION-TOML.md) derives the site name from
+`coordinator`. Set `https_mode`, `email`, `zerossl_eab_kid`,
+`zerossl_eab_hmac` and any `caddy_source_zip` override under `[central]`.
+Keep the private master and generated central recipe outside Git. The separate
+browser gateway uses its own certificate files and reviewed executable.
 
 ## How renewal works
 

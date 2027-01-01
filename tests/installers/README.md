@@ -1,4 +1,4 @@
-<!-- README.md|tests/installers/README.md|rev 5.3.4 -->
+<!-- README.md|tests/installers/README.md|rev 5.4.0 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
@@ -34,6 +34,25 @@ Use [the staging procedure](../../installers/README.md) and inspect the manifest
 owners, modes, absence of credentials from the release, and unit files in the
 transaction. A renderer pass does not establish a successful build, installed
 services, database replication, certificates or enrollment.
+
+## Host master
+
+From the same reviewed checkout on a disposable Ubuntu 26.04 QEMU guest,
+run the root-only [master checks](master_test.py). Include OpenSSL, Python
+with tomllib, the example templates and `third_party/caddy/source.toml`.
+Place the matching compiled native installer in the checkout to include
+the generated central-to-runtime render assertion.
+
+```bash
+sudo /usr/bin/python3 -IB tests/installers/master_test.py -v
+```
+
+These tests cover the host-role projections, inline and existing enrollment,
+site derivation, request rewrites, repeated publication, read-only verification,
+file ownership, conflict rejection,
+rollback, private gateway certificates and the noninteractive install dispatch.
+The dispatch test intercepts execution before any service can start.
+Temporary fixture files live under a private guest directory.
 
 ## Short native commands
 

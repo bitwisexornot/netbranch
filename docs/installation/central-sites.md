@@ -1,4 +1,4 @@
-<!-- central-sites.md|docs/installation/central-sites.md|rev 4.1.3 -->
+<!-- central-sites.md|docs/installation/central-sites.md|rev 4.2.0 -->
 # Central site installation contract
 
 Run the [native source installer](../../installers/native/netbranch-install/README.md)
@@ -12,6 +12,28 @@ before commissioning peers. In [Site Manager](../../management/server/mesh/v6/RE
 The installer stages releases under `/netbranch-build`. The private overlay uses the complete RFC 6598 shared block `100.64.0.0/10`. The default rule allows communication in both directions between all enrolled peers. Operators can restrict this rule. It never authorizes an unenrolled peer, an administrative operation or a default route.
 
 The optional [browser shortcuts](../../examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
+
+## Use a host master for the central recipe and site request
+
+The [central master](../../examples/installers/install.toml) shares the
+approved origin, writer, DNS and build inputs. Add `[site]` for one branch.
+When setting `[site.expected_hosts]`, pin `requested_site` first. Specify only
+extra approved host addresses. Expansion fills PostgreSQL, resolver and gateway
+from the requested LAN number and checks the selected DNS site count. The
+gateway still owns its actual inventory and any local MAC reservations.
+
+After the [master installation](../INSTALLATION-TOML.md) and readiness checks,
+reserve the site with the generated files. Return the gateway inventory through
+the established handoff before enrollment.
+
+```bash
+sudo ./setup reserve-site /root/netbranch/generated/central.toml /root/netbranch/generated/site-request.toml
+# After the assigned gateway returns its matching hosts.json
+sudo ./setup enroll-site /root/netbranch/generated/central.toml /root/netbranch/generated/site-request.toml
+```
+
+Do not transfer the central master or `generated/` directory. Send only the
+branch handoff. The flat recipes in the remaining examples remain supported.
 
 ## Addressing
 
