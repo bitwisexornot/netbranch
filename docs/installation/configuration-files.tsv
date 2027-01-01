@@ -1,0 +1,505 @@
+disposition	repository_path
+engineering	.coderabbit.yaml
+engineering	.editorconfig
+engineering	.git-branches.toml
+engineering	.gitattributes
+engineering	.github/ISSUE_TEMPLATE/config.yml
+engineering	.github/workflows/check-license-dependencies.yml
+engineering	.github/workflows/golangci-lint.yml
+engineering	.github/workflows/mobile-build-validation.yml
+engineering	.github/workflows/pr-title-check.yml
+engineering	.github/workflows/proto-version-check.yml
+engineering	.github/workflows/wasm-build-validation.yml
+engineering	.gitmodules
+engineering	.golangci.yaml
+engineering	.goreleaser.yaml
+engineering	.goreleaser_ui.yaml
+engineering	.goreleaser_ui_darwin.yaml
+engineering	.goreleaser_ui_gtk3.yaml
+engineering	.goreleaser_ui_linux_arm64.yaml
+engineering	LICENSES/REUSE.toml
+client assets	client/android/app-integration/v6/src/main/AndroidManifest.xml
+client assets	client/cmd/service.go
+client assets	client/iface/freebsd/link.go
+client assets	client/iface/netstack/env.go
+client assets	client/internal/dns/service.go
+client assets	client/internal/ipcauth/target.go
+client assets	client/internal/lazyconn/env.go
+test or lab	client/internal/meshagent/testdata/site/dummy.conf
+client assets	client/internal/metrics/env.go
+client assets	client/internal/metrics/infra/grafana/provisioning/dashboards/dashboard.yml
+client assets	client/internal/metrics/infra/grafana/provisioning/dashboards/json/netbranch-influxdb-metrics.json
+client assets	client/internal/metrics/infra/grafana/provisioning/dashboards/json/netbranch-sync-phases.json
+client assets	client/internal/metrics/infra/grafana/provisioning/datasources/influxdb.yml
+client assets	client/internal/peer/env.go
+client assets	client/internal/peer/guard/env.go
+client assets	client/internal/peer/ice/config.go
+client assets	client/internal/peer/ice/env.go
+client assets	client/internal/portforward/env.go
+client assets	client/internal/pqkem/env.go
+client assets	client/internal/profilemanager/config.go
+client assets	client/internal/profilemanager/prefs.go
+client assets	client/internal/profilemanager/service.go
+client assets	client/internal/routemanager/client/env.go
+client assets	client/internal/routemanager/common/params.go
+client assets	client/internal/sleep/service.go
+client assets	client/internal/updater/installer/policy.go
+client assets	client/internal/updater/reposign/certs/root-pub.pem
+client assets	client/internal/updater/reposign/certsdev/root-pub.pem
+client assets	client/internal/updater/reposign/key.go
+client assets	client/link/config.go
+client assets	client/link/link.go
+client assets	client/manifest.xml
+client assets	client/mdm/policy.go
+client assets	client/net/env.go
+client assets	client/server/network.go
+test or lab	client/testdata/management.json
+client assets	client/ui/Taskfile.yml
+client assets	client/ui/authsession/service.go
+client assets	client/ui/build/Taskfile.yml
+client assets	client/ui/build/appicon.icon/icon.json
+client assets	client/ui/build/config.yml
+client assets	client/ui/build/darwin/Info.dev.plist
+client assets	client/ui/build/darwin/Info.plist
+client assets	client/ui/build/darwin/Taskfile.yml
+client assets	client/ui/build/linux/Taskfile.yml
+client assets	client/ui/build/linux/desktop
+client assets	client/ui/build/linux/netbranch-ui.desktop
+client assets	client/ui/build/linux/netbranch.desktop
+client assets	client/ui/build/linux/nfpm/nfpm.yaml
+client assets	client/ui/build/linux/polkit/io.netbranch.settings.policy
+client assets	client/ui/build/windows/Taskfile.yml
+client assets	client/ui/build/windows/info.json
+client assets	client/ui/build/windows/msix/app_manifest.xml
+client assets	client/ui/build/windows/msix/template.xml
+client assets	client/ui/desktop/desktop.go
+client assets	client/ui/frontend/eslint.config.js
+client assets	client/ui/frontend/package.json
+client assets	client/ui/frontend/pnpm-lock.yaml
+client assets	client/ui/frontend/pnpm-workspace.yaml
+client assets	client/ui/frontend/tsconfig.json
+client assets	client/ui/frontend/vite.config.ts
+client assets	client/ui/i18n/locales/_index.json
+client assets	client/ui/i18n/locales/de/common.json
+client assets	client/ui/i18n/locales/en/common.json
+client assets	client/ui/i18n/locales/es/common.json
+client assets	client/ui/i18n/locales/fr/common.json
+client assets	client/ui/i18n/locales/gl/common.json
+client assets	client/ui/i18n/locales/he/common.json
+client assets	client/ui/i18n/locales/hu/common.json
+client assets	client/ui/i18n/locales/it/common.json
+client assets	client/ui/i18n/locales/ja/common.json
+client assets	client/ui/i18n/locales/ko/common.json
+client assets	client/ui/i18n/locales/pl/common.json
+client assets	client/ui/i18n/locales/pt/common.json
+client assets	client/ui/i18n/locales/ru/common.json
+client assets	client/ui/i18n/locales/uk/common.json
+client assets	client/ui/i18n/locales/zh-CN/common.json
+client assets	client/ui/i18n/locales/zh-HK/common.json
+client assets	client/ui/services/network.go
+client assets	client/wasm/internal/netutil/network.go
+engineering	crowdin.yml
+component or integration	examples/client/policy/io.netbranch.client.plist
+component or integration	examples/composition/config.yaml.example
+synthetic enrollment	examples/installers/build.invite
+host recipe	examples/installers/central.toml
+legacy recipe	examples/installers/coordinator.toml
+legacy recipe	examples/installers/device-manager.toml
+legacy recipe	examples/installers/fleet-updater.toml
+rendered example	examples/installers/generated/90-netbranch.conf
+rendered example	examples/installers/generated/95-netbranch-firewall.conf
+rendered example	examples/installers/generated/active.json
+rendered example	examples/installers/generated/agent.toml
+rendered example	examples/installers/generated/auth-51
+rendered example	examples/installers/generated/central.toml
+rendered example	examples/installers/generated/database.toml
+rendered example	examples/installers/generated/firewall.nft
+rendered example	examples/installers/generated/gateway.toml
+rendered example	examples/installers/generated/hosts.json
+rendered example	examples/installers/generated/hosts.tsv
+rendered example	examples/installers/generated/lan.toml
+rendered example	examples/installers/generated/manifest.json
+rendered example	examples/installers/generated/netbranch
+rendered example	examples/installers/generated/netbranch-caddy.service
+rendered example	examples/installers/generated/netbranch-firewall.service
+rendered example	examples/installers/generated/netbranch-mesh-agent.service
+rendered example	examples/installers/generated/netbranch-mesh.service
+rendered example	examples/installers/generated/netbranch-relay.service
+rendered example	examples/installers/generated/netbranch-signal.service
+rendered example	examples/installers/generated/netbranch.Caddyfile
+rendered example	examples/installers/generated/owner.toml
+rendered example	examples/installers/generated/pdns-netbranch.conf
+rendered example	examples/installers/generated/pdns.list
+rendered example	examples/installers/generated/proxy.Caddyfile
+rendered example	examples/installers/generated/receipt.json
+rendered example	examples/installers/generated/relay.toml
+rendered example	examples/installers/generated/request.json
+rendered example	examples/installers/generated/signal.toml
+rendered example	examples/installers/generated/transition.json
+rendered example	examples/installers/generated/transport.pem
+rendered example	examples/installers/generated/tsig.key
+rendered example	examples/installers/generated/workstation.toml
+rendered example	examples/installers/generated/zones.sql
+legacy recipe	examples/installers/human-client.toml
+host recipe	examples/installers/install-entry.toml
+host recipe	examples/installers/install-join.toml
+host recipe	examples/installers/install.toml
+host recipe	examples/installers/join.toml
+legacy recipe	examples/installers/machine-client.toml
+migration review	examples/installers/migration.toml
+legacy recipe	examples/installers/mobile-client.toml
+host recipe	examples/installers/private-entry/entry.toml
+host recipe	examples/installers/server.toml
+host recipe	examples/installers/site-request.toml
+legacy recipe	examples/installers/station-agent.toml
+legacy recipe	examples/installers/station-csr.toml
+synthetic enrollment	examples/installers/wave.link
+test or lab	examples/labs/guest/native-stores.example.json
+test or lab	examples/labs/guest/smoke.example.json
+test or lab	examples/labs/guest/stage02-upgrade.example.json
+test or lab	examples/labs/guest/stage02.example.json
+test or lab	examples/labs/guest/stage03.example.json
+test or lab	examples/labs/guest/stage03_transport.example.json
+test or lab	examples/labs/guest/stage04-primitives.example.json
+test or lab	examples/labs/guest/stage04_signal.example.json
+test or lab	examples/labs/guest/stage05-stores.example.json
+test or lab	examples/labs/guest/stage05-support.example.json
+test or lab	examples/labs/guest/stage05_management.example.json
+test or lab	examples/labs/guest/stage06-trust.example.json
+test or lab	examples/labs/guest/stage06_edge.example.json
+test or lab	examples/labs/guest/stage07-store.example.json
+test or lab	examples/labs/guest/stage08-focused.example.json
+test or lab	examples/labs/guest/versions.example.json
+test or lab	examples/labs/qemu/installer-packages-pair.json
+test or lab	examples/labs/qemu/installer-packages.json
+test or lab	examples/labs/qemu/installer-plans-pair.json
+test or lab	examples/labs/qemu/installer-plans.json
+test or lab	examples/labs/qemu/installer-preload-pair.json
+test or lab	examples/labs/qemu/installer-preload.json
+test or lab	examples/labs/qemu/native-installer.example.json
+test or lab	examples/labs/qemu/self-check.example.json
+test or lab	examples/labs/qemu/smoke.example.json
+test or lab	examples/labs/qemu/stage04-primitives.example.json
+test or lab	examples/labs/qemu/stage04.example.json
+test or lab	examples/labs/qemu/stage05-standalone.example.json
+test or lab	examples/labs/qemu/stage05-support.example.json
+test or lab	examples/labs/qemu/stage05.example.json
+test or lab	examples/labs/qemu/stage06-dashboard.example.json
+test or lab	examples/labs/qemu/stage06-edge-install.example.json
+test or lab	examples/labs/qemu/stage06-standalone.example.json
+test or lab	examples/labs/qemu/stage06-trust.example.json
+test or lab	examples/labs/qemu/stage06-turn.example.json
+test or lab	examples/labs/qemu/stage06.example.json
+test or lab	examples/labs/qemu/stage07-activation.example.json
+test or lab	examples/labs/qemu/stage07-store.example.json
+test or lab	examples/labs/qemu/stage07-upgrade.example.json
+test or lab	examples/labs/qemu/stage08-compatibility.example.json
+test or lab	examples/labs/qemu/stage08-donor-e2e.example.json
+test or lab	examples/labs/qemu/stage08-focused.example.json
+test or lab	examples/labs/qemu/stage08-ha.example.json
+test or lab	examples/labs/qemu/two-node.example.json
+test or lab	examples/labs/qemu/ubuntu-remote-postgresql-tls.example.json
+component or integration	examples/management/defaults_llm_pricing.example.yaml
+external integration	examples/observability/grafana/dashboards/client.json
+external integration	examples/observability/grafana/dashboards/management-enterprise.json
+external integration	examples/observability/grafana/dashboards/management.json
+external integration	examples/observability/grafana/dashboards/relay.json
+external integration	examples/observability/grafana/dashboards/signal.json
+external integration	examples/pki/apache.conf
+external integration	examples/pki/machine.example.toml
+external integration	examples/pki/pg_service.conf.example
+external integration	examples/pki/portal-apache.conf.example
+external integration	examples/proxy/management-resource.example.json
+external integration	examples/proxy/proxy-resource.example.json
+external integration	examples/proxy/resource-client.example.json
+test or lab	examples/tests/artifacts.example.json
+package or legacy	installers/native/mesh/agent.service.in
+package or legacy	installers/native/mesh/netbranch-mesh.service
+package or legacy	installers/native/mesh/netbranch-readers.service
+package or legacy	installers/native/mesh/netbranch.conf
+package or legacy	installers/native/mesh/role.service.in
+package or legacy	installers/native/mesh/roles.json
+package or legacy	installers/native/mesh/sysusers.conf
+package or legacy	installers/native/mesh/tmpfiles.conf
+installer input	installers/native/sources.lock.json
+package or legacy	installers/packaging/netbranch.sysconfig
+package or legacy	installers/packaging/systemd/env
+package or legacy	installers/packaging/systemd/netbranch-management.service
+package or legacy	installers/packaging/systemd/netbranch-signal.service
+package or legacy	installers/packaging/systemd/netbranch@.service
+engineering	libraries/platform/util/embeddedroots/isrg-root-x1.pem
+engineering	libraries/platform/util/embeddedroots/isrg-root-x2.pem
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/basic-policy/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/basic-policy/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/basic-policy/golden/peer-c.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/basic-policy/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/dns-config/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/dns-config/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/dns-config/golden/peer-c.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/dns-config/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/login-expired-flag/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/login-expired-flag/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/login-expired-flag/golden/peer-r1.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/login-expired-flag/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-domain-resource/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-domain-resource/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-domain-resource/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-domain-resource/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-host-resource/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-host-resource/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-host-resource/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-host-resource/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-disabled/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-disabled/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-disabled/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-disabled/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-no-policy/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-no-policy/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-no-policy/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-no-policy/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-policy-disabled/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-policy-disabled/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-policy-disabled/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-resource-policy-disabled/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-router-unvalidated/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-router-unvalidated/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-router-unvalidated/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-routing-peer-group-ha/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-routing-peer-group-ha/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-routing-peer-group-ha/golden/peer-r1.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-routing-peer-group-ha/golden/peer-r2.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-routing-peer-group-ha/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-subnet-resource/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-subnet-resource/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-subnet-resource/golden/peer-b.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-subnet-resource/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/net-subnet-resource/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-direct-peer-unvalidated/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-direct-peer-unvalidated/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-direct-peer-unvalidated/golden/peer-c.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-direct-peer-unvalidated/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-peer-to-peer/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-peer-to-peer/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-peer-to-peer/golden/peer-b.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-peer-to-peer/golden/peer-c.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-peer-to-peer/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-ports-and-ranges/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-ports-and-ranges/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-ports-and-ranges/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/policy-ports-and-ranges/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-destination-not-gated/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-destination-not-gated/golden/peer-client.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-destination-not-gated/golden/peer-srv-old.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-destination-not-gated/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-direct-source/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-direct-source/golden/peer-b.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-direct-source/golden/peer-c.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-direct-source/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-gated/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-gated/golden/peer-b.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-gated/golden/peer-c.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-gated/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-allow/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-allow/golden/peer-de.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-allow/golden/peer-nowhere.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-allow/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-allow/golden/peer-us-bos.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-allow/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-deny/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-deny/golden/peer-nowhere.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-deny/golden/peer-ru.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-deny/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-geo-deny/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-multiple-checks/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-multiple-checks/golden/peer-badgeo.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-multiple-checks/golden/peer-both.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-multiple-checks/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-multiple-checks/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-network-range/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-network-range/golden/peer-by-connip.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-network-range/golden/peer-office.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-network-range/golden/peer-remote.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-network-range/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-network-range/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-os-version/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-os-version/golden/peer-lin-ok.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-os-version/golden/peer-lin-old.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-os-version/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-os-version/golden/peer-win.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-os-version/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-process/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-process/golden/peer-bsd.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-process/golden/peer-lin-running.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-process/golden/peer-lin-stopped.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-process/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-process/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-resource-policy/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-resource-policy/golden/peer-bad.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-resource-policy/golden/peer-ok.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-resource-policy/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-resource-policy/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-two-policies/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-two-policies/golden/peer-srv-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-two-policies/golden/peer-srv-b.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-two-policies/golden/peer-x.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/posture-two-policies/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-domain-resource/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-domain-resource/golden/proxy-peer.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-domain-resource/golden/router-peer.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-domain-resource/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-peer-target/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-peer-target/golden/app-peer.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-peer-target/golden/proxy-peer.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-peer-target/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-private-access/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-private-access/golden/proxy-peer.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-private-access/golden/user-peer.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/proxy-service-private-access/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-access-control-groups/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-access-control-groups/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-access-control-groups/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-access-control-groups/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-peer-groups-ha/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-peer-groups-ha/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-peer-groups-ha/golden/peer-r1.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/route-peer-groups-ha/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/routes-resources/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/routes-resources/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/routes-resources/golden/peer-r.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/routes-resources/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-groups/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-groups/golden/peer-a.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-groups/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-groups/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-user/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-user/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-authorized-user/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-fallback-allowed-users/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-fallback-allowed-users/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-fallback-allowed-users/nmdata.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-legacy-disabled/case.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-legacy-disabled/golden/peer-srv.json
+test or lab	management/internals/controllers/network_map/nmaptest/testdata/cases/ssh-legacy-disabled/nmdata.json
+component or integration	management/internals/integrations/config/config.go
+component or integration	management/internals/modules/agentnetwork/types/policy.go
+component or integration	management/internals/modules/mcpapi/catalog-review.json
+component or integration	management/internals/modules/reverseproxy/service/service.go
+component or integration	management/internals/network_map_db/pgsql/network.go
+component or integration	management/internals/network_map_db/pgsql/policy.go
+component or integration	management/internals/network_map_db/pgsql/service.go
+component or integration	management/internals/network_map_db/sqlite/network.go
+component or integration	management/internals/network_map_db/sqlite/policy.go
+component or integration	management/internals/network_map_db/sqlite/service.go
+component or integration	management/internals/server/config/config.go
+component or integration	management/server/auth/test_data/jwks.json
+component or integration	management/server/mesh/config.go
+component or integration	management/server/mesh/v6/openapi.json
+component or integration	management/server/networks/types/network.go
+component or integration	management/server/policy.go
+component or integration	management/server/posture/network.go
+component or integration	management/server/resourcegate/policy.go
+test or lab	management/server/testdata/management.json
+component or integration	management/server/types/network.go
+component or integration	management/server/types/policy.go
+component or integration	management/server/workload/openapi.yaml
+component or integration	management/server/workload/policy.go
+component or integration	management/tools/mcp-observer/netbranch-mcp-certs.service
+component or integration	management/tools/mcp-observer/netbranch-mcp-certs.socket
+component or integration	management/tools/mcp-observer/netbranch-mcp-signal.service
+component or integration	management/tools/mcp-observer/netbranch-mcp-signal.socket
+retired	retired/installers/_v4/native/dashboard/browser-debian-lock.json
+retired	retired/installers/_v4/native/dashboard/netbranch-dashboard.service
+retired	retired/installers/_v4/native/dashboard/netbranch-portalguard.service
+retired	retired/installers/_v4/native/dashboard/portalguard.example.json
+retired	retired/installers/_v4/native/dashboard/public.example.json
+retired	retired/installers/_v4/native/deployment.example.json
+retired	retired/installers/_v4/native/edge.example.json
+retired	retired/installers/_v4/native/edge.runtime.example.json
+retired	retired/installers/_v4/native/identity.example.json
+retired	retired/installers/_v4/native/install-tools.example.json
+retired	retired/installers/_v4/native/install.example.json
+retired	retired/installers/_v4/native/management-ha.example.yaml
+retired	retired/installers/_v4/native/management.example.json
+retired	retired/installers/_v4/native/mcp-listener.example.json
+retired	retired/installers/_v4/native/mcp-receiver.example.json
+retired	retired/installers/_v4/native/mcp-trust.example.json
+retired	retired/installers/_v4/native/netbranch-front@.service
+retired	retired/installers/_v4/native/placement-pull.service
+retired	retired/installers/_v4/native/placement.service
+retired	retired/installers/_v4/native/postgresql.example.json
+retired	retired/installers/_v4/native/runtime-readers.example.json
+retired	retired/installers/_v4/native/runtime.example.json
+retired	retired/installers/_v4/native/services-v2.example.json
+retired	retired/installers/_v4/native/systemd/native.service.in
+retired	retired/installers/_v4/native/systemd/netbranch-mcp-bridge.service
+retired	retired/installers/_v4/nginx.tmpl.conf
+retired	retired/installers/_v4/turnserver.conf.tmpl
+retired	retired/qualification/ha-parity/evidence/ubuntu-postgresql-tls/run.json
+retired	retired/qualification/mesh5/acceptance.json
+retired	retired/qualification/mesh5/contract.json
+retired	retired/qualification/mesh5/endpoint-02.json
+retired	retired/qualification/mesh5/evidence/cutover-coordinator.json
+retired	retired/qualification/mesh5/evidence/cutover-installed.json
+retired	retired/qualification/mesh5/evidence/direct-tcp-udp.json
+retired	retired/qualification/mesh5/evidence/direct-udp.json
+retired	retired/qualification/mesh5/evidence/endpoint-03.json
+retired	retired/qualification/mesh5/evidence/guest.json
+retired	retired/qualification/mesh5/evidence/model-03.json
+retired	retired/qualification/mesh5/evidence/switch-03.json
+retired	retired/qualification/mesh5/inputs.json
+retired	retired/qualification/mesh5/inventory-04.json
+retired	retired/qualification/mesh5/inventory-05.json
+retired	retired/qualification/mesh5/results-04.json
+retired	retired/qualification/mesh5/results-05.json
+retired	retired/qualification/mesh5/results-06.json
+retired	retired/qualification/mesh5/results-07.json
+retired	retired/qualification/native/contract-suppliers-07.json
+retired	retired/qualification/native/contracts-06.json
+retired	retired/qualification/native/contracts-07.json
+retired	retired/qualification/native/generators-06.json
+retired	retired/qualification/native/observed-06-resolver.json
+retired	retired/qualification/native/observed-06.json
+retired	retired/qualification/native/observed-07.json
+retired	retired/qualification/native/surfaces-06-resolver.json
+retired	retired/qualification/native/surfaces-06.json
+retired	retired/qualification/native/transport-06.json
+component or integration	services/composition/combined/cmd/config.go
+test or lab	services/edge/proxy/internal/llm/fixtures/anthropic_messages.json
+test or lab	services/edge/proxy/internal/llm/fixtures/openai_chat_completion.json
+test or lab	services/edge/proxy/internal/llm/fixtures/openai_responses.json
+component or integration	services/edge/proxy/web/eslint.config.js
+component or integration	services/edge/proxy/web/package-lock.json
+component or integration	services/edge/proxy/web/package.json
+component or integration	services/edge/proxy/web/tsconfig.json
+component or integration	services/edge/proxy/web/vite.config.ts
+component or integration	services/transport/relay/cmd/env.go
+component or integration	services/transport/signal/cmd/env.go
+engineering	shared/auth/jwt/json.go
+engineering	shared/distributed/config.go
+engineering	shared/management/domain/list.go
+engineering	shared/management/endpoint/policy.go
+engineering	shared/management/http/api/cfg.yaml
+engineering	shared/management/http/api/openapi.yml
+engineering	shared/management/http/apiv1alpha1/bundle.yaml
+engineering	shared/management/http/apiv1alpha1/group/components.yaml
+engineering	shared/management/http/apiv1alpha1/openapi.yaml
+engineering	shared/management/http/apiv1alpha1/peer/components.yaml
+engineering	shared/management/http/apiv1alpha1/peer/peer.yaml
+engineering	shared/management/http/apiv1alpha1/peer/peers.yaml
+engineering	shared/management/http/apiv1alpha1/user/user_components.yaml
+engineering	shared/management/http/apiv1alpha1/user/user_paths.yaml
+engineering	shared/management/networkmap/nmdata/network.go
+engineering	shared/management/networkmap/nmdata/policy.go
+engineering	shared/management/networkmap/nmdata/service.go
+engineering	shared/management/types/network.go
+engineering	shared/relay/healthcheck/env.go
+engineering	sonar-project.properties
+test or lab	tests/e2e/harness/config.go
+test or lab	tests/integration/management/network_map_db/network_map_data_golden.json
+test or lab	tests/integration/native/contract-pins-07.json
+test or lab	tests/integration/native/contract.json
+test or lab	tests/integration/native/inputs.json
+test or lab	tests/labs/guest/revision.fixture.json
+test or lab	tests/labs/qemu/ha-layout.plan.json
+component or integration	tools/pki/nb-cert/nb-cert-portal.service
+engineering	versioninfo.json

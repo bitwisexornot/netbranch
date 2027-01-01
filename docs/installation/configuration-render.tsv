@@ -1,0 +1,32 @@
+selection	destination	owner	group	mode
+central	/etc/netbranch/central.toml	root	netbranch-mesh	0640
+central	/etc/netbranch/relay.toml	root	netbranch-relay	0640
+central	/etc/netbranch/secrets/mesh/database.toml	netbranch-mesh	netbranch-mesh	0400
+central	/etc/netbranch/secrets/mesh/management.key	netbranch-mesh	netbranch-mesh	0400
+central	/etc/netbranch/secrets/mesh/transport.pem	netbranch-mesh	netbranch-mesh	0400
+central	/etc/netbranch/secrets/mesh/wave.link	netbranch-mesh	netbranch-mesh	0400
+central	/etc/netbranch/secrets/mesh/wrapping.key	netbranch-mesh	netbranch-mesh	0400
+central	/etc/netbranch/signal.toml	root	netbranch-signal	0640
+central	/usr/local/lib/systemd/system/netbranch-mesh.service	root	root	0644
+central	/usr/local/lib/systemd/system/netbranch-relay.service	root	root	0644
+central	/usr/local/lib/systemd/system/netbranch-signal.service	root	root	0644
+firewall	/etc/netbranch/firewall.nft	root	root	0600
+firewall	/usr/local/lib/systemd/system/netbranch-firewall.service	root	root	0644
+firewall	/usr/local/lib/systemd/system/netbranch-mesh.service.d/95-netbranch-firewall.conf	root	root	0644
+firewall	/usr/local/lib/systemd/system/netbranch-relay.service.d/95-netbranch-firewall.conf	root	root	0644
+firewall	/usr/local/lib/systemd/system/netbranch-signal.service.d/95-netbranch-firewall.conf	root	root	0644
+firewall	/usr/local/libexec/netbranch/netbranch-firewall.py	root	root	0644
+dns	/etc/apt/preferences.d/auth-51	root	root	0644
+dns	/etc/apt/sources.list.d/pdns.list	root	root	0644
+dns	/etc/powerdns/pdns-netbranch.conf	root	pdns	0640
+dns	/etc/systemd/system/pdns.service.d/90-netbranch.conf	root	root	0644
+dns	/usr/local/lib/systemd/system/pdns.service.d/95-netbranch-firewall.conf	root	root	0644
+dns	/usr/local/share/netbranch/dns/zones.sql	root	root	0644
+https	/etc/caddy/netbranch.Caddyfile	root	netbranch-caddy	0640
+https	/etc/systemd/system/netbranch-caddy.service	root	root	0644
+https	/usr/local/lib/systemd/system/netbranch-caddy.service.d/95-netbranch-firewall.conf	root	root	0644
+agent	/etc/netbranch/agent.toml	root	root	0600
+agent	/usr/local/lib/systemd/system/netbranch-mesh-agent.service	root	root	0644
+existing ingress	/etc/netbranch/proxy.Caddyfile	root	root	0640
+machine agent	/etc/netbranch/secrets/agent/build.invite	root	root	0600
+human agent	/usr/local/bin/netbranch	root	root	0755
