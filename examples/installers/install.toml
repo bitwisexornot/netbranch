@@ -1,0 +1,160 @@
+# install.toml|examples/installers/install.toml|rev 1.0.0
+# One coordinator per host. Copy outside Git into a root-owned 0700 directory, mode 0600.
+# For an endpoint use install-join.toml. For a separate gateway use install-entry.toml.
+# These are examples only. Never send this master, database passwords or keys to clients.
+# Uncomment optional sections only when commissioning the additional work on this host.
+
+# Required. Example 1 selects the current host master format.
+schema = 1
+
+# Required. Example "central" generates the Management, Signal, Relay and edge recipe.
+role = "central"
+
+# Required. Example "https://connect.example.org" is the exact registered origin used for
+# HTTPS, RPC, Relay, transport verification and any local companion. No port, path or alias.
+coordinator = "https://connect.example.org"
+
+[build]
+# Optional. Example "apt" provisions missing app packages. "offline" needs a file proxy.
+# This is shared by the coordinator and companion. Installer compilation uses ./setup build.
+dependencies = "apt"
+
+# Optional. Example "/usr/local/go/bin/go" allows provisioning the pinned Go toolchain
+# if missing. A different absolute path must already hold an approved Go compiler.
+go_bin = "/usr/local/go/bin/go"
+
+# Optional. Example "/srv/seed/proxy" selects offline builds of NetBranch and Caddy.
+# Prepare the module proxy and pinned toolchain archive first. Empty permits online fetches.
+source_cache = ""
+
+[central]
+# Optional. Example 0 selects A at 172.16.0.254. Use 1 for B at 172.16.1.254.
+# Assign the LAN address first. Both coordinators must reach the same writable databases.
+site = 0
+
+# Required. Example "/root/netbranch/wave.link" is the root-only WAV1 from the approved
+# WAVE administrator. Use this file OR the inline pairing field below.
+pairing_file = "/root/netbranch/wave.link"
+
+# Optional alternative. Example shape "WAV1.<origin>.<secret>". Omit pairing_file and
+# paste the entire issued value here to generate generated/wave.link with mode 0600.
+# pairing = "WAV1.<origin>.<secret>"
+
+# Automatic. Example "https://login.example.org" pins an expected issuer. Empty derives
+# the distinct HTTPS origin from WAV1. The installation rejects an origin mismatch.
+issuer = ""
+
+# Optional. Example false starts enrolled peers isolated. True permits peer-to-peer access
+# among enrolled devices. Omission retains the v6 default true. LAN grants are separate.
+all_to_all = false
+
+# Optional. Example "auto" provisions Caddy and requires all three ACME fields below.
+# Choose "existing" to produce a reverse proxy fragment for an independently owned ingress.
+https_mode = "auto"
+
+# Required for auto HTTPS. Example "ops@example.org" receives certificate notices.
+email = "ops@example.org"
+
+# Required for auto HTTPS. Example shape "account-123" is the exact ZeroSSL EAB ID.
+# Keep the ID paired with the MAC key below. The account password is never used.
+zerossl_eab_kid = ""
+
+# Required for auto HTTPS. Example shape "Abc...xyz" stands for the full provider-issued
+# EAB MAC key used to create the ACME account. Enter the original value without re-encoding.
+zerossl_eab_hmac = ""
+
+# Optional. Example "/srv/seed/sources/caddy-2.11.9.zip" selects a local pinned ZIP.
+# Empty uses the installer cache search, then an online download when permitted.
+caddy_source_zip = ""
+
+# Optional. Example true provisions PowerDNS on this central address. False skips DNS
+# configuration. Remove the [site] section when another authority manages the zones.
+dns_enabled = true
+
+# Optional. Example 255 reserves slots 0 and 1 for Central and permits branches 2–254.
+# This count also drives generated zones and firewall scope. Both sites must agree.
+dns_site_count = 255
+
+# Required. Example "pg-writer.internal" names the PostgreSQL writer for Management
+# and PowerDNS. Use its TLS certificate name and arrange independent DNS resolution.
+pg_host = "pg-writer.internal"
+
+# Optional. Example 5432 is the shared writer TCP port. Use an integer from 1 to 65535.
+pg_port = 5432
+
+# Optional. Example "192.0.2.20" pins the Management connection to a writer IPv4 address
+# while preserving TLS hostname checks. Leave empty to follow name resolution on failover.
+pg_hostaddr = ""
+
+# Optional. Example "netbranch_mesh" selects the dedicated UTF-8 v6 coordinator database.
+mesh_database = "netbranch_mesh"
+
+# Optional. Example "netbranch_mesh" selects the restricted mesh_v6_runtime member.
+# Use a login distinct from the DNS and temporary migration accounts.
+mesh_user = "netbranch_mesh"
+
+# Required. Example shape "replace-with-runtime-password" supplies mesh_user credentials
+# for the private Management database profile. Use the actual password in this file only.
+mesh_password = ""
+
+# Optional pair. Example "nb_schema_owner" runs migrate-v6 once with a separate owner.
+# Leave both fields empty when the schema is ready. Remove owner access after migration.
+mesh_owner = ""
+
+# Required with mesh_owner. Example shape "replace-with-owner-password" authenticates
+# the temporary migration profile. This secret remains in the master and generated recipe.
+mesh_owner_password = ""
+
+# Required for DNS. Example "netbranch_dns" isolates PowerDNS tables from Management.
+pg_database = "netbranch_dns"
+
+# Required for DNS. Example "netbranch_dns" is the dedicated PowerDNS gpgsql login.
+pg_user = "netbranch_dns"
+
+# Required for DNS. Example shape "replace-with-dns-password" supplies the gpgsql password.
+# Avoid #, edge spaces, line breaks or a trailing backslash in the PowerDNS credential.
+pg_password = ""
+
+# Required for B only. Example "/root/netbranch/seed" is a protected 0700 directory
+# with A's management.key, wrapping.key and transport.pem, each 0400. Empty on A.
+ha_seed_directory = ""
+
+# Optional private CA sources. Omit this table for system trust. Use certificate-only PEM,
+# never a signing key. Root installs readable public copies under /etc/netbranch/roots.
+# [trust]
+# Optional. Example "/root/netbranch/pg-ca.crt" trusts the shared Management and DNS writer.
+# writer = "/root/netbranch/pg-ca.crt"
+# Optional. Example "/root/netbranch/issuer.crt" authenticates the WAVE issuer to Management.
+# issuer = "/root/netbranch/issuer.crt"
+# Optional with [companion]. Example "/root/netbranch/edge.crt" trusts coordinator HTTPS.
+# coordinator = "/root/netbranch/edge.crt"
+
+# Optional. Uncomment [companion] for a local agent. Its generated join recipe inherits
+# coordinator and [build]. Install separately with --companion after Central is active.
+# [companion]
+# Optional. Example "central-a" identifies this device on approval screens.
+# label = "central-a"
+# Optional. Example "192.0.2.11:51820" selects a reachable local UDP endpoint.
+# endpoint = "192.0.2.11:51820"
+# Optional. Example "/root/netbranch/host.invite" authenticates a machine. Omit for a human.
+# invitation_file = "/root/netbranch/host.invite"
+# Optional alternative. Example shape "NBI1.<origin>.<secret>" creates generated/build.invite.
+# invitation = "NBI1.<origin>.<secret>"
+# Optional. Example -1 disables LAN publication. Only use 0–254 with the matching site grant.
+# gateway_site = -1
+
+# Optional. One branch request per master. Expansion never reserves or enrolls a site.
+# [site]
+# Required. Example "cedar" names the site. Retain the label and original key for retries.
+# label = "cedar"
+# Required. Example "enp2s0" names the branch's dedicated Ethernet port, separate from management.
+# interface = "enp2s0"
+# Optional. Example "/root/cedar" keeps the handoff outside the generated recipe directory.
+# Omission uses generated/cedar. Transfer lan.toml and tsig.key to that same absolute path.
+# output = "/root/cedar"
+# Optional. Example 42 requests precisely 172.16.42.0/24. Omit for first-free allocation.
+# requested_site = 42
+# Optional. Example files = "172.16.42.202" requires this static address on enrollment.
+# Requires requested_site. The three canonical infrastructure records are added automatically.
+# [site.expected_hosts]
+# files = "172.16.42.202"

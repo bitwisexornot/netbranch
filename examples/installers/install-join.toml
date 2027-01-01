@@ -1,0 +1,52 @@
+# install-join.toml|examples/installers/install-join.toml|rev 1.0.0
+# Copy as /root/netbranch/install.toml, mode 0600 in a root-owned 0700 directory.
+# Use one master per endpoint. Never distribute the coordinator's master to clients.
+
+# Required. Example 1 selects the current host master format.
+schema = 1
+
+# Required. Example "join" commissions a human workstation or an invited machine.
+role = "join"
+
+# Required for attended enrollment. Example "https://connect.example.org" selects the
+# registered origin. A machine can omit this field to derive the origin from NBI1.
+# If supplied with an invitation it must match. Never use a browser shortcut here.
+coordinator = "https://connect.example.org"
+
+[build]
+# Optional. Example "apt" installs missing application packages. Offline needs a file proxy.
+dependencies = "apt"
+
+# Optional. Example "/usr/local/go/bin/go" allows provisioning a missing pinned compiler.
+# A custom absolute path must already hold an approved Go executable.
+go_bin = "/usr/local/go/bin/go"
+
+# Optional. Example "/srv/seed/proxy" selects an offline module proxy for the app build.
+# Prepare the pinned local Go archive if needed. Empty permits online package downloads.
+source_cache = ""
+
+[join]
+# Optional. Example "build-01" sets the display label. Empty uses the short hostname.
+label = ""
+
+# Optional. Example "192.0.2.61:51820" pins a local, reachable IPv4 and UDP port.
+# Empty chooses the outbound address and port 51820. Keep it outside 100.64.0.0/10.
+endpoint = ""
+
+# Optional for machines. Example "/root/netbranch/build.invite" points to a root-only
+# one-use NBI1. Omit both invitation settings for browser-approved human enrollment.
+# invitation_file = "/root/netbranch/build.invite"
+
+# Optional alternative. Example shape "NBI1.<origin>.<secret>". Paste the issued token
+# instead of invitation_file to generate a root-only generated/build.invite automatically.
+# invitation = "NBI1.<origin>.<secret>"
+
+# Optional. Example -1 prevents LAN publication. Example 42 requires a matching
+# site-scoped invitation and a directly attached 172.16.42.254/24 gateway address.
+gateway_site = -1
+
+# Optional. Omit this table for system trust.
+# [trust]
+# Optional. Example "/root/netbranch/edge.crt" supplies the PEM CA for the coordinator.
+# Installed as /etc/netbranch/roots/coordinator.crt, mode 0644. Never include private keys.
+# coordinator = "/root/netbranch/edge.crt"

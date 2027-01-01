@@ -1,0 +1,58 @@
+# install-entry.toml|examples/installers/install-entry.toml|rev 1.0.0
+# Use a gateway separate from either coordinator. Store the private master outside Git
+# under /root/netbranch/install.toml, mode 0600 in a root-owned 0700 directory.
+
+# Required. Example 1 selects the current host master format.
+schema = 1
+
+# Required. Example "entry" installs the LAN browser shortcut with Unbound and Caddy.
+role = "entry"
+
+# Required. Example "https://connect.example.org" is the registered Site Manager origin.
+# Both shortcuts redirect there. Use the exact HTTPS origin without a path or port.
+coordinator = "https://connect.example.org"
+
+[entry.private]
+# Required. Example "nb-auth.lan" selects a single-label LAN shortcut and certificate name.
+hostname = "nb-auth.lan"
+
+# Required. Example "172.16.42.254" must be assigned locally with TCP 443 available.
+# The private shortcut accepts requests from this /24 only.
+ip = "172.16.42.254"
+
+# Optional. Uncomment the entire section for a temporary public shortcut.
+# Installation leaves it closed. Use sudo ./setup entry open only after review.
+# [entry.public]
+# Required for public access. Example "access.example.org" needs a separate DNS A record.
+# hostname = "access.example.org"
+# Required for public access. Example "192.0.2.13" identifies the assigned ingress IPv4.
+# ip = "192.0.2.13"
+# Required for public access. Example "enp1s0" scopes the inbound firewall rule.
+# interface = "enp1s0"
+# Optional. Example 9443 selects the public listener TCP port. Range 1024–65535.
+# port = 9443
+
+[entry.files]
+# Required. Example "/root/netbranch/ca.crt" verifies each server certificate.
+# Only PEM certificates may appear here. Keep the signing key offline.
+ca = "/root/netbranch/ca.crt"
+
+# Required. Example "/root/netbranch/lan.crt" contains the LAN server certificate and chain.
+private_cert = "/root/netbranch/lan.crt"
+
+# Required. Example "/root/netbranch/lan.key" is the matching unencrypted server key.
+# Protect the source as root-only 0400 or 0600. The installed copy is 0600.
+private_key = "/root/netbranch/lan.key"
+
+# Required with [entry.public]. Example "/root/netbranch/public.crt" covers the public name.
+# public_cert = "/root/netbranch/public.crt"
+
+# Required with [entry.public]. Example "/root/netbranch/public.key" supplies its protected key.
+# public_key = "/root/netbranch/public.key"
+
+# Optional pair. Example "/root/netbranch/caddy" selects the reviewed gateway executable
+# to install as /usr/local/libexec/nb-auth-caddy. Omit both if already provisioned.
+# caddy = "/root/netbranch/caddy"
+# Required with caddy. Replace this inert example with the independently verified SHA-256
+# of that exact executable in lowercase hexadecimal. A mismatch aborts all publication.
+# caddy_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
