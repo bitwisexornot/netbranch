@@ -1,4 +1,4 @@
-<!-- README.md|examples/installers/README.md|rev 6.2.3 -->
+<!-- README.md|examples/installers/README.md|rev 6.2.4 -->
 # Source installer examples
 
 Start with the [setup runbook](../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -6,6 +6,13 @@ Start with the [setup runbook](../../SETUP_RUNBOOK.md) for the guided workflow, 
 Use this directory with [the source installer](../../installers/README.md).
 These are example origins, identities and inert fixture strings. Generate actual
 one-use enrollment values in the issuing service. Never commit populated files.
+
+The public DNS domain defaults to `wavenet.zone`, matching the WAVE
+installer. The reserved example origins below demonstrate explicit overrides.
+For the default coordinator, omit `public_url` on Central and `coordinator` on
+workstations. Provide an approved WAVE link and remove the example `issuer`
+to read the real one from the link. Machine invitations still bind the
+coordinator. The independent numbered LAN uses `wave.lan`.
 
 Use [the optional browser entry](private-entry/README.md) after commissioning to add a LAN shortcut and an opt-in public HTTPS route on a separate gateway.
 

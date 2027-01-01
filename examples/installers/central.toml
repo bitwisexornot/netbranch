@@ -1,8 +1,11 @@
-# central.toml|examples/installers/central.toml|rev 4.1.0
+# central.toml|examples/installers/central.toml|rev 4.2.0
 # Store outside the checkout in a root-owned 0700 directory, file mode 0600.
 # Replace all example values. See SETUP_RUNBOOK.md before activation.
 # Automatic. Keep integer 1 for the current installer format.
 schema = 1
+
+# Optional. Use a bare public DNS domain. The example origins below are explicit inert overrides.
+public_domain = "wavenet.zone"
 
 # Required in a saved recipe. Keep this role. The guide supplies it for a new file.
 role = "central"
@@ -10,7 +13,7 @@ role = "central"
 # Optional. Choose 0 for the first central site (default) or 1 for its standby. Use a shared database and identity for both.
 site = 0
 
-# Required. Enter the registered coordinator HTTPS origin in lowercase without a path, slash, port or entry alias.
+# Optional. Omit for https://connect.<public_domain>. Set only the approved exact origin.
 public_url = "https://connect.example.org"
 
 # Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check.

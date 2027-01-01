@@ -1,7 +1,8 @@
-# edge_test.py|tests/installers/edge_test.py|rev 4.0.0
+# edge_test.py|tests/installers/edge_test.py|rev 4.1.0
 """Check the generated HTTPS and DNS artifacts without changing local services."""
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -31,6 +32,17 @@ class EdgeTest(unittest.TestCase):
             self.assertIn('default_bind 0.0.0.0', result)
             self.assertEqual(profile.stat().st_mode & 0o777, 0o640)
             self.assertNotIn(CENTRAL['zerossl_eab_hmac'], (root / edge.UNIT).read_text())
+
+    def test_direct_render_inherits_domain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            recipe = root / 'central.toml'
+            text = (EXAMPLES / 'central.toml').read_text()
+            recipe.write_text('\n'.join(row for row in text.splitlines() if not row.startswith('public_url =')))
+            recipe.chmod(0o600)
+            subprocess.run([sys.executable, '-IB', edge.__file__, 'render', '--config', recipe, '--root', root],
+                           check=True, timeout=120)
+            self.assertIn('connect.wavenet.zone', (root / edge.CONFIG).read_text())
 
     def test_invalid_bindings(self):
         for changes in (dict(zerossl_eab_kid=''), dict(zerossl_eab_hmac=''),

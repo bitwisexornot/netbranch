@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 6.1.4 -->
+<!-- README.md|installers/README.md|rev 6.1.5 -->
 # NetBranch installation
 
 Start with the [setup runbook](../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -113,7 +113,10 @@ pairing. On a workstation or server use the following command.
 sudo ./setup prepare join /root/join.toml
 ```
 
-Enter a coordinator origin for browser login. A blank origin requests a
+Enter `default` for `https://connect.wavenet.zone` or the exact registered
+coordinator origin for browser login. The top-level recipe field `public_domain`
+sets the base for derived public names. Numbered site names remain under
+`wave.lan`. A blank origin requests a
 server invitation at the hidden prompt. Guided configuration renders
 disposable outputs for validation before atomically publishing the recipe
 as root:root 0600. New hidden inputs reside beside it in a private 0700

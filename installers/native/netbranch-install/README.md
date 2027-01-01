@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.7 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.8 -->
 # NetBranch C++20 source installer
 
 Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -26,7 +26,7 @@ before installing. `migrate --plan` inventories the old network and reports
 conflicts. `migrate --apply` stages new inputs for a clean v6 deployment.
 Legacy services continue separately with their own schema and grants.
 
-The optional [browser shortcuts](../../../examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
+The optional [browser shortcuts](../../../examples/installers/private-entry/README.md) open the WAVE-protected Site Manager. Use `https://nb-auth.wave.lan/` on the configured LAN. The separate public link defaults to TCP 9443 and stays off until root opens it. The terminal installer works without either shortcut.
 
 ## Guided installation
 
@@ -122,7 +122,11 @@ operation. Keep named options for v5 migration and for guided site requests.
 ## 2. Answer questions once
 
 The WAVE administrator first authorizes the issuer and coordinator pair,
-for example `https://login.example.org` and `https://connect.example.org`.
+using the same `public_domain` in the WAVE site table and the NetBranch
+recipe. The default `wavenet.zone` gives `https://login.wavenet.zone` and
+`https://connect.wavenet.zone`. A workstation accepts `default` at the
+origin prompt. A server takes the coordinator from NBI1. Private site
+records remain under `wave.lan`.
 Use your real DNS names and canonical origins without a trailing slash,
 path or port. Obtain the private `wave.link` through the approved pairing
 workflow. Keep the WAVE checkout and authority database separate.

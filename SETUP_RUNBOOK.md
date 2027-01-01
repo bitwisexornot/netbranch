@@ -1,4 +1,4 @@
-<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.0.1 -->
+<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.1.0 -->
 # NetBranch setup runbook
 
 Use this runbook for the Ubuntu 26.04 amd64 source installer. Start in the root of the reviewed Git checkout. Run `./setup --help` at any time, including before the native installer exists.
@@ -21,7 +21,7 @@ On a host with an existing v5 deployment, start with [migration planning](#8-exi
 
 ### Before entering values
 
-- The coordinator and issuer must be **different** exact lowercase HTTPS origins, such as `https://connect.example.org` and `https://login.example.org`. Use the actual approved DNS names without a path, port, query or trailing slash. Confirm the organization and approval with the WAVE administrator. Keep `nb-auth.lan` and any public shortcut out of these fields.
+- The coordinator and issuer must be **different** exact lowercase HTTPS origins, by default `https://connect.wavenet.zone` and `https://login.wavenet.zone`. Use the actual approved DNS names without a path, port, query or trailing slash. Confirm the organization and approval with the WAVE administrator. Keep `nb-auth.wave.lan` and any public shortcut out of these fields.
 - Verify a writable UTF-8 PostgreSQL 17.x database at version 17.11 or later. Use the [database grants](management/server/mesh/v6/README.md#database-and-identity-boundary) for the runtime and migration accounts. Verify name resolution, certificate trust, TCP access and clock synchronization. Central A and B must see the same writer.
 - Check `ip -4 route` and `ip -4 address` for conflicts with the peer pool and any numbered LAN. Do not use a management interface as the dedicated LAN interface. Ensure the coordinator can serve HTTPS with HTTP/2 and WebSocket support and UDP 3478 for STUN. Review [firewall ownership](installers/native/FIREWALL.md).
 - For manual editing, keep root-owned recipes and enrollment files at mode 0600 in a root-owned 0700 directory. Use absolute paths. Never copy a populated file back into Git. Treat examples and sample identities as inert. A manually supplied complete noninteractive recipe must contain the actual approved inputs.
@@ -45,7 +45,7 @@ After a revision change, rebuild before reusing a native installer. The applicat
 
 ## 3. Set the coordinator fields
 
-Use [central.toml](examples/installers/central.toml) as a field reference. Set `site`, `public_url`, `pairing_file`, `https_mode` and `dns_enabled` first. Then supply writer settings and the credentials needed by the chosen services. A WAVE administrator creates the private link after issuer validation and binding approval. Transfer only the link to the approved coordinator.
+Use [central.toml](examples/installers/central.toml) as a field reference. Set `site`, `pairing_file`, `https_mode` and `dns_enabled` first. Then supply writer settings and the credentials needed by the chosen services. A WAVE administrator creates the private link after issuer validation and binding approval. Transfer only the link to the approved coordinator.
 
 ### Shared fields
 
@@ -57,13 +57,22 @@ Use [central.toml](examples/installers/central.toml) as a field reference. Set `
 | `go_bin` | `"/usr/local/go/bin/go"` | Automatic default. Change only to an absolute path to Go 1.26.10 or 1.26.12 executable by nb-build. |
 | `source_cache` | `""` | Required for offline mode. An absolute Go file proxy root selects offline automatically. Otherwise leave blank. |
 
+### Align DNS with WAVE
+
+Set the bare DNS domain in WAVE under `[site]` and at the top of NetBranch central, join and gateway entry files. Omitting it selects `wavenet.zone`. The installation recipes also accept an exact registered origin for sites with independent hostnames. WAVE generates the approved WAV1 issuer, normally `https://login.wavenet.zone`. The coordinator must match WAVE's approved binding. Numbered LAN records such as `42.postgresql.wave.lan` and DHCP zones such as `dhcp42.wave.lan` are independent of the public domain.
+
+For a new Central recipe press Enter for the displayed origin. At the workstation coordinator prompt enter `default` or the registered HTTPS origin. Leaving that prompt blank still requests a server invitation. In unattended mode omit the origin field to use the default. Keep the complete invitation path for servers. An explicit mismatched origin fails enrollment.
+
+For upgrades retain the existing files through commissioning. An existing exact origin continues to win over the domain. To derive new origins remove the explicit fields only after the issuer and coordinator administrator approve the new binding, DNS and certificates. Rebuild the installer, review the resulting plan and confirm the pairing before activation. Keep old origins, keys and recipes together for rollback. Resume checks use the effective origins.
+
 ### Identity and peer policy
 
 | Field | Example or starting value | How to set it |
 |---|---|---|
 | `site` | `0` | Optional. Choose 0 for the first central site (default) or 1 for its standby. Use a shared database and identity for both. |
-| `public_url` | `"https://connect.example.org"` | Required. Enter the registered coordinator HTTPS origin in lowercase without a path, slash, port or entry alias. |
-| `issuer` | `"https://login.example.org"` | Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check. |
+| `public_domain` | `"wavenet.zone"` | Optional bare domain, without a scheme or service label. |
+| `public_url` | `"https://connect.wavenet.zone"` | Optional. Omit to derive the coordinator from the public domain. |
+| `issuer` | `"https://login.wavenet.zone"` | Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check. |
 | `pairing_file` | `"/root/wave.link"` | Required for central registration. Point to the private WAV1 file or paste its one-use value at the hidden prompt. |
 | `network` | `"100.64.0.0/10"` | Automatic. Keep 100.64.0.0/10. Check local and carrier routes for overlap before installation. |
 | `all_to_all` | `true` | Optional. True permits communication between enrolled peers by default. Choose false for an isolated start. |
@@ -114,7 +123,7 @@ Use [join.toml](examples/installers/join.toml) for an attended login or [server.
 | `label` | `""` | Automatic if blank. Override the short hostname with a lowercase DNS label of up to 63 characters. |
 | `ca_file` | `""` | Optional. Specify the absolute path to the coordinator CA bundle. Leave blank for system trust. |
 | `gateway_site` | `-1` | Optional. Keep -1 to disable LAN publication. Use 0–254 only with a matching site invitation and the assigned .254/24 LAN. |
-| `coordinator` | `"https://connect.example.org"` | Required for human sign-in. Use the registered HTTPS origin without a port, path or trailing slash. |
+| `coordinator` | `"https://connect.wavenet.zone"` | Optional for human sign-in. Defaults to the coordinator under `public_domain`. |
 
 For an unattended host, choose **Sign in with WAVE** in [Site Manager](management/server/mesh/v6/README.md#use-site-manager) and open **Invite server**. Leave **Gateway site** blank for a standard endpoint. A gateway needs the approved site number here and the same `gateway_site` in its join recipe. Select **Create server invitation**, complete any additional approval and save the one-time result privately.
 
@@ -162,10 +171,10 @@ On a separate gateway, follow the [certificate and service preparation](examples
 
 | Field | Example or starting value | How to set it |
 |---|---|---|
-| `site_manager` | `"https://connect.example.org"` | Required. Match the registered Site Manager origin exactly. Never enter the shortcut or issuer here. |
-| `private.hostname` | `"nb-auth.lan"` | Required. Set a single lowercase label under .lan. The private certificate must cover this name. |
+| `site_manager` | `"https://connect.wavenet.zone"` | Optional. Match the registered Site Manager origin exactly. Never enter the shortcut or issuer here. |
+| `private.hostname` | `"nb-auth.wave.lan"` | Optional. Use one label under `wave.lan`. Existing explicit `.lan` shortcuts remain valid. The private certificate must cover this name. |
 | `private.ip` | `"172.16.2.254"` | Required. Use the assigned private gateway IPv4 on the client /24. It must have TCP 443 available. |
-| `public.hostname` | `"access.example.org"` | Required if [public] is present. Use a distinct DNS name on the public certificate and publish its A record separately. |
+| `public.hostname` | `"access.wavenet.zone"` | Optional. Use a distinct DNS name on the public certificate and publish its A record separately. |
 | `public.ip` | `"192.0.2.13"` | Required if [public] is present. Replace this test address with the IPv4 assigned to the receiving interface. |
 | `public.interface` | `"lab0"` | Required if [public] is present. Enter the local receiving interface name as shown by ip link. |
 | `public.port` | `9443` | Optional. Choose an unused TCP port from 1024 to 65535. Default 9443. Open explicitly with sudo ./setup entry open. |
@@ -175,7 +184,7 @@ sudo ./setup entry install
 sudo ./setup entry status
 ```
 
-The private listener binds to the specified IP on TCP 443. Clients on its /24 can open `https://nb-auth.lan/`. Confirm the fixed redirect to the approved manager. To permit the separate public shortcut, run `sudo ./setup entry open`. For the example, the public address is `https://access.example.org:9443/`. Replace the example host and address with the registered deployment values. The public DNS A record, upstream access, trusted certificates and access to the coordinator and issuer from the browser must already exist.
+The private listener binds to the specified IP on TCP 443. Clients on its /24 can open `https://nb-auth.wave.lan/`. Confirm the fixed redirect to the approved manager. To permit the separate public shortcut, run `sudo ./setup entry open`. For the example, the public address is `https://access.wavenet.zone:9443/`. Replace the example host and address with the registered deployment values. The public DNS A record, upstream access, trusted certificates and access to the coordinator and issuer from the browser must already exist.
 
 Run `sudo ./setup entry close` to end public shortcut access. Test both the closed public port and the still-active private link. The command uses the saved address even after a configuration edit. Close before changing the public listener, upgrading or reapplying WAVE firewall policy. Opening is temporary and ends at reboot. Neither link accepts callbacks, changes WAVE approval nor restricts independent access to the registered manager.
 

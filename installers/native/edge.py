@@ -1,4 +1,4 @@
-# edge.py|installers/native/edge.py|rev 4.0.0
+# edge.py|installers/native/edge.py|rev 4.1.0
 """Render the central proxy or build and activate the pinned Caddy distribution."""
 import argparse
 import base64
@@ -9,6 +9,7 @@ import pwd
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 import zipfile
@@ -219,6 +220,12 @@ def main():
                 and stat.S_IMODE(info.st_mode) in (0o400, 0o600) and info.st_size <= 65536):
             parser.error('expected a private owner-only installer TOML')
         cfg = tomllib.load(src)
+    # The normal installer passes a resolved origin. Direct edge rendering may
+    # receive the original recipe before its optional fields were expanded.
+    if 'public_url' not in cfg:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from source import PUBLIC_DOMAIN, default_coordinator
+        cfg['public_url'] = default_coordinator(cfg.get('public_domain', PUBLIC_DOMAIN))
     if a.action == 'render':
         if not a.root or not a.root.is_absolute() or a.root == Path('/'):
             parser.error('select an absolute staging root')
