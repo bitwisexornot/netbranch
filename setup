@@ -1,5 +1,5 @@
 #!/bin/bash
-# setup|setup|rev 1.4.0
+# setup|setup|rev 1.5.0
 set -euo pipefail
 cd -P -- "$(dirname -- "$0")"
 native=installers/native/netbranch-install
@@ -19,9 +19,11 @@ Start here as an ordinary user
 Use one host master (see docs/INSTALLATION-TOML.md)
   sudo ./setup check-master /root/netbranch/install.toml
   sudo ./setup expand /root/netbranch/install.toml
+  sudo ./setup verify-master /root/netbranch/install.toml
   sudo ./setup install-master /root/netbranch/install.toml [RELEASE]
   ./setup uuidv8 [--count N | --toml KEY ...]
 Check validates without writing. Expand places the selected host inputs only.
+Verify-master checks every projected file without writing.
 Install-master repeats expansion and starts installation of the primary role.
 Keep approved identities and enrollment tokens. Generate only newly allocated IDs.
 
@@ -82,7 +84,7 @@ HELP
 
 if (( $# == 0 )) && [[ -t 0 && -t 1 ]]; then set -- guide; fi
 case "${1-}" in
-    check-master|expand|install-master)
+    check-master|expand|verify-master|install-master)
         exec /usr/bin/python3 -IB installers/native/master.py "$@" ;;
     uuidv8)
         shift

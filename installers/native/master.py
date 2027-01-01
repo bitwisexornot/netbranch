@@ -1,4 +1,4 @@
-# master.py|installers/native/master.py|rev 1.0.1
+# master.py|installers/native/master.py|rev 1.1.0
 """Project one host's private TOML onto the existing NetBranch v6 installer contracts."""
 import argparse
 import base64
@@ -285,7 +285,7 @@ def preflight(outputs, generated):
             pending[path] = body, mode
             continue
         info = path.lstat()
-        check(info.st_gid == 0 and stat.S_IMODE(info.st_mode) == mode
+        check(info.st_gid == 0 and info.st_size == len(body) and stat.S_IMODE(info.st_mode) == mode
               and read(path, limit=len(body), private=False) == body,
               f'Existing output differs in owner, permissions or content at {path}')
     return pending
@@ -315,7 +315,7 @@ def publish(pending, generated):
 
 def main():
     parser = argparse.ArgumentParser(prog='./setup', description=__doc__)
-    parser.add_argument('action', choices=['check-master', 'expand', 'install-master'])
+    parser.add_argument('action', choices=['check-master', 'expand', 'verify-master', 'install-master'])
     parser.add_argument('master')
     parser.add_argument('release', nargs='?')
     args = parser.parse_args()
@@ -343,7 +343,9 @@ def main():
             source.integration('release').uuid4(release.name)
         if install and role != 'entry':
             check(os.access(NATIVE, os.X_OK), 'Run ./setup build as an ordinary user first')
-        if args.action != 'check-master':
+        if args.action == 'verify-master':
+            check(not pending, 'Missing projected input(s). Run check-master and review before expansion')
+        elif args.action != 'check-master':
             publish(pending, generated)
         for dest, (_, mode) in outputs.items():
             print(f'root:root {mode:04o} {dest}', flush=True)

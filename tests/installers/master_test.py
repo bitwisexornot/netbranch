@@ -1,4 +1,4 @@
-# master_test.py|tests/installers/master_test.py|rev 1.0.1
+# master_test.py|tests/installers/master_test.py|rev 1.1.0
 """Run as root on a disposable Ubuntu guest. No activation or network required."""
 import hashlib
 import os
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -105,6 +106,39 @@ class Master(unittest.TestCase):
             runtime = tomllib.loads((preview / 'etc/netbranch/central.toml').read_text())
             self.assertEqual(runtime['issuer'], ISSUER)
             self.assertNotIn('pg_password', runtime)
+
+    def test_verify_after_reservation_request_rewrite(self):
+        self.write(CENTRAL + SITE)
+        self.run_setup()
+        args = SimpleNamespace(action='reserve', request=self.out / 'site-request.toml',
+                               config=self.out / 'central.toml', non_interactive=True,
+                               label=None, interface=None, output=None, hosts=None, tsig=None)
+        master.dns.request_options(args)
+        self.assertEqual(args.output, self.out / 'cedar')
+        args.output.mkdir(mode=0o700)
+        (args.output / 'request.json').write_text('{}')
+        self.run_setup('verify-master')
+        self.run_setup()
+        self.assertEqual((args.output / 'request.json').read_text(), '{}')
+
+    def test_verify_requires_all_files_and_never_repairs(self):
+        self.write(CENTRAL)
+        self.run_setup('verify-master', success=False)
+        self.assertFalse(self.out.exists())
+        self.run_setup()
+        self.run_setup('verify-master')
+        token = self.out / 'wave.link'
+        token.unlink()
+        self.run_setup('verify-master', success=False)
+        self.assertFalse(token.exists())
+        self.run_setup()
+        token.chmod(0o644)
+        self.run_setup('verify-master', success=False)
+        self.assertEqual(stat.S_IMODE(token.stat().st_mode), 0o644)
+        token.chmod(0o600)
+        token.write_text('X' + LINK[1:] + '\n')
+        self.run_setup('verify-master', success=False)
+        self.assertTrue(token.read_text().startswith('X'))
 
     def test_attended_master_and_conflict(self):
         self.write(JOIN)
