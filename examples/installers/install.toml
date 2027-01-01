@@ -1,4 +1,4 @@
-# install.toml|examples/installers/install.toml|rev 1.0.0
+# install.toml|examples/installers/install.toml|rev 1.1.0
 # One coordinator per host. Copy outside Git into a root-owned 0700 directory, mode 0600.
 # For an endpoint use install-join.toml. For a separate gateway use install-entry.toml.
 # These are examples only. Never send this master, database passwords or keys to clients.
@@ -158,3 +158,10 @@ ha_seed_directory = ""
 # Requires requested_site. The three canonical infrastructure records are added automatically.
 # [site.expected_hosts]
 # files = "172.16.42.202"
+
+# Optional. Example archive = 204 assigns this additional host at 172.16.N.204.
+# The reservation carries this integer to WAVE even when N is allocated automatically.
+# Choose a free slot in 2–99 or 200–251 outside the WAVE service inventory.
+# Do not repeat labels or addresses from expected_hosts. Enrollment checks both.
+# [site.hosts]
+# archive = 204

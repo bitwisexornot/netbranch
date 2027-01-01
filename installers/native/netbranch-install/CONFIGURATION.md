@@ -1,4 +1,4 @@
-<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.3.0 -->
+<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.4.0 -->
 # Installer configuration and artifact inventory
 
 This inventory covers the NetBranch C++20 installer and its shared Python
@@ -32,7 +32,7 @@ recipes and 0755 for public service paths. Root owns the generated inputs.
 | `[join]` or a central host's optional `[companion]` | `generated/join.toml` or `generated/companion.toml`. The companion inherits build inputs and coordinator, without central credentials. Activate it explicitly with `--companion`. | 0600 |
 | `pairing` or `invitation` | Inline WAV1 becomes `generated/wave.link`. Inline NBI1 becomes `generated/build.invite`. Use an existing `pairing_file` or `invitation_file` instead to keep the original path. | 0600 |
 | `[trust]` | Certificate-only PEM inputs named `writer`, `issuer`, `coordinator` become `/etc/netbranch/roots/writer.crt`, `issuer.crt`, `coordinator.crt`. System trust applies to omitted fields. These copies serve Management and PowerDNS, WAVE HTTPS verification, or the agent respectively. | 0644 |
-| `[site]`, `[site.expected_hosts]` | `generated/site-request.toml` for a later reserve/enroll operation. A static map and requested number imply the three infrastructure IPv4 records. No site is allocated during expansion. | 0600 |
+| `[site]`, `[site.hosts]`, `[site.expected_hosts]` | `generated/site-request.toml` for a later reserve/enroll operation. A static map and requested number imply the three infrastructure IPv4 records. No site is allocated during expansion. | 0600 |
 | `[entry.private]` and optional `[entry.public]` | `/etc/nb-auth/entry.toml` for the separate browser gateway. The primary installation starts only the private link. | 0600 |
 | `[entry.files]` | Under `/etc/nb-auth/`, `ca.crt`, `nb-auth.crt` and optional `public.crt`, plus matching `nb-auth.key` and optional `public.key`. | Certificates 0644, keys 0600 |
 | `entry.files.caddy` and `caddy_sha256` | Optional reviewed amd64 executable at `/usr/local/libexec/nb-auth-caddy`. A preinstalled executable is required when omitted. | 0755 when copied |
@@ -164,6 +164,7 @@ access. Use a separately managed trusted ingress in an isolated deployment.
 | `reserve-site RECIPE REQUEST` using `schema`, `label`, `interface`, `output` | A branch administrator chooses a stable name and dedicated LAN device. Output defaults to the request's parent plus the label. |
 | `requested_site` | Optional exact branch number, 2 through 254 and below `dns_site_count`. When omitted the allocator selects the first available number. The shared writer serializes reservations. An occupied or mismatched number never falls back to another site. |
 | `[expected_hosts]` | Optional reviewed static hostname to IPv4 mapping. Requires `requested_site` and the three infrastructure addresses. The handoff binds it to the request. Enrollment checks every required address and permits additional valid gateway records. |
+| `[hosts]` | Optional additional host labels mapped to integer octets 2–99 or 200–251. The reservation passes these to WAVE and checks the generated addresses on return. Omit the table for unchanged legacy reservation bytes. |
 | `request.json`, `lan.toml`, `tsig.key` | Central generates and preserves these together. Reuse the request for retries. The site gets its assigned number and a private update key. |
 | `hosts.json` | The site's return inventory goes into the same private handoff directory before enrollment. Central verifies the request and assigned site, then loads DNS metadata. |
 

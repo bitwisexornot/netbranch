@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.3.0 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.4.0 -->
 # NetBranch C++20 source installer
 
 Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -417,6 +417,11 @@ the same inputs for recovery. Never reuse the other authority's key.
 stable label and one dedicated branch interface. A reviewed migration request
 can pin `requested_site` and `[expected_hosts]` to preserve an existing LAN.
 An occupied number stops reservation. A changed static address stops enrollment.
+For extra gateway-managed records, specify `[site.hosts]` in the host master
+or `[hosts]` in the generated-format request. For example, `archive = 204`
+reserves the site's .204 address. WAVE imports the integer octet with the
+LAN reservation. See [address rules](../../../docs/installation/central-sites.md)
+before selecting a label and address.
 
 ```bash
 sudo ./setup reserve-site /root/central.toml /root/cedar.toml
