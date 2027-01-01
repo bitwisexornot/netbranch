@@ -1,4 +1,4 @@
-# source.py|installers/native/source.py|rev 6.1.2
+# source.py|installers/native/source.py|rev 6.2.0
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
@@ -40,7 +40,9 @@ LEGACY_PROFILES = {
 }
 LEGACY_NOTICE = ('Existing v5 profile. Keep the legacy installation isolated and use '
                  'migrate --plan with a separate inventory before provisioning a clean host.')
-COMMON = dict(schema=1, dependencies='apt', go_bin='/usr/local/go/bin/go', source_cache='')
+PUBLIC_DOMAIN = 'wavenet.zone'
+LAN_DOMAIN = 'wave.lan'
+COMMON = dict(schema=1, public_domain=PUBLIC_DOMAIN, dependencies='apt', go_bin='/usr/local/go/bin/go', source_cache='')
 CENTRAL = dict(public_url='', issuer='', site=0, email='', pairing_file='',
                network='100.64.0.0/10', all_to_all=True, https_mode='auto',
                zerossl_eab_kid='', zerossl_eab_hmac='', caddy_source_zip='', dns_enabled=True,
@@ -91,6 +93,13 @@ def origin(s):
     return s
 
 
+def default_coordinator(domain):
+    # Validate the apex even when the caller supplies a separate registered origin.
+    check(type(domain) is str, 'expected public_domain to be a DNS name')
+    origin('https://' + domain)
+    return origin('https://connect.' + domain)
+
+
 def read_file(path):
     # A privileged run may read files supplied by its invoking user or root only.
     ids = {os.geteuid(), int(os.environ.get('SUDO_UID', os.geteuid()))}
@@ -139,6 +148,8 @@ def guide(raw, cfg, central):
         if key in raw and cfg[key] == sample:
             cfg[key] = ''
 
+    coordinator = default_coordinator(cfg['public_domain'])
+
     def ask(key, label):
         if key in raw and cfg[key] != '':
             return
@@ -155,7 +166,8 @@ def guide(raw, cfg, central):
             cfg[key] = prompt(label, default)
 
     if central:
-        ask('public_url', 'Public coordinator HTTPS origin, e.g. https://connect.example.org')
+        if 'public_url' not in raw or not cfg['public_url']:
+            cfg['public_url'] = prompt('Public coordinator HTTPS origin', coordinator)
         ask('site', 'Central site number, 0 for A or 1 for B')
         ask('all_to_all', 'Permit communication among all enrolled peers?')
         ask('https_mode', 'HTTPS owner, auto for Caddy or existing for your proxy')
@@ -201,7 +213,8 @@ def guide(raw, cfg, central):
             if key not in raw:
                 ask(key, label)
         if not cfg['coordinator'] and not cfg['invitation_file']:
-            cfg['coordinator'] = prompt('Coordinator HTTPS origin, blank for a server invitation')
+            answer = prompt(f'Coordinator HTTPS origin, type default for {coordinator}, blank for a server invitation')
+            cfg['coordinator'] = coordinator if answer == 'default' else answer
         if cfg['invitation_file'] or not cfg['coordinator']:
             ask('gateway_site', 'Gateway site number, -1 for ordinary server or 0 through 254 with a site invitation')
     if not cfg['source_cache']:
@@ -237,8 +250,13 @@ def inputs(raw, role, interactive, *, complete=False):
     for key, value in raw.items():
         check(key in cfg and type(value) == type(cfg[key]), f'unknown or incorrectly typed setting {key}')
         cfg[key] = value
+    coordinator = default_coordinator(cfg['public_domain'])
     if interactive:
         guide(raw, cfg, central)
+    elif central and 'public_url' not in raw:
+        cfg['public_url'] = coordinator
+    elif not central and 'coordinator' not in raw and not cfg['invitation_file']:
+        cfg['coordinator'] = coordinator
     check(cfg['schema'] == 1 and cfg['dependencies'] in ('apt', 'offline'), 'invalid schema or dependencies')
     if cfg['source_cache']:
         absolute(cfg['source_cache'])
@@ -397,7 +415,7 @@ def recipe(cfg, token_path=None):
         fields['pairing_file' if cfg['role'] == 'central' else 'invitation_file'] = str(token_path)
     example = REPO / 'examples/installers' / ('central.toml' if cfg['role'] == 'central' else
                                            'server.toml' if fields['invitation_file'] else 'join.toml')
-    lines = ['# installer.toml|generated/installer.toml|rev 4.1.0']
+    lines = ['# installer.toml|generated/installer.toml|rev 4.2.0']
     for line in example.read_text().splitlines()[1:]:
         if line.startswith('#') or '=' not in line:
             lines.append(line)
@@ -1178,7 +1196,8 @@ def activate(role, cfg, transaction):
 
 def rollout_digest(cfg, token):
     # Local, root-only comparison. Never disclose settings or the digest in logs.
-    settings = {k:v for k,v in cfg.items() if k not in ('pairing_file','invitation_file')}
+    # Persist the effective origins. A new derivation hint must leave the old resume digest intact.
+    settings = {k:v for k,v in cfg.items() if k not in ('pairing_file','invitation_file','public_domain')}
     return hashlib.sha256(json.dumps([settings, token], sort_keys=True).encode()).hexdigest()
 
 

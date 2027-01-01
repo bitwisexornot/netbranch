@@ -1,19 +1,21 @@
-# entry.toml|examples/installers/private-entry/entry.toml|rev 1.0.0
-# Required. Match the registered Site Manager origin exactly. Never enter the shortcut or issuer here.
-site_manager = "https://connect.example.org"
+# entry.toml|examples/installers/private-entry/entry.toml|rev 1.1.0
+# Optional. Keep this in sync with WAVE and the NetBranch Central recipe.
+public_domain = "wavenet.zone"
+# Optional. Omit to derive the manager from public_domain. Use only the approved origin.
+# site_manager = "https://connect.wavenet.zone"
 
 # Required. This link serves only the private LAN.
 [private]
-# Required. Set a single lowercase label under .lan. The private certificate must cover this name.
-hostname = "nb-auth.lan"
+# Optional. The private certificate must cover the chosen name.
+hostname = "nb-auth.wave.lan"
 
 # Required. Use the assigned private gateway IPv4 on the client /24. It must have TCP 443 available.
 ip = "172.16.2.254"
 
 # Optional. Omit this entire table for private-only operation. Access starts closed.
 [public]
-# Required if [public] is present. Use a distinct DNS name on the public certificate and publish its A record separately.
-hostname = "access.example.org"
+# Optional. Omit for access.<public_domain>. Publish its A record separately.
+# hostname = "access.wavenet.zone"
 
 # Required if [public] is present. Replace this test address with the IPv4 assigned to the receiving interface.
 ip = "192.0.2.13"

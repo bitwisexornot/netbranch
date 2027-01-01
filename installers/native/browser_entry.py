@@ -1,4 +1,4 @@
-# browser_entry.py|installers/native/browser_entry.py|rev 1.0.0
+# browser_entry.py|installers/native/browser_entry.py|rev 1.1.0
 """An optional LAN shortcut and a temporary, operator-controlled public shortcut."""
 import argparse
 import fcntl
@@ -16,7 +16,7 @@ import tomllib
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from source import check, origin
+from source import LAN_DOMAIN, PUBLIC_DOMAIN, check, default_coordinator, origin
 
 ETC = Path('/etc/nb-auth')
 BIN = Path('/usr/local/libexec/nb-auth-caddy')
@@ -30,18 +30,24 @@ PRIVATE = [ipaddress.ip_network(s) for s in ('10.0.0.0/8', '172.16.0.0/12', '192
 
 def parse(raw):
     cfg = tomllib.loads(raw.decode())
+    domain = cfg.pop('public_domain', PUBLIC_DOMAIN)
+    cfg.setdefault('site_manager', default_coordinator(domain))
     check(set(cfg) in ({'site_manager', 'private'}, {'site_manager', 'private', 'public'}),
           'Expected site_manager, [private] and optional [public]')
     origin(cfg['site_manager'])
     lan = cfg['private']
-    check(type(lan) is dict and set(lan) == {'hostname', 'ip'}, 'Check [private] keys')
+    check(type(lan) is dict, 'Expected [private] settings')
+    lan.setdefault('hostname', 'nb-auth.' + LAN_DOMAIN)
+    check(set(lan) == {'hostname', 'ip'}, 'Check [private] keys')
     check(isinstance(lan['hostname'], str) and re.fullmatch(
-        r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.]lan', lan['hostname']), 'Use a single host label under .lan')
+        r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.](?:' + re.escape(LAN_DOMAIN) + r'|lan)', lan['hostname']),
+          'Use a single host label under wave.lan or the existing .lan shortcut')
     check(type(lan['ip']) is str and any(ipaddress.IPv4Address(lan['ip']) in block for block in PRIVATE)
           and lan['ip'].split('.')[-1] not in ('0', '255'), 'Use a private gateway IPv4 address on a /24')
     if 'public' in cfg:
         pub = cfg['public']
         check(type(pub) is dict, 'Expected [public] settings')
+        pub.setdefault('hostname', 'access.' + domain)
         pub.setdefault('port', 9443)
         check(set(pub) == {'hostname', 'ip', 'interface', 'port'}, 'Check [public] keys')
         check(type(pub['hostname']) is str and origin('https://' + pub['hostname']) != cfg['site_manager'],

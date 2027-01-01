@@ -1,4 +1,4 @@
-# browser_entry_test.py|tests/installers/browser_entry_test.py|rev 1.0.0
+# browser_entry_test.py|tests/installers/browser_entry_test.py|rev 1.1.0
 """Check browser shortcuts without activating listeners or changing firewall policy."""
 from pathlib import Path
 import subprocess
@@ -35,6 +35,25 @@ class BrowserEntryTest(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 entry.parse(LAN.replace(b'nb-auth.lan', name))
 
+    def test_domain_defaults_and_overrides(self):
+        private = b'[private]\nip = "172.16.2.254"\n'
+        cfg = entry.parse(private)
+        self.assertNotIn('public', cfg)
+        self.assertEqual(cfg['site_manager'], 'https://connect.wavenet.zone')
+        self.assertEqual(cfg['private']['hostname'], 'nb-auth.wave.lan')
+        self.assertIn('nb-auth.wave.lan.', entry.lan_zone(cfg['private']))
+        self.assertIn('redir @entry https://connect.wavenet.zone/ 303', entry.render(cfg, False))
+        public = b'[public]\nip = "192.0.2.13"\ninterface = "lab0"\n'
+        cfg = entry.parse(private + public)
+        self.assertEqual(cfg['public']['hostname'], 'access.wavenet.zone')
+        cfg = entry.parse(b'public_domain = "example.org"\n' + private + public)
+        self.assertEqual(cfg['site_manager'], 'https://connect.example.org')
+        self.assertEqual(cfg['public']['hostname'], 'access.example.org')
+        self.assertEqual(cfg['private']['hostname'], 'nb-auth.wave.lan')
+        for domain in ('wave.lan', 'https://example.org', 'example.org/path', 'bad..zone'):
+            with self.subTest(domain=domain), self.assertRaises(ValueError):
+                entry.parse(f'public_domain = "{domain}"\n'.encode() + LAN)
+
     def test_public_port(self):
         self.assertEqual(entry.parse(BOTH)['public']['port'], 9443)
         for port in (1024, 9443, 65535):
@@ -55,7 +74,7 @@ class BrowserEntryTest(unittest.TestCase):
 
     def test_required_fields_and_unknown_keys(self):
         for line in BOTH.splitlines(keepends=True):
-            if not line.startswith(b'['):
+            if line.startswith((b'ip =', b'interface =')):
                 with self.subTest(missing=line), self.assertRaises(ValueError):
                     entry.parse(BOTH.replace(line, b''))
         for pos in (0, len(LAN), len(BOTH)):

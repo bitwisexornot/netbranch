@@ -1,4 +1,4 @@
-<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.2.1 -->
+<!-- CONFIGURATION.md|installers/native/netbranch-install/CONFIGURATION.md|rev 6.2.2 -->
 # Installer configuration and artifact inventory
 
 This inventory covers the NetBranch C++20 installer and its shared Python
@@ -57,7 +57,8 @@ the compiler, working tree and release before building.
 
 | TOML setting | Source, default and consumer |
 | --- | --- |
-| `public_url` | Required public origin. Use `https://connect.example.org` format. Derives the web and RPC host, relay path and transport verifier hostname. |
+| `public_domain` | Optional bare domain shared with WAVE. Defaults to `wavenet.zone` for central and join. Site DNS remains `wave.lan`. |
+| `public_url` | Optional registered HTTPS origin. Defaults to `https://connect.wavenet.zone` with the standard domain. Derives the web and RPC host, relay path and transport verifier hostname. |
 | `pairing_file` | Absolute private file or a pasted WAV1 value. The installer stores prompted input once and writes a reference. |
 | `issuer` | Derived from WAV1. An explicit value must match. A single approved origin serves the coordinator. |
 | `site` | Integer 0 or 1. Derives `172.16.0.254` or `172.16.1.254` for PowerDNS. Bind the address on the central LAN before activation. |
@@ -116,7 +117,7 @@ access. Use a separately managed trusted ingress in an isolated deployment.
 
 | Inputs | How the installer uses them |
 | --- | --- |
-| `role = "join"` and `coordinator` | An attended Linux workstation uses a public origin. Each person signs in through the browser service. |
+| `role = "join"` and `coordinator` | An attended Linux workstation defaults to `https://connect.<public_domain>` when the field and invitation are omitted. Each person signs in through the browser service. |
 | `role = "join"` and `invitation_file` | An unattended host uses NBI1. The coordinator is decoded and checked against any supplied value. |
 | `endpoint` | Optional local IPv4 address and reachable UDP port such as `192.0.2.50:51820`. Empty selects the outbound IPv4 address and port 51820. The address must be outside the overlay. |
 | `label` | Stable name displayed during device approval. Empty uses the lowercased short hostname. |

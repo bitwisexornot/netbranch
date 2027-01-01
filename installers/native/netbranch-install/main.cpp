@@ -1,4 +1,4 @@
-// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.2.0
+// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.3.0
 #include "schema.hpp"
 
 #include <openssl/evp.h>
@@ -135,7 +135,7 @@ void ask(nb::Settings& s,const std::string& key,const std::string& label,bool hi
     }
 }
 
-void guide(nb::Settings& s,bool site_action) {
+void guide(nb::Settings& s,bool site_action,const std::string& coordinator) {
     const bool central=s.text("role")=="central";
     auto replace=[&](const std::string& key, const std::string& example){
         if(s.at(key).supplied && s.text(key)==example) s.text(key).clear();
@@ -148,7 +148,11 @@ void guide(nb::Settings& s,bool site_action) {
         replace("zerossl_eab_hmac",std::string(43,'A'));
 
         if(!site_action){
-            ask(s,"public_url","Public coordinator HTTPS origin, e.g. https://connect.example.org");
+            if(s.text("public_url").empty()){
+                s.text("public_url")=coordinator;
+                s.at("public_url").supplied=false;
+            }
+            ask(s,"public_url","Public coordinator HTTPS origin");
             ask(s,"site","Central site number, 0 for A or 1 for B");
             ask(s,"all_to_all","Permit communication among all enrolled peers?");
             ask(s,"https_mode","HTTPS owner, auto for Caddy or existing for your proxy");
@@ -189,8 +193,11 @@ void guide(nb::Settings& s,bool site_action) {
         ask(s,"endpoint","Local IPv4:UDP port, blank for automatic selection",false,true);
         ask(s,"label","Device label, blank for hostname",false,true);
         ask(s,"ca_file","Coordinator CA file, blank for system trust",false,true);
-        if(s.text("coordinator").empty() && s.text("invitation_file").empty())
-            ask(s,"coordinator","Coordinator HTTPS origin, blank for a server invitation");
+        if(s.text("coordinator").empty() && s.text("invitation_file").empty()) {
+            // Blank has always selected the hidden NBI1 prompt. Preserve that choice.
+            ask(s,"coordinator","Coordinator HTTPS origin, type default for "+coordinator+", blank for a server invitation");
+            if(s.text("coordinator")=="default") s.text("coordinator")=coordinator;
+        }
         if(!s.text("invitation_file").empty()||s.text("coordinator").empty())
             ask(s,"gateway_site","Gateway site number, -1 for ordinary server or 0 through 254 with a site invitation");
     }
@@ -468,7 +475,14 @@ int run(const Options& opts) {
         require(opts.interactive,"set the central site number in the recipe");
         ask(settings,"site","Central site number, 0 for A or 1 for B");
     }
-    if(opts.interactive) guide(settings,opts.site());
+    const auto coordinator="https://connect."+settings.text("public_domain");
+    if(opts.interactive) guide(settings,opts.site(),coordinator);
+    else if(settings.text("role")=="central"){
+        if(!settings.at("public_url").supplied) settings.text("public_url")=coordinator;
+    } else if(!settings.at("coordinator").supplied && settings.text("invitation_file").empty()){
+        // Never compare a machine invitation to an inferred workstation default.
+        settings.text("coordinator")=coordinator;
+    }
 
     Scratch scratch(configuring?dest.parent_path()/("."+dest.stem().string()+".inputs"):
                     fs::path(geteuid()?"/tmp/nb-recipe":"/run/nb-recipe"));

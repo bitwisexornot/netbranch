@@ -1,4 +1,4 @@
-# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.2.1
+# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.3.0
 # Sourced by the checkout's setup entry point. The native installer owns
 # all privileged operations, protected file reads and credential prompts.
 
@@ -115,10 +115,11 @@ netbranch_guide() {
 
     if [[ $action == install ]]; then
         echo 'Step 2 of 4. Press Enter for the suggested recipe or enter a private absolute path.'
+        echo 'Default public domain wavenet.zone, private LAN DNS wave.lan. Check the registered origins before installation.'
         if [[ $role == central ]]; then
             echo 'Have the approved coordinator HTTPS origin, WAVE link (WAV1) and PostgreSQL writer settings ready.'
         else
-            echo 'Use the registered coordinator HTTPS origin for a workstation.'
+            echo 'For a workstation type default at the origin prompt or enter the exact registered coordinator HTTPS origin.'
             echo 'For a server, leave the origin blank and provide its one-use invitation (NBI1).'
             echo 'Keep gateway site -1 unless this server has an approved site invitation.'
         fi

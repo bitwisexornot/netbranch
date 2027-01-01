@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IB
-# configure_test.py|tests/installers/configure_test.py|rev 6.0.0
+# configure_test.py|tests/installers/configure_test.py|rev 6.1.0
 """Exercise the guided root installer using a guest-local pseudo-terminal."""
 import base64
 import json
@@ -102,7 +102,8 @@ class Configure(unittest.TestCase):
     def test_missing_report(self):
         result = self.unattended('central')
         self.assertEqual(result.returncode, 2)
-        for key in ('public_url', 'email', 'zerossl_eab_kid', 'zerossl_eab_hmac', 'pg_password', 'pairing_file'):
+        self.assertNotIn('public_url', result.stderr)
+        for key in ('email', 'zerossl_eab_kid', 'zerossl_eab_hmac', 'pg_password', 'pairing_file'):
             self.assertIn(key, result.stderr)
         self.assertFalse(self.path.exists())
 
@@ -157,6 +158,17 @@ class Configure(unittest.TestCase):
         self.assertNotIn('fixture-db-password', result.stdout + result.stderr)
         self.assertEqual(self.path.read_text(), content)
 
+    def test_default_workstation_origin(self):
+        terminal(self.command('join'), [('Local IPv4:UDP port', '192.0.2.11:51820'),
+                                        ('Device label', ''), ('Coordinator CA file', ''),
+                                        ('default for https://connect.wavenet.zone', 'default'),
+                                        ('System prerequisites', ''), ('Absolute path to Go', ''),
+                                        ('Local Go file proxy directory', '')])
+        cfg = tomllib.loads(self.path.read_text())
+        self.assertEqual(cfg['public_domain'], 'wavenet.zone')
+        self.assertEqual(cfg['coordinator'], 'https://connect.wavenet.zone')
+        self.assertFalse(cfg.get('invitation_file'))
+
     def test_template_prompts_for_placeholders(self):
         link = self.base / 'wave.link'
         link.write_text((EXAMPLES / 'wave.link').read_text())
@@ -199,8 +211,13 @@ class Configure(unittest.TestCase):
         self.path.chmod(0o600)
         result = self.unattended('join')
         self.assertEqual(result.returncode, 2)
-        for name in ('source_cache', 'coordinator', 'invitation_file'):
-            self.assertIn(name, result.stderr)
+        self.assertIn('source_cache', result.stderr)
+        self.assertNotIn('coordinator', result.stderr)
+        # Explicitly blank is still incomplete, different from selecting defaults.
+        self.path.write_text('coordinator = ""\n')
+        result = self.unattended('join')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('coordinator or invitation_file', result.stderr)
 
     def test_join_invitation_and_offline_cache(self):
         token = (EXAMPLES / 'build.invite').read_text().strip()

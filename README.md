@@ -1,4 +1,4 @@
-<!-- README.md|README.md|rev 6.0.8 -->
+<!-- README.md|README.md|rev 6.0.9 -->
 # NetBranch 6.0.0
 
 **Set up Ubuntu 26.04.** From the root of a reviewed checkout, run `./setup` in a terminal as an ordinary user with sudo access. Run `./setup --help` for the inputs even before building. The [setup runbook](SETUP_RUNBOOK.md) explains the TOML settings for each role and how to verify or resume an installation. For a new host, [get the source and start the guide](#build-and-install-from-source).
@@ -243,9 +243,10 @@ updates over the intended route before enabling DHCP.
 
 ## Prepare the deployment
 
-1. Choose exact HTTPS origins such as `https://login.example.org` for WAVE
-   and `https://connect.example.org` for NetBranch. Replace these reserved
-   examples with your DNS names. The issuer administrator approves the
+1. Confirm the public domain shared with WAVE. The default `wavenet.zone`
+   yields `https://login.wavenet.zone` for WAVE and `https://connect.wavenet.zone`
+   for NetBranch. Private site DNS stays under `wave.lan`. Keep approved
+   overrides in both installer profiles. The issuer administrator approves the
    pair and supplies a private `wave.link` file. Keep the [WAVE
    deployment](https://github.com/bitwisexornot/WAVE_Platform) separate.
 2. Prepare a dedicated PostgreSQL 17.11 or newer 17.x Management database
@@ -335,7 +336,7 @@ before deploying to `/usr/local/libexec/netbranch` and `/etc/netbranch`.
 System packages supply prerequisites. No prebuilt NetBranch installer
 package is needed.
 
-**Browser access.** Open [Site Manager](management/server/mesh/v6/README.md#use-site-manager) at the registered coordinator origin. Choose **View inventory only** to check enrolled devices and gateway sites, or **Sign in with WAVE** to manage peer access and server invitations. Both require WAVE approval. The dark console includes a responsive menu and uses local styles. A server with a one-use invitation can join from the terminal. On a configured LAN, `https://nb-auth.lan/` redirects to the registered Site Manager. Keep its registered origin in the recipe.
+**Browser access.** Open [Site Manager](management/server/mesh/v6/README.md#use-site-manager) at the registered coordinator origin. Choose **View inventory only** to check enrolled devices and gateway sites, or **Sign in with WAVE** to manage peer access and server invitations. Both require WAVE approval. The dark console includes a responsive menu and uses local styles. A server with a one-use invitation can join from the terminal. On a configured LAN, `https://nb-auth.wave.lan/` redirects to the registered Site Manager. Keep its registered origin in the recipe.
 
 To offer [optional browser shortcuts](examples/installers/private-entry/README.md), run `./setup entry --help` on the separate gateway. Specify the manager URL, LAN hostname and private address in [the entry configuration](examples/installers/private-entry/entry.toml) at `/etc/nb-auth/entry.toml`. For public access, add the public DNS name, assigned IP address, receiving interface and optional port. After DNS and certificate preparation, run `sudo ./setup entry install` once. The public shortcut starts closed and defaults to TCP 9443. Use `sudo ./setup entry open`, `sudo ./setup entry status` and `sudo ./setup entry close` to control it. Clients still need HTTPS access to both registered origins.
 

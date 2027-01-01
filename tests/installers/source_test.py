@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IB
-# source_test.py|tests/installers/source_test.py|rev 4.0.0
+# source_test.py|tests/installers/source_test.py|rev 4.1.0
 """Run in the Ubuntu 26.04 guest, without a privileged installation or a live issuer."""
 import base64
 import json
@@ -42,6 +42,33 @@ class SourceInstaller(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         self.assertNotIn('AAECAwQF', result.stdout + result.stderr)
         return result
+
+    def test_public_domain_default_and_override(self):
+        join = self.base / 'join.toml'
+        raw = 'role = "join"\nendpoint = "192.0.2.55:51820"\n'
+        join.write_text(raw)
+        result = self.execute('join.toml', 'plan')
+        self.assertEqual(json.loads(result.stdout)['coordinator'], 'https://connect.wavenet.zone')
+        join.write_text(raw + 'public_domain = "example.org"\n')
+        self.execute('join.toml')
+        cfg = tomllib.loads((self.root / 'etc/netbranch/agent.toml').read_text())
+        self.assertEqual(cfg['coordinator'], 'https://connect.example.org')
+        self.assertNotIn('public_domain', cfg)
+        join.write_text(raw + 'public_domain = "wave.lan"\n')
+        self.execute('join.toml', 'plan', code=2)
+
+    def test_central_default_with_wave_link(self):
+        central = self.base / 'central.toml'
+        raw = '\n'.join(line for line in central.read_text().splitlines()
+                        if not line.startswith(('public_domain =', 'public_url =', 'issuer =')))
+        central.write_text(raw + '\n')
+        self.execute('central.toml')
+        cfg = tomllib.loads((self.root / 'etc/netbranch/central.toml').read_text())
+        self.assertEqual(cfg['public_url'], 'https://connect.wavenet.zone')
+        self.assertEqual(cfg['issuer'], 'https://login.example.org')
+        self.assertNotIn('public_domain', cfg)
+        self.assertIn('connect.wavenet.zone', (self.root / 'etc/caddy/netbranch.Caddyfile').read_text())
+        self.assertIn('wave.lan', (self.root / 'usr/local/share/netbranch/dns/zones.sql').read_text())
 
     def test_central_plan(self):
         result = self.execute('central.toml', 'plan')

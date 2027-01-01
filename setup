@@ -1,5 +1,5 @@
 #!/bin/bash
-# setup|setup|rev 1.3.1
+# setup|setup|rev 1.4.0
 set -euo pipefail
 cd -P -- "$(dirname -- "$0")"
 native=installers/native/netbranch-install
@@ -16,6 +16,7 @@ Start here as an ordinary user
   ./setup build --offline    Use installed packages and the pinned header at
                              installers/native/netbranch-install/.build/toml.hpp
 
+The default public domain is wavenet.zone. LAN DNS uses wave.lan.
 Choose central with an approved WAVE link (WAV1) and a PostgreSQL writer.
 Choose join with the coordinator origin (workstation) or NBI1 invitation (server).
 Use companion for an agent on the coordinator, status to inspect the primary
@@ -61,9 +62,10 @@ root-owned /etc/nb-auth/entry.toml private (0600). No installer build is needed.
   sudo ./setup entry open      Open the optional public link until close or reboot
   sudo ./setup entry close     Close the public link and keep the private link
 
-Set site_manager to the registered HTTPS origin. Under [private], provide a
-.lan hostname and assigned LAN IPv4 address. For [public], provide a separate
-hostname, assigned IP and interface. The optional TCP port defaults to 9443.
+Site Manager defaults to https://connect.wavenet.zone. Under [private], supply
+the LAN IP for nb-auth.wave.lan. For [public], supply the assigned IP and
+interface for access.wavenet.zone. Explicit names override these defaults.
+The optional TCP port defaults to 9443.
 Close before changing public settings. Both links redirect to Site Manager.
 WAVE sign-in is required to view inventory or make changes. Closing the link
 does not change access to the registered Site Manager address.

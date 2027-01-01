@@ -1,7 +1,17 @@
-<!-- README.md|tests/installers/README.md|rev 5.3.4 -->
+<!-- README.md|tests/installers/README.md|rev 5.3.5 -->
 # Installer checks
 
 For end-to-end routing follow [the approved site gateway test](site-lan.md) after the installer and kernel preflights. Keep the two isolated endpoint states and one LAN host separate. Verify removal as well as admission.
+
+## Cross-repository DNS trial
+
+Build the native installer and stage it in its source directory. In a disposable Ubuntu 26.04 guest, place a reviewed WAVE checkout with the matching domain defaults at `/root/WAVE_Platform`. Run this from the NetBranch root.
+
+```bash
+sudo python3 -IB tests/installers/wave_domains_trial.py /root/WAVE_Platform
+```
+
+This test exchanges a site reservation, LAN inventory and WAV1 link using both repositories. It renders both central sites and a workstation. Only SQL allocation and approval responses are simulated. All generated material stays in a temporary private directory. No services are started.
 
 ## Source setup
 

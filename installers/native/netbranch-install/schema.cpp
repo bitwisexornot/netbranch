@@ -1,4 +1,4 @@
-// schema.cpp|installers/native/netbranch-install/schema.cpp|rev 4.2.0
+// schema.cpp|installers/native/netbranch-install/schema.cpp|rev 4.3.0
 #include "schema.hpp"
 
 #include <algorithm>
@@ -38,8 +38,9 @@ Settings parse(const std::string& input, const std::string& requested) {
     };
     add("schema", std::int64_t{1}, "Automatic. Keep integer 1 for the current installer format.");
     add("role", role, "Required. Use central for the coordinator and join for a workstation, server or gateway. The guide selects the role.");
+    add("public_domain", "wavenet.zone"s, "Optional. Public DNS domain without a scheme or service label. The private LAN uses wave.lan.");
     if (role == "central") {
-        add("public_url", ""s, "Required. Enter the registered coordinator HTTPS origin in lowercase without a path, slash, port or entry alias.");
+        add("public_url", ""s, "Optional. Default https://connect.<public_domain>. An explicit registered HTTPS origin takes precedence.");
         add("issuer", ""s, "Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check.");
         add("pairing_file", ""s, "Required for central registration. Point to the private WAV1 file or paste its one-use value at the hidden prompt.");
         add("site", std::int64_t{0}, "Optional. Choose 0 for the first central site (default) or 1 for its standby. Use a shared database and identity for both.");
@@ -71,7 +72,7 @@ Settings parse(const std::string& input, const std::string& requested) {
         add("endpoint", ""s, "Automatic if blank. Override with a reachable non-overlay IPv4 and UDP port such as 192.0.2.11:51820 on multihomed hosts.");
         add("label", ""s, "Automatic if blank. Override the short hostname with a lowercase DNS label of up to 63 characters.");
         add("ca_file", ""s, "Optional. Specify the absolute path to the coordinator CA bundle. Leave blank for system trust.");
-        add("coordinator", ""s, "Required for human sign-in. For an invited server this is automatic from NBI1. Use the registered HTTPS origin without a port or path.");
+        add("coordinator", ""s, "Optional. Workstations default to https://connect.<public_domain>. An invited server uses the NBI1 origin.");
         add("invitation_file", ""s, "Required for a server. Enter a private absolute path to the NBI1 file or use the hidden prompt. Leave blank for human enrollment.");
     }
     add("dependencies", "apt"s, "Optional. Use \"apt\" for package provisioning or \"offline\" with all prerequisites and a local Go proxy.");
@@ -116,7 +117,7 @@ Settings parse(const std::string& input, const std::string& requested) {
 
 std::string Settings::serialize() const {
     std::ostringstream out;
-    out << "# installer.toml|generated/installer.toml|rev 4.1.0\n";
+    out << "# installer.toml|generated/installer.toml|rev 4.2.0\n";
     for (const auto& field:fields) {
         toml::table one;
         std::visit([&](const auto& v){one.insert(field.key,v);},field.value);
