@@ -1,4 +1,4 @@
-# dns.py|installers/native/dns.py|rev 4.1.0
+# dns.py|installers/native/dns.py|rev 4.2.0
 """Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
 import argparse
 import base64
@@ -611,6 +611,38 @@ def install(c, tmp):
     run('systemctl', 'is-active', '--quiet', 'pdns.service')
 
 
+def request_body(path, data, requested, expected_hosts):
+    """Validate and serialize identically for reservation, enrollment and host expansion."""
+    check_requested_site(requested)
+    check(all(isinstance(data[k], str) for k in data if k != 'schema'), 'expected text settings')
+    label, interface = data['label'], data['interface']
+    identity = request_identity(label, interface, requested, expected_hosts)
+    check(re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
+    check(re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface) and interface not in ('lo','all','default'),
+          'invalid site interface')
+    folder = Path(data.get('output') or path.parent / label)
+    check(folder.is_absolute() and folder.resolve() == folder and re.fullmatch('/[A-Za-z0-9_./-]+', str(folder))
+          and folder not in (path.parent, path, Path('/')), 'use a new absolute handoff directory')
+    body = f"""# site-request.toml|site-request.toml|rev 4.0.0
+# Format version. Keep 1 for the current branch allocator.
+schema = 1
+# Stable label. The same label and its original key resume the same allocation.
+label = "{label}"
+# Destination LAN port. Keep the public and management interfaces separate.
+interface = "{interface}"
+# Root-owned handoff directory. Deliver lan.toml and tsig.key privately at this path.
+# Return the gateway-generated hosts.json here before enrolling the site.
+output = "{folder}"
+"""
+    if requested is not None:
+        body += ('# Preserve this reviewed branch number. Refuse conflicts instead of renumbering.\n'
+                 f'requested_site = {requested}\n')
+    if expected_hosts is not None:
+        body += '\n# Reviewed static addresses required in the gateway response.\n[expected_hosts]\n'
+        body += ''.join(f'{name} = "{addr}"\n' for name, addr in sorted(expected_hosts.items()))
+    return body, folder, identity
+
+
 def request_options(args):
     """Complete a branch recipe once. The returned inventory belongs beside its reserved key."""
     path = args.request
@@ -639,32 +671,8 @@ def request_options(args):
     for field in missing:
         question = 'Unique branch label' if field == 'label' else 'Dedicated IPv4 Ethernet port on the destination'
         data[field] = input(question + ': ').strip()
-    check(all(isinstance(data[k], str) for k in data if k != 'schema'), 'expected text settings')
     label, interface = data['label'], data['interface']
-    identity = request_identity(label, interface, requested, args.expected_hosts)
-    check(re.fullmatch('[a-z][a-z0-9-]{0,61}[a-z0-9]', label), 'invalid site label')
-    check(re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,14}', interface) and interface not in ('lo','all','default'),
-          'invalid site interface')
-    folder = Path(data.get('output') or path.parent / label)
-    check(folder.is_absolute() and folder.resolve() == folder and re.fullmatch('/[A-Za-z0-9_./-]+', str(folder))
-          and folder not in (path.parent, path, Path('/')), 'use a new absolute handoff directory')
-    body = f"""# site-request.toml|site-request.toml|rev 4.0.0
-# Format version. Keep 1 for the current branch allocator.
-schema = 1
-# Stable label. The same label and its original key resume the same allocation.
-label = "{label}"
-# Destination LAN port. Keep the public and management interfaces separate.
-interface = "{interface}"
-# Root-owned handoff directory. Deliver lan.toml and tsig.key privately at this path.
-# Return the gateway-generated hosts.json here before enrolling the site.
-output = "{folder}"
-"""
-    if requested is not None:
-        body += ('# Preserve this reviewed branch number. Refuse conflicts instead of renumbering.\n'
-                 f'requested_site = {requested}\n')
-    if args.expected_hosts is not None:
-        body += '\n# Reviewed static addresses required in the gateway response.\n[expected_hosts]\n'
-        body += ''.join(f'{name} = "{addr}"\n' for name, addr in sorted(args.expected_hosts.items()))
+    body, folder, identity = request_body(path, data, requested, args.expected_hosts)
     if args.action == 'reserve':
         with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as tmp:
             tmp.write(body)
