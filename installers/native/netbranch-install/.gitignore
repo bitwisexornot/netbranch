@@ -1,3 +1,5 @@
-# .gitignore|installers/native/netbranch-install/.gitignore|rev 4.0.0
+# .gitignore|installers/native/netbranch-install/.gitignore|rev 4.1.0
 /.build/
 /netbranch-install
+/uuidv8
+/uuidv8.tmp
