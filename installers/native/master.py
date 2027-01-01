@@ -1,4 +1,4 @@
-# master.py|installers/native/master.py|rev 1.0.0
+# master.py|installers/native/master.py|rev 1.0.1
 """Project one host's private TOML onto the existing NetBranch v6 installer contracts."""
 import argparse
 import base64
@@ -99,9 +99,8 @@ def writer(cfg):
         check(cfg['pg_user'] not in (cfg['mesh_user'], cfg['mesh_owner']),
               'Use a separate restricted login for PowerDNS')
     if cfg['https_mode'] == 'auto':
-        check(cfg['zerossl_eab_kid'] != source.EXAMPLES['zerossl_eab_kid']
-              and cfg['zerossl_eab_hmac'] != source.EXAMPLES['zerossl_eab_hmac'],
-              'Replace example ZeroSSL credentials')
+        check(all(cfg[k] != source.EXAMPLES[k] for k in ('email', 'zerossl_eab_kid', 'zerossl_eab_hmac')),
+              'Replace example ZeroSSL contact and credentials')
     if cfg['site'] == 1:
         seed = absolute(cfg['ha_seed_directory'])
         for name in ('wrapping.key', 'management.key', 'transport.pem'):
@@ -202,12 +201,12 @@ def entry(master, outputs):
     if 'caddy' in files or 'caddy_sha256' in files:
         check('caddy' in files and 'caddy_sha256' in files, 'Provide both Caddy binary and digest')
         binary = read(absolute(files['caddy']), limit=CADDY_LIMIT, private=False)
+        source.check_amd64(absolute(files['caddy']))
         check(hashlib.sha256(binary).hexdigest() == files['caddy_sha256'], 'Caddy SHA-256 mismatch')
         outputs[browser_entry.BIN] = (binary, 0o755)
     else:
         parents(browser_entry.BIN)
-        browser_entry.trusted(browser_entry.BIN)
-        check(os.access(browser_entry.BIN, os.X_OK), 'Install the reviewed Caddy executable first')
+        source.check_amd64(browser_entry.BIN)
     outputs[base / 'entry.toml'] = (body.encode(), 0o600)
 
 
@@ -238,12 +237,50 @@ def project(master, generated):
     return outputs
 
 
+def validate_layout(master, path, outputs, generated):
+    """Keep input ownership independent of generated files, retries and site handoffs."""
+    inputs = {path}
+    for name, keys in (('central', ('pairing_file', 'ha_seed_directory', 'caddy_source_zip')),
+                       ('join', ('invitation_file',)), ('companion', ('invitation_file',)),
+                       ('build', ('go_bin', 'source_cache')), ('trust', ('writer', 'issuer', 'coordinator'))):
+        section = master.get(name, {})
+        inputs.update(absolute(section[k]) for k in keys if section.get(k))
+    files = master.get('entry', {}).get('files', {})
+    inputs.update(absolute(v) for k, v in files.items() if k != 'caddy_sha256')
+    for item in inputs:
+        check(item not in outputs and generated not in item.parents and item != generated
+              and not any(out in item.parents or item in out.parents for out in outputs),
+              'Keep source files, the master and generated destinations separate')
+    request = outputs.get(generated / 'site-request.toml')
+    handoff = None
+    if request:
+        handoff = absolute(tomllib.loads(request[0].decode())['output'])
+        check(handoff != source.REPO and source.REPO not in handoff.parents and
+              all(handoff != item and handoff not in item.parents and item not in handoff.parents
+                  for item in inputs | outputs.keys()), 'Use a separate site handoff outside the checkout')
+        check(generated not in handoff.parents or handoff.parent == generated,
+              'Keep any local handoff directly below generated/')
+        if os.path.lexists(handoff):
+            info = handoff.lstat()
+            check(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o700,
+                  'Use a root-owned 0700 handoff')
+    if os.path.lexists(generated):
+        info = generated.lstat()
+        check(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o700,
+              'Expected a real, root-owned 0700 generated directory')
+        check(all(child in outputs or child == handoff for child in generated.iterdir()),
+              'Stale or unrelated generated inputs. Review the original files and use a clean master directory')
+
+
 def preflight(outputs, generated):
     pending = {}
     for path, (body, mode) in outputs.items():
         parents(path, allow_missing=True)
-        if path.parent == generated and os.path.lexists(generated):
-            check(stat.S_IMODE(generated.lstat().st_mode) == 0o700, 'Expected 0700 generated directory')
+        if path.parent != generated:
+            for folder in (source.ETC, ROOTS, browser_entry.ETC, browser_entry.BIN.parent):
+                if folder in path.parents and os.path.lexists(folder):
+                    check(folder.lstat().st_mode & 0o001,
+                          'Runtime service accounts need traversal access to installed files')
         if not os.path.lexists(path):
             pending[path] = body, mode
             continue
@@ -285,8 +322,9 @@ def main():
     os.umask(0o077)
     check(os.geteuid() == 0, 'Use sudo with a private host master')
     path = absolute(args.master)
-    check(path.suffix == '.toml' and source.REPO not in path.parents,
-          'Store a private TOML outside the source checkout')
+    check(path.suffix == '.toml' and not any(root in path.parents for root in
+          (source.REPO, source.ETC, source.BUILD, source.RECEIPT.parent, browser_entry.ETC)),
+          'Store a private TOML outside the source checkout and deployment directories')
     parents(path)
     check(stat.S_IMODE(path.parent.stat().st_mode) == 0o700, 'Use a root-owned 0700 master directory')
     generated = path.parent / 'generated'
@@ -294,11 +332,15 @@ def main():
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         master = tomllib.loads(read(path).decode())
         outputs = project(master, generated)
+        validate_layout(master, path, outputs, generated)
         pending = preflight(outputs, generated)
         role = master['role']
         install = args.action == 'install-master'
-        check(not args.release or (install and role != 'entry' and absolute(args.release)),
-              'Only install-master for central or join accepts a reviewed release path')
+        if args.release is not None:
+            check(install and role != 'entry', 'Only central and join installation accept a release path')
+            release = absolute(args.release)
+            check(release.parent == source.BUILD / 'releases', 'Use /netbranch-build/releases/<uuid>')
+            source.integration('release').uuid4(release.name)
         if install and role != 'entry':
             check(os.access(NATIVE, os.X_OK), 'Run ./setup build as an ordinary user first')
         if args.action != 'check-master':
@@ -309,14 +351,15 @@ def main():
             if role == 'entry':
                 os.execv(sys.executable, [sys.executable, '-IB', HERE / 'browser_entry.py', 'install'])
             extra = [args.release] if args.release else []
-            os.execv(NATIVE, [NATIVE, 'install', generated / (role + '.toml'), *extra])
+            os.execv(NATIVE, [NATIVE, 'install', generated / (role + '.toml'), *extra, '--non-interactive'])
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (UnicodeError, tomllib.TOMLDecodeError, binascii.Error):
-        sys.exit('Invalid master TOML, enrollment encoding or HA seed')
+    except (UnicodeError, tomllib.TOMLDecodeError, binascii.Error, ipaddress.AddressValueError,
+            TypeError, KeyError, OverflowError, RecursionError):
+        sys.exit('Invalid master TOML, address, enrollment encoding or HA seed')
     except (OSError, subprocess.SubprocessError):
         sys.exit('Check root-owned inputs, output directories, certificates, keys and available disk space')
     except ValueError as exc:

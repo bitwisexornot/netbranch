@@ -1,4 +1,4 @@
-# master_test.py|tests/installers/master_test.py|rev 1.0.0
+# master_test.py|tests/installers/master_test.py|rev 1.0.1
 """Run as root on a disposable Ubuntu guest. No activation or network required."""
 import hashlib
 import os
@@ -160,6 +160,45 @@ class Master(unittest.TestCase):
         self.run_setup(success=False)
         self.assertFalse((self.root / 'join.toml').exists())
 
+    def test_reject_stale_credentials_and_role_switch(self):
+        self.write(JOIN)
+        self.run_setup()
+        stale = self.out / 'build.invite'
+        stale.write_text(INVITE)
+        stale.chmod(0o600)
+        self.run_setup(success=False)
+        self.assertEqual(stale.read_text(), INVITE)
+        stale.unlink()
+        self.write(CENTRAL)
+        self.run_setup(success=False)
+        self.assertFalse((self.out / 'wave.link').exists())
+
+    def test_no_input_or_site_overlap(self):
+        for target in (self.path, self.out / 'central.toml', self.out / 'wave.link'):
+            self.write(CENTRAL + SITE.replace('[site]', f'[site]\noutput = "{target}"'))
+            self.run_setup(success=False)
+            self.assertFalse(self.out.exists())
+        self.write(JOIN + '[build]\ngo_bin="{}"\n'.format(self.out / 'join.toml'))
+        self.run_setup(success=False)
+        self.assertFalse(self.out.exists())
+
+    def test_invalid_typed_values_are_redacted(self):
+        for content in ('[build]\nsource_cache=42', '[trust]\ncoordinator=[]', 'invitation={}',
+                        'endpoint="private#mesh:1000"', 'endpoint="private#mesh"'):
+            self.write(JOIN.replace('endpoint = "192.0.2.61:51820"', '') + content)
+            self.run_setup(success=False)
+        self.assertFalse(self.out.exists())
+
+    def test_install_master_delegates_without_prompts(self):
+        self.write(JOIN)
+        release = '/netbranch-build/releases/26d12d65-8ffe-4a2f-a01a-fc8ecfdb0f9c'
+        self.addCleanup(os.umask, os.umask(0o077))
+        with patch.object(master, 'NATIVE', Path('/usr/bin/true')), patch.object(os, 'execv') as execute:
+            with patch.object(sys, 'argv', ['setup', 'install-master', str(self.path), release]):
+                master.main()
+            execute.assert_called_once_with(master.NATIVE, [
+                master.NATIVE, 'install', self.out / 'join.toml', release, '--non-interactive'])
+
     def test_rollback_after_second_link_error(self):
         outputs = master.project(tomllib.loads(CENTRAL), self.out)
         link = os.link
@@ -181,7 +220,7 @@ class Master(unittest.TestCase):
         cert.chmod(0o644)
         key.chmod(0o600)
         binary = self.root / 'reviewed'
-        binary.write_bytes(b'fixture executable')
+        binary.write_bytes(Path('/usr/bin/true').read_bytes())
         binary.chmod(0o755)
         data = dict(schema=1, role='entry', coordinator=COORDINATOR,
                     entry=dict(private=dict(hostname='nb-auth.lan', ip='172.16.42.254'),
@@ -204,6 +243,12 @@ class Master(unittest.TestCase):
         with patch.object(master, 'ROOTS', self.root / 'roots'):
             outputs = master.project(tomllib.loads(JOIN + f'[trust]\ncoordinator="{cert}"'), self.out)
             self.assertEqual(outputs[master.ROOTS / 'coordinator.crt'], (cert.read_bytes(), 0o644))
+            master.publish(master.preflight(outputs, self.out), self.out)
+            self.assertEqual(stat.S_IMODE(master.ROOTS.stat().st_mode), 0o755)
+            self.assertEqual(master.preflight(outputs, self.out), {})
+            master.ROOTS.chmod(0o700)
+            with self.assertRaises(ValueError):
+                master.preflight(outputs, self.out)
         cert.write_bytes(cert.read_bytes() + key.read_bytes())
         with self.assertRaises(ValueError):
             master.certificates(cert)
