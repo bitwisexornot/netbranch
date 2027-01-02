@@ -1,4 +1,4 @@
-// integration_test.go|management/server/mesh/v6/integration_test.go|rev 4.0.1
+// integration_test.go|management/server/mesh/v6/integration_test.go|rev 4.0.2
 package v6
 
 import (
@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"flag"
 	"net/http"
 	"os"
@@ -88,7 +89,11 @@ func exerciseRefreshBoundary(t *testing.T, db *sql.DB, c *Coordinator, req Reque
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			t.Error("refresh boundary rollback failed", err)
+		}
+	}()
 	var pid int
 	var serial int64
 	if err := tx.QueryRowContext(ctx, `SELECT pg_backend_pid(),p.serial FROM netbranch_v6.network n

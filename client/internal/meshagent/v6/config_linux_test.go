@@ -1,9 +1,10 @@
-// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.3
+// config_linux_test.go|client/internal/meshagent/v6/config_linux_test.go|rev 6.0.4
 //go:build linux && !android
 
 package v6
 
 import (
+	"errors"
 	"flag"
 	"net"
 	"os"
@@ -126,7 +127,11 @@ func TestKernel(t *testing.T) {
 	if err := c.apply(s, lease); err != nil {
 		t.Fatal("install", err)
 	}
-	defer c.withdraw()
+	defer func(initial config) {
+		if err := initial.withdraw(); err != nil {
+			t.Errorf("withdraw test interface: %v", err)
+		}
+	}(c)
 	routes, err := netlink.RouteList(nil, netlink.FAMILY_V4)
 	if err != nil || len(routes) != 1 || routes[0].Dst.String() != "100.64.0.2/32" {
 		t.Fatal("host route", err)
@@ -197,8 +202,8 @@ func TestKernel(t *testing.T) {
 	if err := c.withdraw(); err != nil {
 		t.Fatal(err)
 	}
-	if l, err := c.link(); l != nil || err != nil {
-		t.Fatal("interface left behind")
+	if l, err := c.link(); l != nil || !errors.Is(err, errLinkAbsent) {
+		t.Fatal("expected interface to be absent after withdrawal", err)
 	}
 	t.Log("PASS real kernel WireGuard, timed peer guard, active UID egress, gateway withdrawal and route replacement")
 	exerciseDNS(t, c)
@@ -256,7 +261,11 @@ func exercisePolicyTable(t *testing.T, c config) {
 	if err := netlink.LinkAdd(lan); err != nil {
 		t.Fatal(err)
 	}
-	defer netlink.LinkDel(lan)
+	defer func() {
+		if err := netlink.LinkDel(lan); err != nil {
+			t.Errorf("delete test VPN link: %v", err)
+		}
+	}()
 	if err := netlink.LinkSetUp(lan); err != nil {
 		t.Fatal(err)
 	}

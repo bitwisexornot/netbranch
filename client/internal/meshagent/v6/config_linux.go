@@ -1,4 +1,4 @@
-// config_linux.go|client/internal/meshagent/v6/config_linux.go|rev 6.0.1
+// config_linux.go|client/internal/meshagent/v6/config_linux.go|rev 6.0.2
 //go:build linux && !android
 
 // Package v6 implements the IPv4 Linux device service.
@@ -65,8 +65,8 @@ type state struct {
 }
 
 func secureFile(path string, allowGroup bool) ([]byte, error) {
-	real, err := filepath.EvalSymlinks(path)
-	if err != nil || !filepath.IsAbs(path) || real != path {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil || !filepath.IsAbs(path) || resolved != path {
 		return nil, errConfig
 	}
 	file, err := os.Open(path)
@@ -180,9 +180,9 @@ func (c config) lock() (*os.File, error) {
 	if os.MkdirAll(c.Directory, 0700) != nil {
 		return nil, errConfig
 	}
-	real, err := filepath.EvalSymlinks(c.Directory)
+	resolved, err := filepath.EvalSymlinks(c.Directory)
 	st, e := os.Stat(c.Directory)
-	if err != nil || e != nil || real != c.Directory || !st.IsDir() || st.Mode().Perm() != 0700 || st.Sys().(*syscall.Stat_t).Uid != 0 {
+	if err != nil || e != nil || resolved != c.Directory || !st.IsDir() || st.Mode().Perm() != 0700 || st.Sys().(*syscall.Stat_t).Uid != 0 {
 		return nil, errConfig
 	}
 	dir, err := os.Open(c.Directory)

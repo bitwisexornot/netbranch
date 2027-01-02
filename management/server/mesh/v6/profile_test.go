@@ -1,4 +1,6 @@
-// profile_test.go|management/server/mesh/v6/profile_test.go|rev 4.0.0
+// profile_test.go|management/server/mesh/v6/profile_test.go|rev 4.0.1
+//go:build unix
+
 package v6
 
 import (

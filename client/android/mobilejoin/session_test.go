@@ -1,4 +1,4 @@
-// session_test.go|client/android/mobilejoin/session_test.go|rev 6.1.0
+// session_test.go|client/android/mobilejoin/session_test.go|rev 6.1.1
 
 package mobilejoin
 
@@ -296,6 +296,12 @@ func TestConsentStorageAndRetirement(t *testing.T) {
 	}
 	if err := NewSession(p).Retire(); err != nil || len(p.stored) != 0 {
 		t.Fatal("cancel did not clear unsubmitted state")
+	}
+	if _, err := restore(p); err != errNoEnrollment {
+		t.Fatal("missing enrollment treated as a storage fault", err)
+	}
+	if err := NewSession(p).Retire(); err != nil {
+		t.Fatal("retiring an empty enrollment should be idempotent", err)
 	}
 	p.consent = true
 	p.stored = []byte("broken")

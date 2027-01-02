@@ -1,4 +1,4 @@
-// session.go|client/android/mobilejoin/session.go|rev 6.1.0
+// session.go|client/android/mobilejoin/session.go|rev 6.1.1
 
 // Package mobilejoin is the coordinator-only, attended Android v6 binding.
 // The VPN service owns one Session, independent of Activity recreation.
@@ -35,12 +35,13 @@ type Platform interface {
 }
 
 var (
-	errState   = errors.New("protected enrollment unavailable or belongs to another coordinator")
-	errDenied  = errors.New("approval rejected or coordinator identity changed")
-	errPending = errors.New("awaiting approval")
-	errOffline = errors.New("coordinator temporarily unavailable")
-	errConsent = errors.New("VPN permission required")
-	errTunnel  = errors.New("VPN could not apply the IPv4 map")
+	errNoEnrollment = errors.New("no saved enrollment")
+	errState        = errors.New("protected enrollment unavailable or belongs to another coordinator")
+	errDenied       = errors.New("approval rejected or coordinator identity changed")
+	errPending      = errors.New("awaiting approval")
+	errOffline      = errors.New("coordinator temporarily unavailable")
+	errConsent      = errors.New("VPN permission required")
+	errTunnel       = errors.New("VPN could not apply the IPv4 map")
 )
 
 type state struct {
@@ -80,7 +81,7 @@ func restore(p Platform) (*state, error) {
 		return nil, errState
 	}
 	if len(raw) == 0 {
-		return nil, nil
+		return nil, errNoEnrollment
 	}
 	var s state
 	if json.Unmarshal(raw, &s) != nil || !s.valid() {
@@ -152,10 +153,10 @@ func (s *Session) Run(origin string) error {
 		return errConsent
 	}
 	st, err := restore(s.p)
-	if err != nil {
+	if err != nil && !errors.Is(err, errNoEnrollment) {
 		return err
 	}
-	if st == nil {
+	if errors.Is(err, errNoEnrollment) {
 		if !validOrigin(origin) {
 			return errState
 		}
@@ -246,7 +247,10 @@ func (s *Session) Retire() error {
 		return errState
 	}
 	st, err := restore(s.p)
-	if err != nil || st == nil {
+	if errors.Is(err, errNoEnrollment) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	st.Retiring = true

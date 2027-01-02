@@ -1,4 +1,4 @@
-// wireguard_linux.go|client/internal/meshagent/v6/wireguard_linux.go|rev 6.0.2
+// wireguard_linux.go|client/internal/meshagent/v6/wireguard_linux.go|rev 6.0.3
 //go:build linux && !android
 
 package v6
@@ -170,13 +170,17 @@ func guard(l *wire.Lease, remove bool, g sitePlan) error {
 	_, err = nft(b.String(), "-f", "-")
 	return err
 }
+
+// Only a confirmed absence permits creating a new link or finishing withdrawal.
+var errLinkAbsent = errors.New("mesh interface absent")
+
 func (c config) link() (netlink.Link, error) {
 	l, err := netlink.LinkByName(iface)
 	var absent netlink.LinkNotFoundError
 	if errors.As(err, &absent) {
-		return nil, nil
+		return nil, errLinkAbsent
 	}
-	if err != nil || l.Type() != "wireguard" || l.Attrs().Alias != marker+":"+c.Installation {
+	if err != nil || l == nil || l.Type() != "wireguard" || l.Attrs().Alias != marker+":"+c.Installation {
 		return nil, fmt.Errorf("%w (unrecognized interface owner)", errDevice)
 	}
 	return l, nil
@@ -190,7 +194,7 @@ func (c config) withdraw() error {
 		c.ready.Store(false)
 	}
 	l, err := c.link()
-	if err != nil {
+	if err != nil && !errors.Is(err, errLinkAbsent) {
 		return err
 	}
 	if l != nil {
@@ -214,7 +218,7 @@ func (c config) apply(s *state, l *wire.Lease) error {
 		return err
 	}
 	link, err := c.link()
-	if err != nil {
+	if err != nil && !errors.Is(err, errLinkAbsent) {
 		return err
 	}
 	routes, err := c.checkRoutes(link)
@@ -399,7 +403,7 @@ func (c config) checkRoutes(link netlink.Link) ([]netlink.Route, error) {
 			if other, e := netlink.LinkByIndex(r.LinkIndex); e == nil {
 				name = other.Attrs().Name
 			}
-			return nil, fmt.Errorf("Private conflicts with IPv4 route %s on %s (table %d)", r.Dst, name, r.Table)
+			return nil, fmt.Errorf("private conflicts with IPv4 route %s on %s (table %d)", r.Dst, name, r.Table)
 		}
 	}
 	return all, nil

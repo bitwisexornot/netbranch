@@ -1,4 +1,4 @@
-// recovery.go|management/server/mesh/v6/recovery.go|rev 6.0.1
+// recovery.go|management/server/mesh/v6/recovery.go|rev 6.0.2
 package v6
 
 import (
@@ -108,7 +108,7 @@ func (c *Coordinator) authorizationURL(ctx context.Context, a adminSession, id, 
 }
 
 func (c *Coordinator) navigateDraft(w http.ResponseWriter, r *http.Request, admin, attempt string) {
-	deny := func() { http.Error(w, "Return to Site Manager and review the pending request.", 403) }
+	deny := func() { http.Error(w, "Return to Site Manager and review the pending request.", http.StatusForbidden) }
 	if admin == "" || r.Method == "POST" && !mutation(w, r, c.binding.Origin, admin, "admin") {
 		deny()
 		return
@@ -152,7 +152,7 @@ func (c *Coordinator) navigateDraft(w http.ResponseWriter, r *http.Request, admi
 		}
 	}
 	if errors.Is(err, ErrUnavailable) {
-		http.Error(w, "Try again from Site Manager.", 503)
+		http.Error(w, "Try again from Site Manager.", http.StatusServiceUnavailable)
 		return
 	}
 	if err != nil {

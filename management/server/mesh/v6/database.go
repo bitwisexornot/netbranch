@@ -1,4 +1,4 @@
-// database.go|management/server/mesh/v6/database.go|rev 4.0.0
+// database.go|management/server/mesh/v6/database.go|rev 4.0.1
 package v6
 
 import (
@@ -62,9 +62,17 @@ type databaseProfile struct {
 	CAFile   string `toml:"ca_file"`
 }
 
+// Commit consumes the transaction. Every earlier return still needs rollback.
+// Map unexpected driver failures to the owning command's stable error.
+func finishTransaction(tx *sql.Tx, result *error, failed error) {
+	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+		*result = failed
+	}
+}
+
 func rootCA(path string) (*x509.CertPool, error) {
 	if path == "" {
-		return nil, nil
+		return nil, ErrProfile
 	}
 	stat, err := os.Stat(path)
 	if err != nil || !filepath.IsAbs(path) || !stat.Mode().IsRegular() || stat.Mode().Perm()&0022 != 0 || stat.Size() > 2<<20 {
@@ -146,7 +154,7 @@ func openDatabase(ctx context.Context, config *pgx.ConnConfig, owner bool) (*sql
 
 // Migrate applies the full schema on an empty database in one transaction.
 // An existing complete base can be upgraded. Unknown partial schemas stop.
-func Migrate(ctx context.Context, path string) error {
+func Migrate(ctx context.Context, path string) (result error) {
 	cfg, err := loadDatabase(path)
 	if err != nil {
 		return err
@@ -160,7 +168,7 @@ func Migrate(ctx context.Context, path string) error {
 	if err != nil {
 		return errDatabase
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &result, errMigration)
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(86733073)`); err != nil {
 		return errMigration
 	}

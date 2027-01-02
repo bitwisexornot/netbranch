@@ -1,4 +1,4 @@
-// client_test.go|management/server/mesh/browser/client_test.go|rev 4.1.0
+// client_test.go|management/server/mesh/browser/client_test.go|rev 4.1.1
 
 package browser
 
@@ -319,7 +319,7 @@ func TestNoRedirectOrRetry(t *testing.T) {
 	var hits atomic.Int32
 	f := setup(t, func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		http.Redirect(w, r, issuer+"/other", 307)
+		http.Redirect(w, r, issuer+"/other", http.StatusTemporaryRedirect)
 	})
 	r := f.begin(t)
 	if _, err := f.c.CompleteLogin(t.Context(), &f.db, r); err != ErrRemote {

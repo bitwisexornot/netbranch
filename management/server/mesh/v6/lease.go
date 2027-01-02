@@ -1,4 +1,4 @@
-// lease.go|management/server/mesh/v6/lease.go|rev 6.0.2
+// lease.go|management/server/mesh/v6/lease.go|rev 6.0.3
 package v6
 
 import (
@@ -37,12 +37,12 @@ func (c *Coordinator) lease(ctx context.Context, key wgtypes.Key, req Request) (
 	return nil, ErrUnavailable
 }
 
-func (c *Coordinator) issueAttempt(ctx context.Context, key wgtypes.Key, req Request) (*Lease, error) {
+func (c *Coordinator) issueAttempt(ctx context.Context, key wgtypes.Key, req Request) (issued *Lease, result error) {
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &result, ErrUnavailable)
 	return c.issue(ctx, tx, key, req)
 }
 

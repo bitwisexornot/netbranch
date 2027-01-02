@@ -1,4 +1,4 @@
-// web.go|management/server/mesh/v6/web.go|rev 6.1.0
+// web.go|management/server/mesh/v6/web.go|rev 6.1.1
 package v6
 
 import (
@@ -41,12 +41,17 @@ var siteHTML string
 //go:embed site.css
 var siteCSS string
 
-// Only the embedded, reviewed styles are trusted CSS. View data stays under
-// html/template's contextual escaping, including all labels and draft fields.
-var siteStyle = template.CSS(adminlte.CSS + "\n" + siteCSS)
-var webPage = template.Must(template.New("nb").Funcs(template.FuncMap{
-	"stylesheet": func() template.CSS { return siteStyle },
-}).Parse(siteHTML))
+// Compile only embedded assets into the template. Keep all request and
+// database values in the contextually escaped view passed to Execute.
+var webPage = template.Must(parseSite(siteHTML, adminlte.CSS+"\n"+siteCSS))
+
+func parseSite(page, styles string) (*template.Template, error) {
+	const slot = "{{stylesheet}}"
+	if strings.Count(page, slot) != 1 || strings.Contains(styles, "{{") || strings.Contains(strings.ToLower(styles), "</style") {
+		return nil, ErrProfile
+	}
+	return template.New("nb").Parse(strings.Replace(page, slot, styles, 1))
+}
 
 // The inventory is capped at 500 rows. Count only gateways actually shown.
 func (v webView) GatewayCount() int {
@@ -123,9 +128,9 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 	// default-src and only the sign-in form may navigate to the WAVE issuer.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' "+c.binding.Issuer)
 	deny := func() {
-		http.Error(w, "Request expired or not authorized. Return to the initiating device or sign in again.", 403)
+		http.Error(w, "Request expired or not authorized. Return to the initiating device or sign in again.", http.StatusForbidden)
 	}
-	unavailable := func() { http.Error(w, "Service unavailable. Retry from Site Manager.", 503) }
+	unavailable := func() { http.Error(w, "Service unavailable. Retry from Site Manager.", http.StatusServiceUnavailable) }
 	if "https://"+r.Host != c.binding.Origin || r.URL.RawPath != "" || r.Method == "HEAD" || r.URL.Path != browser.CallbackPath && r.URL.RawQuery != "" {
 		deny()
 		return
@@ -170,7 +175,7 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, browser.ErrDenied) {
 				clearCookie(w, browser.CookieName)
 				c.cancelStepUp(ctx, attempt, g.ContinuationID)
-				http.Redirect(w, r, "/cancelled", 303)
+				http.Redirect(w, r, "/cancelled", http.StatusSeeOther)
 				return
 			}
 			if errors.Is(err, browser.ErrCallback) {
@@ -178,7 +183,7 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			clearCookie(w, browser.CookieName)
-			http.Redirect(w, r, "/restart", 303)
+			http.Redirect(w, r, "/restart", http.StatusSeeOther)
 			return
 		}
 		target := "/"
@@ -204,13 +209,13 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			c.cancelStepUp(ctx, attempt, g.ContinuationID)
 			c.revoke(ctx, g.AccessToken)
 			if errors.Is(err, ErrConflict) {
-				http.Redirect(w, r, "/changed", 303)
+				http.Redirect(w, r, "/changed", http.StatusSeeOther)
 				return
 			}
-			http.Redirect(w, r, "/restart", 303)
+			http.Redirect(w, r, "/restart", http.StatusSeeOther)
 			return
 		}
-		http.Redirect(w, r, target, 303)
+		http.Redirect(w, r, target, http.StatusSeeOther)
 	case "/auth/logout", "/invite", "/policy", "/withdraw":
 		if !mutation(w, r, c.binding.Origin, admin, "admin") {
 			deny()
@@ -223,7 +228,7 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			}
 			clearCookie(w, adminCookie)
 			clearCookie(w, browser.CookieName)
-			http.Redirect(w, r, "/", 303)
+			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
 		actor, err := c.inspectAdmin(ctx, admin, true, true)
@@ -270,7 +275,7 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if errors.Is(err, ErrConflict) {
-			http.Error(w, "The network changed. Reload Site Manager and review the request.", 409)
+			http.Error(w, "The network changed. Reload Site Manager and review the request.", http.StatusConflict)
 			return
 		}
 		if errors.Is(err, ErrUnavailable) {
@@ -281,7 +286,7 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			deny()
 			return
 		}
-		http.Redirect(w, r, target, 303)
+		http.Redirect(w, r, target, http.StatusSeeOther)
 
 	case "/":
 		actor, err := c.inspectAdmin(ctx, admin, false, true)
@@ -398,7 +403,7 @@ func (c *Coordinator) web(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.SetCookie(w, ck)
-		http.Redirect(w, r, next, 303)
+		http.Redirect(w, r, next, http.StatusSeeOther)
 	}
 }
 

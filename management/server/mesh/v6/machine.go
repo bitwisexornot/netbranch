@@ -1,4 +1,4 @@
-// machine.go|management/server/mesh/v6/machine.go|rev 6.0.1
+// machine.go|management/server/mesh/v6/machine.go|rev 6.0.2
 
 package v6
 
@@ -51,7 +51,7 @@ func (c *Coordinator) invite(ctx context.Context, site *int) (string, error) {
 // redeem locks the invitation, creates the machine admission, records the
 // receipt and assigns the peer address as one transaction. Nothing consumes
 // the invitation if the address pool or any constraint prevents issuance.
-func (c *Coordinator) redeem(ctx context.Context, key wgtypes.Key, req Request) (string, *Lease, error) {
+func (c *Coordinator) redeem(ctx context.Context, key wgtypes.Key, req Request) (joinID string, issued *Lease, result error) {
 	if !wire.ValidInvitation(req.Invitation, c.binding.Origin) || !c.binding.AllowMachines {
 		return "", nil, ErrDenied
 	}
@@ -62,7 +62,7 @@ func (c *Coordinator) redeem(ctx context.Context, key wgtypes.Key, req Request) 
 	if err != nil {
 		return "", nil, ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &result, ErrUnavailable)
 	// Serialize at the network before inserting an admission. Otherwise
 	// concurrent foreign-key checks obtain KEY SHARE first and deadlock
 	// when each transaction promotes its lock for address allocation.
@@ -175,7 +175,7 @@ func (c *Coordinator) ack(ctx context.Context, key wgtypes.Key, req Request) err
 	return nil
 }
 
-func (c *Coordinator) logout(ctx context.Context, key wgtypes.Key, req Request) error {
+func (c *Coordinator) logout(ctx context.Context, key wgtypes.Key, req Request) (result error) {
 	if !network.ValidID(req.Join) {
 		return ErrDenied
 	}
@@ -183,7 +183,7 @@ func (c *Coordinator) logout(ctx context.Context, key wgtypes.Key, req Request) 
 	if err != nil {
 		return ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &result, ErrUnavailable)
 	var token []byte
 	var expires sql.NullTime
 	var revoked bool
