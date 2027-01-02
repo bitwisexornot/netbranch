@@ -1,4 +1,4 @@
-// registration.go|management/server/mesh/v6/registration.go|rev 6.0.1
+// registration.go|management/server/mesh/v6/registration.go|rev 6.0.2
 
 // Package v6 contains the opt-in PostgreSQL-backed coordinator core.
 // No HTTP or gRPC listener is opened here.
@@ -150,7 +150,7 @@ func (b Bootstrap) connect(ctx context.Context, pairing string, client func(brow
 	return c, nil
 }
 
-func (c *Coordinator) ensurePrivateNetwork(ctx context.Context, all bool) error {
+func (c *Coordinator) ensurePrivateNetwork(ctx context.Context, all bool) (failure error) {
 	id, err := network.NewID()
 	if err != nil {
 		return ErrUnavailable
@@ -159,7 +159,7 @@ func (c *Coordinator) ensurePrivateNetwork(ctx context.Context, all bool) error 
 	if err != nil {
 		return ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &failure, ErrUnavailable)
 	b := c.binding
 	result, err := tx.ExecContext(ctx, `INSERT INTO netbranch_v6.network(id,client_id,organization,revision,suffix)
         VALUES($1,$2,$3,$4,$5) ON CONFLICT(singleton) DO NOTHING`, id, b.ClientID, b.OrganizationID, b.Revision, "nb."+strings.TrimPrefix(b.Origin, "https://"))

@@ -1,4 +1,4 @@
-// profile.go|management/server/mesh/v6/profile.go|rev 4.0.0
+// profile.go|management/server/mesh/v6/profile.go|rev 4.0.1
 package v6
 
 import (
@@ -6,12 +6,9 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/bitwisexornot/netbranch/management/server/mesh/browser"
 	network "github.com/bitwisexornot/netbranch/shared/mesh"
@@ -58,8 +55,7 @@ func protected(path string, secret bool) ([]byte, error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, ErrProfile
 	}
-	raw, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || raw.Nlink != 1 || !authorizedOwner(raw.Uid) {
+	if !protectedOwner(info) {
 		return nil, ErrProfile
 	}
 	m := info.Mode().Perm()
@@ -105,15 +101,4 @@ func Inspect(path string) (Profile, error) {
 	}
 	clear(parsed)
 	return p, nil
-}
-
-func authorizedOwner(uid uint32) bool {
-	if uid == 0 || int(uid) == os.Geteuid() {
-		return true
-	}
-	if os.Geteuid() != 0 {
-		return false
-	}
-	account, err := user.Lookup("netbranch-mesh")
-	return err == nil && account.Uid == strconv.Itoa(int(uid))
 }

@@ -1,4 +1,4 @@
-// operation.go|management/server/mesh/v6/operation.go|rev 6.0.0
+// operation.go|management/server/mesh/v6/operation.go|rev 6.0.1
 package v6
 
 import (
@@ -83,8 +83,7 @@ func changedOne(result sql.Result, err error) error {
 
 // Lock the writer row first, in the same order as admissions and delivery.
 // No remote calls run while PostgreSQL holds these locks.
-func (c *Coordinator) applyOperation(ctx context.Context, a adminSession, o operation, resumed *stepUp) (operationResult, error) {
-	var result operationResult
+func (c *Coordinator) applyOperation(ctx context.Context, a adminSession, o operation, resumed *stepUp) (result operationResult, failure error) {
 	if !o.valid(c.networkID) {
 		return result, errInput
 	}
@@ -95,7 +94,7 @@ func (c *Coordinator) applyOperation(ctx context.Context, a adminSession, o oper
 	if err != nil {
 		return result, ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &failure, ErrUnavailable)
 	var gen int64
 	err = tx.QueryRowContext(ctx, `SELECT generation FROM netbranch_v6.network
  WHERE id=$1 AND enabled AND revision=$2 FOR NO KEY UPDATE`, c.networkID, c.binding.Revision).Scan(&gen)

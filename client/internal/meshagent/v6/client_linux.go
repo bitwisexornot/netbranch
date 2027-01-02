@@ -1,4 +1,4 @@
-// client_linux.go|client/internal/meshagent/v6/client_linux.go|rev 6.0.1
+// client_linux.go|client/internal/meshagent/v6/client_linux.go|rev 6.0.2
 //go:build linux && !android
 
 package v6
@@ -94,7 +94,7 @@ func (d *device) decode(req wire.Request, packet *envelope.EncryptedMessage) (wi
 	return out, nil
 }
 
-var pending = errors.New("approval pending")
+var errPending = errors.New("approval pending")
 var errMapExpired = errors.New("map expired during coordinator interruption")
 
 func remoteError(err error) error {
@@ -102,7 +102,7 @@ func remoteError(err error) error {
 	case codes.PermissionDenied, codes.Unauthenticated, codes.InvalidArgument, codes.Aborted:
 		return errAuthority
 	case codes.FailedPrecondition:
-		return pending
+		return errPending
 	default:
 		return errTransport
 	}
@@ -181,7 +181,7 @@ func (d *device) enroll(ctx context.Context) error {
 			if err == nil {
 				break
 			}
-			if err != pending {
+			if !errors.Is(err, errPending) {
 				return err
 			}
 			select {
@@ -308,7 +308,7 @@ func Execute(ctx context.Context, path, action string, out io.Writer) error {
 		}
 		if s.ReviewURL != "" {
 			fmt.Fprintln(out, s.ReviewURL, s.DisplayCode)
-			return pending
+			return errPending
 		}
 		link, err := c.link()
 		if err != nil || link == nil || !s.Expires.After(time.Now()) {

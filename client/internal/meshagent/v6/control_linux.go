@@ -1,4 +1,4 @@
-// control_linux.go|client/internal/meshagent/v6/control_linux.go|rev 6.0.2
+// control_linux.go|client/internal/meshagent/v6/control_linux.go|rev 6.0.3
 //go:build linux && !android
 
 package v6
@@ -109,11 +109,11 @@ func show(r localStatus, out io.Writer) error {
 		fmt.Fprintf(out, "Active %s generation=%d serial=%d expires=%s\n", r.Address, r.Generation, r.Serial, r.Expires)
 	case "pending":
 		fmt.Fprintf(out, "Open %s and verify code %s for %s\n", r.Review, r.Code, r.Label)
-		return pending
+		return errPending
 	case "ready", "down", "retired", "starting":
 		fmt.Fprintln(out, r.State)
 		if r.State == "starting" {
-			return pending
+			return errPending
 		}
 	default:
 		return errControl

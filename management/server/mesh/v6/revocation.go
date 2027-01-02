@@ -1,4 +1,4 @@
-// revocation.go|management/server/mesh/v6/revocation.go|rev 6.0.0
+// revocation.go|management/server/mesh/v6/revocation.go|rev 6.0.1
 package v6
 
 import (
@@ -38,12 +38,12 @@ func (c *Coordinator) removeSession(ctx context.Context, tx *sql.Tx, binding str
 	return c.queueRevocation(ctx, tx, sealed, h[:], time.Now().Add(24*time.Hour))
 }
 
-func (c *Coordinator) endSession(ctx context.Context, admin, attempt string) error {
+func (c *Coordinator) endSession(ctx context.Context, admin, attempt string) (failure error) {
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &failure, ErrUnavailable)
 	if attempt != "" {
 		h := sha256.Sum256([]byte(attempt))
 		if _, err = tx.ExecContext(ctx, `DELETE FROM netbranch_browser.pending WHERE binding_digest=$1`, h[:]); err != nil {

@@ -1,4 +1,4 @@
-// web_test.go|management/server/mesh/v6/web_test.go|rev 6.1.0
+// web_test.go|management/server/mesh/v6/web_test.go|rev 6.1.1
 package v6
 
 import (
@@ -101,4 +101,24 @@ func TestSiteManagerViews(t *testing.T) {
 	render(webView{Title: "Add a server", Invite: "NBI1.<unsafe>"}, []string{"NBI1.&lt;unsafe&gt;", "build.invite"}, []string{"<form "})
 	render(webView{Title: "Device approved"}, []string{"Device approval is complete"}, []string{"<form "})
 	render(webView{Title: "Restart sign-in", Notice: "Try again"}, []string{"Return to Site Manager", "Try again"}, []string{"<form "})
+}
+
+func TestSiteTemplateBoundary(t *testing.T) {
+	const page = "<style>{{stylesheet}}</style><p>{{.}}</p>"
+	for _, css := range []string{"{{.}}", "</StYlE>"} {
+		if _, err := parseSite(page, css); err == nil {
+			t.Fatal("unexpected executable template content in stylesheet")
+		}
+	}
+	tmpl, err := parseSite(page, ".label{color:red}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rendered strings.Builder
+	if err := tmpl.Execute(&rendered, "<label>"); err != nil {
+		t.Fatal(err)
+	}
+	if rendered.String() != "<style>.label{color:red}</style><p>&lt;label&gt;</p>" {
+		t.Fatal("stylesheet or label escaped in the wrong context")
+	}
 }

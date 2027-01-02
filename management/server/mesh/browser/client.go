@@ -1,4 +1,4 @@
-// client.go|management/server/mesh/browser/client.go|rev 4.0.0
+// client.go|management/server/mesh/browser/client.go|rev 4.1.0
 
 // Package browser implements the confidential OAuth client for the v1 browser
 // interface. It never handles passwords, renders a login form, or issues grants.
@@ -31,15 +31,18 @@ const (
 )
 
 var (
-	ErrInvalid   = errors.New("invalid authorization input")
-	ErrRemote    = errors.New("authorization service unavailable or invalid response")
-	ErrInactive  = errors.New("authorization inactive or mismatched")
-	ErrCallback  = errors.New("invalid, expired or already used callback")
-	ErrDenied    = errors.New("authorization declined")
-	uuidPattern  = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
-	dnsLabel     = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-	publicSuffix = regexp.MustCompile(`^[a-z]{2,63}$`)
-	opaque       = regexp.MustCompile(`^[!-~]+$`)
+	ErrInvalid  = errors.New("invalid authorization input")
+	ErrRemote   = errors.New("authorization service unavailable or invalid response")
+	ErrInactive = errors.New("authorization inactive or mismatched")
+	ErrCallback = errors.New("invalid, expired or already used callback")
+	ErrDenied   = errors.New("authorization declined")
+	// Registration is generated here. Directory and continuation identifiers
+	// have independent owners and do not select a registration protocol.
+	registrationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	uuidPattern    = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	dnsLabel       = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	publicSuffix   = regexp.MustCompile(`^[a-z]{2,63}$`)
+	opaque         = regexp.MustCompile(`^[!-~]+$`)
 )
 
 var encoding = base64.RawURLEncoding.Strict()
@@ -61,7 +64,8 @@ func validRandom(s string) bool {
 func uuid() string {
 	var b [16]byte
 	rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
+	// The registration profile uses random UUIDv8 payloads with the RFC variant.
+	b[6] = b[6]&0x0f | 0x80
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
@@ -115,7 +119,7 @@ func validOrigin(s string) bool {
 // pool selects system trust. No HTTP proxy, cookies, redirects or TLS bypass.
 func New(issuer, origin string, cred Credentials, roots *x509.CertPool) (*Client, error) {
 	if issuer == origin || !validOrigin(issuer) || !validOrigin(origin) ||
-		!uuidPattern.MatchString(cred.ClientID) || !uuidPattern.MatchString(cred.OperationID) ||
+		!registrationID.MatchString(cred.ClientID) || !registrationID.MatchString(cred.OperationID) ||
 		!validRandom(cred.ClientSecret) || cred.ClientID == cred.OperationID {
 		return nil, ErrInvalid
 	}
@@ -159,11 +163,19 @@ func (c *Client) request(ctx context.Context, method, path string, body io.Reade
 		return ErrRemote
 	}
 	defer resp.Body.Close()
-	switch {
-	case path == "/revoke" && (resp.StatusCode == 200 || resp.StatusCode == 204):
-		return nil
-	case resp.StatusCode != 200 && !(path == "/register" && resp.StatusCode == 201):
+	// A generic success response cannot substitute for a committed operation.
+	expected := http.StatusOK
+	switch path {
+	case "/register":
+		expected = http.StatusCreated
+	case "/revoke":
+		expected = http.StatusNoContent
+	}
+	if resp.StatusCode != expected {
 		return ErrRemote
+	}
+	if expected == http.StatusNoContent {
+		return nil
 	}
 	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
@@ -258,7 +270,7 @@ type Claims struct {
 // Introspect checks a single exact scope. Call it again for every mutation.
 // Keep the original subject and organization when refreshing an existing grant.
 func (c *Client) Introspect(ctx context.Context, token, org, subject, scope string) (Claims, error) {
-	if !validOpaque(token) || !uuidPattern.MatchString(org) || !validScope(scope) {
+	if !validRandom(token) || !uuidPattern.MatchString(org) || !validScope(scope) {
 		return Claims{}, ErrInvalid
 	}
 	var r Claims
@@ -277,7 +289,7 @@ func (c *Client) Introspect(ctx context.Context, token, org, subject, scope stri
 // Revoke is idempotent at the issuer. Invalidate the local session before the
 // network call so an outage can never keep a browser session alive.
 func (c *Client) Revoke(ctx context.Context, token string) error {
-	if !validOpaque(token) {
+	if !validRandom(token) {
 		return ErrInvalid
 	}
 	return c.post(ctx, "/revoke", url.Values{"token": {token}}, nil)

@@ -1,4 +1,4 @@
-// login.go|management/server/mesh/browser/login.go|rev 4.0.0
+// login.go|management/server/mesh/browser/login.go|rev 4.1.0
 
 package browser
 
@@ -113,7 +113,7 @@ func (c *Client) callback(ctx context.Context, db PendingStore, r *http.Request)
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil || len(q) != 3 || len(q["state"]) != 1 || len(q["iss"]) != 1 || q.Get("iss") != c.issuer ||
 		!validRandom(q.Get("state")) || (len(q["code"]) != 1 && len(q["error"]) != 1) ||
-		(len(q["code"]) == 1 && !validOpaque(q.Get("code"))) {
+		(len(q["code"]) == 1 && !validRandom(q.Get("code"))) {
 		return Pending{}, "", ErrCallback
 	}
 	cookies := r.CookiesNamed(CookieName)
@@ -149,7 +149,7 @@ func (c *Client) CompleteLogin(ctx context.Context, db PendingStore, r *http.Req
 	if err := c.post(ctx, "/token", form, &token); err != nil {
 		return Grant{}, err
 	}
-	if !validOpaque(token.AccessToken) {
+	if !validRandom(token.AccessToken) {
 		return Grant{}, ErrRemote
 	}
 	accepted := false
