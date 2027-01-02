@@ -1,8 +1,9 @@
-// client_test.go|management/server/mesh/browser/client_test.go|rev 4.0.0
+// client_test.go|management/server/mesh/browser/client_test.go|rev 4.1.0
 
 package browser
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
@@ -22,6 +23,10 @@ import (
 
 const issuer = "https://login.example.com"
 const origin = "https://connect.example.com"
+
+// Distinct canonical base64url encodings of 32-byte synthetic values.
+var testCode = encoding.EncodeToString(bytes.Repeat([]byte{1}, 32))
+var testGrant = encoding.EncodeToString(bytes.Repeat([]byte{2}, 32))
 
 // Only the test binary has an in-memory store and a stand-in authority.
 type pendingStore struct {
@@ -103,6 +108,7 @@ func setup(t *testing.T, override http.HandlerFunc) *fixture {
 				in["operation_id"] != cred.OperationID || in["origin"] != origin || in["redirect_uri"] != origin+CallbackPath {
 				t.Error("invalid registration")
 			}
+			w.WriteHeader(http.StatusCreated)
 			_ = out.Encode(map[string]any{"issuer": issuer, "client_id": cred.ClientID, "organization_id": f.conn.OrganizationID, "revision": 1, "allow_machines": true})
 		case "/connection":
 			if r.Method != "GET" {
@@ -117,13 +123,13 @@ func setup(t *testing.T, override http.HandlerFunc) *fixture {
 			case "/token":
 				f.token.Add(1)
 				if len(r.PostForm) != 4 || r.PostForm.Get("code_verifier") != f.verifier ||
-					r.PostForm.Get("grant_type") != "authorization_code" || r.PostForm.Get("code") != "one-use" ||
+					r.PostForm.Get("grant_type") != "authorization_code" || r.PostForm.Get("code") != testCode ||
 					r.PostForm.Get("redirect_uri") != origin+CallbackPath {
 					t.Error("wrong code exchange")
 				}
-				_ = out.Encode(tokenReply{AccessToken: "test-grant", TokenType: "Bearer", ExpiresIn: 3600, Scope: Manage})
+				_ = out.Encode(tokenReply{AccessToken: testGrant, TokenType: "Bearer", ExpiresIn: 3600, Scope: Manage})
 			case "/introspect", "/revoke":
-				if len(r.PostForm) != 1 || r.PostForm.Get("token") != "test-grant" {
+				if len(r.PostForm) != 1 || r.PostForm.Get("token") != testGrant {
 					t.Error("wrong token form")
 				}
 				if path == "/revoke" {
@@ -184,7 +190,7 @@ func (f *fixture) begin(t *testing.T) *http.Request {
 		strings.Contains(redirect, cookie.Value) || strings.Contains(redirect, f.c.credentials.ClientSecret) {
 		t.Fatal("incorrect or unsafe authorization URL")
 	}
-	callback := url.Values{"state": {q.Get("state")}, "code": {"one-use"}, "iss": {issuer}}
+	callback := url.Values{"state": {q.Get("state")}, "code": {testCode}, "iss": {issuer}}
 	r := httptest.NewRequest("GET", origin+CallbackPath+"?"+callback.Encode(), nil)
 	r.AddCookie(cookie)
 	return r
@@ -228,13 +234,13 @@ func TestSingleUseAndRevocation(t *testing.T) {
 	if !(a == nil && b == ErrCallback || b == nil && a == ErrCallback) || f.token.Load() != 1 {
 		t.Fatalf("expected one callback, got %v and %v", a, b)
 	}
-	if err := f.c.Revoke(ctx, "test-grant"); err != nil || f.revoked.Load() != 1 {
+	if err := f.c.Revoke(ctx, testGrant); err != nil || f.revoked.Load() != 1 {
 		t.Fatal("revoke failed")
 	}
 }
 
 func TestCallbackBinding(t *testing.T) {
-	for _, name := range []string{"issuer", "missing-state", "repeated-state", "wrong-binding", "cookie-repeat", "expired", "method", "host", "path", "cancel"} {
+	for _, name := range []string{"issuer", "missing-state", "repeated-state", "short-code", "padded-code", "wrong-binding", "cookie-repeat", "expired", "method", "host", "path", "cancel"} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t, nil)
 			r := f.begin(t)
@@ -247,6 +253,10 @@ func TestCallbackBinding(t *testing.T) {
 				q.Del("state")
 			case "repeated-state":
 				q.Add("state", q.Get("state"))
+			case "short-code":
+				q.Set("code", "short")
+			case "padded-code":
+				q.Set("code", testCode+"=")
 			case "wrong-binding":
 				r.Header.Del("Cookie")
 				r.AddCookie(NewCookie())
@@ -326,5 +336,42 @@ func TestCanonicalOrigins(t *testing.T) {
 		if _, err := New(in, origin, NewCredentials(), nil); err != ErrInvalid {
 			t.Fatal("accepted a noncanonical origin")
 		}
+	}
+}
+
+func TestRegistrationIdentifiers(t *testing.T) {
+	cred := NewCredentials()
+	if cred.ClientID == cred.OperationID {
+		t.Fatal("duplicate IDs")
+	}
+	for _, id := range []string{cred.ClientID, cred.OperationID} {
+		if !registrationID.MatchString(id) || id[14] != '8' || !strings.ContainsRune("89ab", rune(id[19])) {
+			t.Fatal("registration ID layout")
+		}
+	}
+	for _, bad := range []string{"01234567-89ab-4def-8123-456789abcdef", "01234567-89ab-8def-c123-456789abcdef", "01234567-89AB-8def-8123-456789abcdef"} {
+		for _, v := range []Credentials{{bad, cred.OperationID, cred.ClientSecret}, {cred.ClientID, bad, cred.ClientSecret}} {
+			if _, err := New(issuer, origin, v, nil); err != ErrInvalid {
+				t.Fatal("accepted noncanonical registration identifier")
+			}
+		}
+	}
+}
+
+func TestExactResponseStatus(t *testing.T) {
+	var f *fixture
+	f = setup(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(f.conn)
+	})
+	if _, err := f.c.Register(t.Context(), f.pairing); err != ErrRemote {
+		t.Fatal("accepted registration without creation status")
+	}
+	if err := f.c.Revoke(t.Context(), testGrant); err != ErrRemote {
+		t.Fatal("accepted revoke without no-content status")
+	}
+	if err := f.c.Revoke(t.Context(), "short"); err != ErrInvalid {
+		t.Fatal("accepted malformed token")
 	}
 }
