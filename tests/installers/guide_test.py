@@ -1,4 +1,4 @@
-# guide_test.py|tests/installers/guide_test.py|rev 1.2.1
+# guide_test.py|tests/installers/guide_test.py|rev 1.3.0
 """Drive a copied guide in a guest PTY without running real sudo, APT or services."""
 import errno
 import os
@@ -20,6 +20,10 @@ NATIVE = Path('installers/native/netbranch-install')
 def script(path, body):
     path.write_text('#!/bin/bash\nset -eu\n' + body)
     path.chmod(0o755)
+
+
+def confirmed(*values):
+    return ''.join((value + '\n') * 2 for value in values)
 
 
 class Guide(unittest.TestCase):
@@ -191,7 +195,7 @@ esac
 
     def test_reviewed_release_requires_install(self):
         release = '/netbranch-build/releases/d07191af-37d9-482b-8535-27b19f94b020'
-        answers = f'central\n\nrelease\n?\n/tmp/release\n{release}/..\n{release}\n'
+        answers = 'central\n\nrelease\n?\n' + confirmed('/tmp/release', release + '/..', release)
         text = self.invoke(answers + '\n')
         self.assertEqual(text.count('Expected /netbranch-build/releases/<uuid>'), 2)
         self.assertIn(f'sudo ./setup install /root/central.toml {release}', text)
@@ -200,14 +204,22 @@ esac
         self.assertEqual(self.history, ['status --json', 'prepare central /root/central.toml'])
         self.invoke(answers + 'install\n')
         self.assertEqual(self.history[-2:], [f'install /root/central.toml {release}', 'status --json'])
-        self.invoke(f'companion\n\nrelease\n{release}\ninstall\n')
+        self.invoke('companion\n\nrelease\n' + confirmed(release) + 'install\n')
         self.assertEqual(self.history[-2:], [f'install /root/local-peer.toml {release} --companion',
                                              'status --companion --json'])
 
     def test_invalid_path_and_wrong_confirmation(self):
-        text = self.invoke('bad\njoin\nrelative.toml\n/root/../x.toml\n/root/bad;cmd.toml\n/root/site.toml\nyes\n')
+        paths = confirmed('relative.toml', '/root/../x.toml', '/root/bad;cmd.toml', '/root/site.toml')
+        text = self.invoke('bad\njoin\n' + paths + 'yes\n')
         self.assertEqual(text.count('Use a canonical absolute .toml path.'), 3)
         self.assertEqual(self.history, ['status --json', 'prepare join /root/site.toml'])
+
+    def test_reject_mismatched_paths_and_allow_quit_at_repeat(self):
+        text = self.invoke('join\n/root/one.toml\n/root/two.toml\n' + confirmed('/root/three.toml') + '\n')
+        self.assertIn('Entries differ', text)
+        self.assertEqual(self.history, ['status --json', 'prepare join /root/three.toml'])
+        self.invoke('join\n/root/one.toml\nq\n')
+        self.assertEqual(self.history, ['status --json'])
 
     def test_resume_uses_original_files(self):
         self.states.write_text('commissioning-interrupted\nservices-active\n')
@@ -215,7 +227,7 @@ esac
         self.assertEqual(self.history, ['status --json'])
         self.invoke('central\n\ninstall\n')
         self.assertEqual(self.history, ['status --json'])
-        self.invoke('central\n/root/original.toml\nresume\n')
+        self.invoke('central\n' + confirmed('/root/original.toml') + 'resume\n')
         self.assertEqual(self.history, ['status --json', 'resume-install /root/original.toml', 'status --json'])
 
     def test_installed_or_unhealthy(self):

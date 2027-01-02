@@ -1,4 +1,4 @@
-# dns.py|installers/native/dns.py|rev 4.1.0
+# dns.py|installers/native/dns.py|rev 4.2.0
 """Ubuntu 26.04 authoritative DNS, shared writer initialization and site enrollment."""
 import argparse
 import base64
@@ -638,7 +638,12 @@ def request_options(args):
         raise ValueError('missing settings: ' + ', '.join(missing))
     for field in missing:
         question = 'Unique branch label' if field == 'label' else 'Dedicated IPv4 Ethernet port on the destination'
-        data[field] = input(question + ': ').strip()
+        while True:
+            value = input(question + ': ')
+            if not value or value == input('Repeat the same value: '):
+                data[field] = value.strip()
+                break
+            print('Entries differ. Enter both values again.', file=sys.stderr)
     check(all(isinstance(data[k], str) for k in data if k != 'schema'), 'expected text settings')
     label, interface = data['label'], data['interface']
     identity = request_identity(label, interface, requested, args.expected_hosts)

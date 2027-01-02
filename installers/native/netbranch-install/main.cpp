@@ -1,4 +1,4 @@
-// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.3.0
+// main.cpp|installers/native/netbranch-install/main.cpp|rev 4.4.0
 #include "schema.hpp"
 
 #include <openssl/evp.h>
@@ -81,7 +81,7 @@ void write_private(const fs::path& p,const std::string& data) {
     require(fsync(f.fd)==0,"cannot synchronize private file");
 }
 
-// New recipe and hidden inputs are prepared on the destination filesystem.
+// New recipe and private inputs are prepared on the destination filesystem.
 // Only a complete, validated recipe is published. Earlier files survive errors.
 struct Scratch {
     fs::path path;
@@ -97,28 +97,49 @@ struct Scratch {
     }
 };
 
-std::string question(const std::string& label,const std::string& fallback="",bool hidden=false) {
+// Direct terminal I/O keeps visible enrollment values out of redirected
+// stdout, stderr and JSON. Never fall back to a pipe for a private prompt.
+std::string question(const std::string& label,const std::string& fallback="",bool secret=false) {
+    FD tty(open("/dev/tty",O_RDWR|O_CLOEXEC|O_NOCTTY|O_NOFOLLOW));
     termios original{};
-    if(hidden){
-        require(tcgetattr(STDIN_FILENO,&original)==0,"private prompt requires a terminal");
-        auto muted=original;
-        muted.c_lflag&=~ECHO;
-        require(tcsetattr(STDIN_FILENO,TCSANOW,&muted)==0,"cannot hide terminal input");
+    require(tcgetattr(tty.fd,&original)==0,"configuration requires a terminal");
+    auto visible=original;
+    visible.c_lflag|=ECHO|ICANON;
+    auto show=[&](std::string_view text){
+        while(!text.empty()){
+            auto n=write(tty.fd,text.data(),text.size());
+            if(n<0&&errno==EINTR) continue;
+            require(n>0,"cannot write terminal prompt");
+            text.remove_prefix(static_cast<std::size_t>(n));
+        }
+    };
+    auto line=[&](std::string_view prompt){
+        std::array<char,4096> data{};
+        require(tcsetattr(tty.fd,TCSANOW,&visible)==0,"cannot enable terminal echo");
+        ssize_t n;
+        try {
+            show(prompt);
+            n=read(tty.fd,data.data(),data.size());
+        } catch(...) {
+            tcsetattr(tty.fd,TCSANOW,&original);
+            throw;
+        }
+        require(tcsetattr(tty.fd,TCSANOW,&original)==0,"cannot restore terminal input");
+        require(n>0&&static_cast<std::size_t>(n)<data.size()&&data[n-1]=='\n',
+                "input ended or was too long");
+        return std::string(data.data(),static_cast<std::size_t>(n-1));
+    };
+    if(secret) show("Visible input. Stop terminal recording before pasting.\n");
+    auto prompt=label+(fallback.empty()||secret?"":" ["+fallback+"]")+": ";
+    for(;;){
+        auto answer=line(prompt);
+        if(answer.empty()) return fallback;
+        if(answer==line("Repeat the same value: ")) return answer;
+        show("Entries differ. Enter both values again.\n");
     }
-    std::cerr<<label;
-    if(!fallback.empty()&&!hidden) std::cerr<<" ["<<fallback<<"]";
-    std::cerr<<": "<<std::flush;
-    std::string answer;
-    bool ok=static_cast<bool>(std::getline(std::cin,answer));
-    if(hidden){
-        require(tcsetattr(STDIN_FILENO,TCSANOW,&original)==0,"cannot restore terminal input");
-        std::cerr<<'\n';
-    }
-    require(ok&&answer.size()<4096,"input ended or was too long");
-    return answer.empty()?fallback:answer;
 }
 
-void ask(nb::Settings& s,const std::string& key,const std::string& label,bool hidden=false,bool optional=false) {
+void ask(nb::Settings& s,const std::string& key,const std::string& label,bool secret=false,bool optional=false) {
     auto& f=s.at(key);
     if(f.supplied&&(optional||!std::holds_alternative<std::string>(f.value)||!s.text(key).empty())) return;
     if(auto p=std::get_if<bool>(&f.value)) {
@@ -131,7 +152,7 @@ void ask(nb::Settings& s,const std::string& key,const std::string& label,bool hi
         auto [next,err]=std::from_chars(input.data(),end,*n);
         require(err==std::errc{}&&next==end,"enter a number for "+key);
     } else {
-        s.text(key)=question(label,s.text(key),hidden);
+        s.text(key)=question(label,s.text(key),secret);
     }
 }
 
@@ -194,7 +215,7 @@ void guide(nb::Settings& s,bool site_action,const std::string& coordinator) {
         ask(s,"label","Device label, blank for hostname",false,true);
         ask(s,"ca_file","Coordinator CA file, blank for system trust",false,true);
         if(s.text("coordinator").empty() && s.text("invitation_file").empty()) {
-            // Blank has always selected the hidden NBI1 prompt. Preserve that choice.
+            // Blank has always selected the private NBI1 prompt. Preserve that choice.
             ask(s,"coordinator","Coordinator HTTPS origin, type default for "+coordinator+", blank for a server invitation");
             if(s.text("coordinator")=="default") s.text("coordinator")=coordinator;
         }
@@ -557,7 +578,7 @@ int run(const Options& opts) {
 int main(int argc,char** argv) {
     umask(0077);
     if(argc<2||std::string_view(argv[1])=="--help"){
-        std::cout<<"NetBranch source installer 4.2.0\n"
+        std::cout<<"NetBranch source installer 4.4.0\n"
             "Short commands use absolute paths. Only prepare prompts for missing answers.\n"
             "  prepare [central|join] RECIPE     configure, trial-render and show the plan\n"
             "  install RECIPE [RELEASE]         verify, deploy the declared role and check health\n"

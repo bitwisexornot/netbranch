@@ -1,4 +1,4 @@
-# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.3.0
+# guide.sh|installers/native/netbranch-install/guide.sh|rev 1.4.0
 # Sourced by the checkout's setup entry point. The native installer owns
 # all privileged operations, protected file reads and credential prompts.
 
@@ -14,6 +14,20 @@ netbranch_prompt() {
             help|'?') printf '%s\n' "$2" ;;
             *) return 0 ;;
         esac
+    done
+}
+
+# Menu choices and explicit activation words are actions. Only settings
+# and paths require matching entries. An empty answer selects the default.
+netbranch_value() {
+    local first
+    while :; do
+        netbranch_prompt "$1" "$2"
+        [[ -n $REPLY ]] || return 0
+        first=$REPLY
+        netbranch_prompt 'Repeat the same value:' "$2"
+        [[ $first == "$REPLY" ]] && return 0
+        echo 'Entries differ. Enter both values again.'
     done
 }
 
@@ -113,6 +127,7 @@ netbranch_guide() {
         *) echo 'Check the existing receipt and service logs before recovery. No changes made.' >&2; exit 1 ;;
     esac
 
+    echo 'Enter each nonblank setting and path twice. Press Enter once for a default.'
     if [[ $action == install ]]; then
         echo 'Step 2 of 4. Press Enter for the suggested recipe or enter a private absolute path.'
         echo 'Default public domain wavenet.zone, private LAN DNS wave.lan. Check the registered origins before installation.'
@@ -123,12 +138,12 @@ netbranch_guide() {
             echo 'For a server, leave the origin blank and provide its one-use invitation (NBI1).'
             echo 'Keep gateway site -1 unless this server has an approved site invitation.'
         fi
-        echo 'Keep secrets in root-only files or enter them at the hidden prompts. The installer asks only for missing inputs.'
+        echo 'Secrets are visible. Stop terminal recording before pasting or use root-only input files.'
     else
         echo 'Step 2 of 4. Select the unchanged original recipe to recover the interrupted installation.'
     fi
     while :; do
-        netbranch_prompt "Recipe [$path]" \
+        netbranch_value "Recipe [$path]" \
             'Press Enter for the displayed path or enter an absolute .toml path in a private root-owned directory. Keep enrollment inputs beside it.'
         REPLY=${REPLY:-$path}
         if [[ $REPLY =~ ^/[a-zA-Z0-9_+./-]+\.toml$ && $REPLY != *//* &&
@@ -163,7 +178,7 @@ netbranch_guide() {
         "Only the exact word $confirm authorizes system changes and service startup. Enter stops here and keeps the recipe."
     if [[ $action == install && $REPLY == release ]]; then
         while :; do
-            netbranch_prompt 'Reviewed release directory' \
+            netbranch_value 'Reviewed release directory' \
                 'Use the absolute /netbranch-build/releases/<uuid> path staged for this role and source revision.'
             if [[ $REPLY =~ ^/netbranch-build/releases/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]]; then
                 release=("$REPLY")

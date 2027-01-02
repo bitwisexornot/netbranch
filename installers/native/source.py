@@ -1,10 +1,9 @@
-# source.py|installers/native/source.py|rev 6.2.0
+# source.py|installers/native/source.py|rev 6.3.0
 """Root-owned source installation and independently testable configuration renderer."""
 import argparse
 import base64
 import binascii
 import fcntl
-import getpass
 import grp
 import hashlib
 import importlib.util
@@ -21,6 +20,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import termios
 import tomllib
 from urllib.parse import urlsplit
 import uuid
@@ -134,13 +134,36 @@ def parse_token(value, prefix):
     return origin(decode(address).decode('ascii')), value
 
 
-def prompt(label, default=''):
-    suffix = f' [{default}]' if default != '' else ''
-    print(label + suffix + ': ', file=sys.stderr, end='', flush=True)
-    line = sys.stdin.readline()
-    if not line:
-        raise EOFError('input ended before configuration was complete')
-    return line.strip() or str(default)
+def prompt(label, default='', *, secret=False):
+    """Compare original terminal entries before any stripping or conversion."""
+    suffix = f' [{default}]' if default != '' and not secret else ''
+    fd = os.open('/dev/tty', os.O_RDWR | os.O_CLOEXEC | os.O_NOCTTY | os.O_NOFOLLOW)
+    try:
+        original = termios.tcgetattr(fd)
+        visible = original.copy()
+        visible[3] |= termios.ECHO | termios.ICANON
+
+        def line(question):
+            termios.tcsetattr(fd, termios.TCSANOW, visible)
+            try:
+                os.write(fd, question.encode())
+                data = os.read(fd, 4096)
+            finally:
+                termios.tcsetattr(fd, termios.TCSANOW, original)
+            check(data.endswith(b'\n') and len(data) < 4096, 'input ended or was too long')
+            return data[:-1].decode()
+
+        if secret:
+            os.write(fd, b'Visible input. Stop terminal recording before pasting.\n')
+        while True:
+            first = line(label + suffix + ': ')
+            if not first:
+                return str(default)
+            if first == line('Repeat the same value: '):
+                return first if secret else first.strip()
+            os.write(fd, b'Entries differ. Enter both values again.\n')
+    finally:
+        os.close(fd)
 
 
 def guide(raw, cfg, central):
@@ -175,7 +198,7 @@ def guide(raw, cfg, central):
             ask('email', 'ZeroSSL ACME contact email')
             ask('zerossl_eab_kid', 'ZeroSSL EAB key ID')
             if not cfg['zerossl_eab_hmac']:
-                cfg['zerossl_eab_hmac'] = getpass.getpass('ZeroSSL EAB HMAC key: ')
+                cfg['zerossl_eab_hmac'] = prompt('ZeroSSL EAB HMAC key', secret=True)
             if 'caddy_source_zip' not in raw:
                 ask('caddy_source_zip', 'Absolute Caddy source ZIP path, blank for default cache or download')
         ask('dns_enabled', 'Configure authoritative PowerDNS on this central host?')
@@ -187,7 +210,7 @@ def guide(raw, cfg, central):
             ask('pg_user', 'Database role for PowerDNS')
             ask('pg_ca', 'Absolute path to the PostgreSQL CA bundle')
             if not cfg['pg_password']:
-                cfg['pg_password'] = getpass.getpass('PowerDNS PostgreSQL password: ')
+                cfg['pg_password'] = prompt('PowerDNS PostgreSQL password', secret=True)
         else:
             ask('pg_host', 'PostgreSQL writer name on the certificate')
             ask('pg_port', 'PostgreSQL TCP port')
@@ -195,11 +218,11 @@ def guide(raw, cfg, central):
         ask('mesh_database', 'Coordinator database')
         ask('mesh_user', 'Coordinator runtime login')
         if not cfg['mesh_password']:
-            cfg['mesh_password'] = getpass.getpass('Coordinator runtime password: ')
+            cfg['mesh_password'] = prompt('Coordinator runtime password', secret=True)
         if 'mesh_owner' not in raw:
             ask('mesh_owner', 'Migration login, blank if the schema is current')
         if cfg['mesh_owner'] and not cfg['mesh_owner_password']:
-            cfg['mesh_owner_password'] = getpass.getpass('Migration login password: ')
+            cfg['mesh_owner_password'] = prompt('Migration login password', secret=True)
         if 'pg_hostaddr' not in raw:
             ask('pg_hostaddr', 'Writer IPv4, blank for DNS')
         if 'issuer_ca_file' not in raw:
@@ -299,7 +322,7 @@ def inputs(raw, role, interactive, *, complete=False):
         value = ''
         cfg[token_name] = ''
     if interactive and not value and (central or path or not cfg['coordinator']):
-        value = getpass.getpass(f'Paste {prefix} enrollment string: ')
+        value = prompt(f'Paste {prefix} enrollment string', secret=True)
     if not value and (central or path or not cfg['coordinator']):
         missing.append(token_name if central or path else 'coordinator or invitation_file')
     check(not missing, 'missing required inputs: ' + ', '.join(missing))

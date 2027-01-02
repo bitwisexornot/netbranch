@@ -1,4 +1,4 @@
-<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.1.0 -->
+<!-- SETUP_RUNBOOK.md|SETUP_RUNBOOK.md|rev 1.2.0 -->
 # NetBranch setup runbook
 
 Use this runbook for the Ubuntu 26.04 amd64 source installer. Start in the root of the reviewed Git checkout. Run `./setup --help` at any time, including before the native installer exists.
@@ -15,7 +15,9 @@ Use this runbook for the Ubuntu 26.04 amd64 source installer. Start in the root 
 | Agent beside a coordinator | `companion` | `/root/local-peer.toml` | Active coordinator and a separate join recipe |
 | Optional browser shortcut | `./setup entry --help` | `/etc/nb-auth/entry.toml` | Separate gateway, reviewed Caddy binary, DNS, certificates and free listener addresses |
 
-**You can start with no recipe.** Run `./setup` as an ordinary user in a terminal. The guide checks the selected installation and asks for missing inputs. Enter `?` at a guide prompt for the meaning of that choice or `q` to stop. At a recipe question, enter the requested value or accept a displayed default. Password and one-use enrollment prompts hide input. Type the confirmation word only after reviewing the plan.
+**You can start with no recipe.** Run `./setup` as an ordinary user in a terminal. The guide checks the selected installation and asks for missing inputs. Enter `?` at a guide prompt for the meaning of that choice or `q` to stop. Enter each nonblank setting or path twice, exactly as typed. A mismatch discards both entries. Press Enter once for a displayed default or an optional blank. Menu choices and the final activation word still take a single answer. Review the plan before authorizing activation.
+
+**Use a private terminal.** Passwords, EAB keys and one-use enrollment strings are visible while you type or paste. The installer reads them directly from the terminal and keeps them out of its regular output and diagnostics. Stop screen sharing and terminal recording before using these prompts. Where session recording is mandatory, use protected input files instead.
 
 On a host with an existing v5 deployment, start with [migration planning](#8-existing-v5-deployments). Do not feed a v5 profile into the fresh installer.
 
@@ -73,7 +75,7 @@ For upgrades retain the existing files through commissioning. An existing exact 
 | `public_domain` | `"wavenet.zone"` | Optional bare domain, without a scheme or service label. |
 | `public_url` | `"https://connect.wavenet.zone"` | Optional. Omit to derive the coordinator from the public domain. |
 | `issuer` | `"https://login.wavenet.zone"` | Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check. |
-| `pairing_file` | `"/root/wave.link"` | Required for central registration. Point to the private WAV1 file or paste its one-use value at the hidden prompt. |
+| `pairing_file` | `"/root/wave.link"` | Required for central registration. Point to the private WAV1 file or paste its one-use value at the visible terminal prompt. |
 | `network` | `"100.64.0.0/10"` | Automatic. Keep 100.64.0.0/10. Check local and carrier routes for overlap before installation. |
 | `all_to_all` | `true` | Optional. True permits communication between enrolled peers by default. Choose false for an isolated start. |
 
@@ -85,7 +87,7 @@ For upgrades retain the existing files through commissioning. An existing exact 
 | `caddy_source_zip` | `""` | Optional in auto mode. Specify the verified Caddy 2.11.9 source ZIP or leave blank for the pinned cache and online fallback. |
 | `email` | `"ops@example.org"` | Required in auto mode. Enter the monitored address for ZeroSSL ACME notices. Omit for existing ingress. |
 | `zerossl_eab_kid` | `Replace sample` | Required in auto mode. Replace the sample with the ZeroSSL ACME external account binding ID. |
-| `zerossl_eab_hmac` | `Replace sample` | Required in auto mode. Use the matching MAC key as issued. Prefer the hidden prompt and keep the recipe private. |
+| `zerossl_eab_hmac` | `Replace sample` | Required in auto mode. Use the matching MAC key as issued. Prefer the visible terminal prompt and keep the recipe private. |
 
 In managed mode, Caddy owns TCP 80 and 443. Supply the ACME account contact and the two matching EAB values. In existing mode, the proxy owner provisions and renews TLS and applies the generated proxy fragment. Omit the EAB fields for that mode. Check that HTTPS reaches the intended services before inviting peers. See [managed HTTPS](docs/installation/managed-https.md).
 
@@ -99,11 +101,11 @@ In managed mode, Caddy owns TCP 80 and 443. Supply the ACME account contact and 
 | `pg_port` | `5432` | Optional. Set the shared PostgreSQL TCP port from 1 to 65535. Default 5432. |
 | `pg_database` | `"netbranch_dns"` | Required for PowerDNS. Use a dedicated database separate from mesh_database. |
 | `pg_user` | `"netbranch_dns"` | Required for PowerDNS. Enter the restricted gpgsql service login for pg_database. |
-| `pg_password` | `""` | Required for PowerDNS. Enter the password for pg_user privately or use the hidden prompt. |
+| `pg_password` | `""` | Required for PowerDNS. Enter the password for pg_user privately or use the visible terminal prompt. |
 | `pg_ca` | `"/etc/ssl/certs/ca-certificates.crt"` | Required. Give an absolute PEM trust bundle path for the writer. Keep the default for a system-trusted issuer. |
 | `mesh_database` | `"netbranch_mesh"` | Required. Use the same coordinator database on A and B. Keep it separate from the DNS database. |
 | `mesh_user` | `"netbranch_mesh"` | Required. Use the restricted PostgreSQL login with mesh_v6_runtime membership, never the migration owner. |
-| `mesh_password` | `""` | Required. Enter the password for mesh_user privately or use the hidden prompt. |
+| `mesh_password` | `""` | Required. Enter the password for mesh_user privately or use the visible terminal prompt. |
 | `mesh_owner` | `""` | Optional pair. Supply a separate schema migration login only for migration. Leave both owner fields blank otherwise. |
 | `mesh_owner_password` | `""` | Required with mesh_owner. Supply that login’s password. This stays out of the deployed runtime profile. |
 | `pg_hostaddr` | `""` | Optional. Enter the writer IPv4 address if DNS is unavailable. TLS still checks pg_host. |

@@ -1,4 +1,4 @@
-<!-- README.md|installers/native/netbranch-install/README.md|rev 6.2.8 -->
+<!-- README.md|installers/native/netbranch-install/README.md|rev 6.3.0 -->
 # NetBranch C++20 source installer
 
 Start with the [setup runbook](../../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -41,7 +41,7 @@ In a terminal, run `./setup` from the reviewed repository root as an ordinary us
 
 1. If the installer is missing, choose `build` for normal bootstrap or `offline` for preinstalled packages and the pinned header. Set the application source mirror separately in the recipe. Rebuild with `./setup build` after changing revisions.
 2. The guide checks the selected receipt with sudo. On a new host, accept the proposed path with Enter or supply an absolute private TOML path. The installer collects missing answers, tries the render, saves a successful plan's inputs and displays the plan.
-3. Review the destination, ports, peer policy and [required approvals](#2-answer-questions-once). Press Enter to stop or type `install` to build and activate the selected role. To use a reviewed staged release instead, type `release`, enter its absolute `/netbranch-build/releases/<uuid>` directory, review the manifest and type `install` to activate. Enter at this second confirmation also stops. The installer verifies the release against the role, source revision and dependency locks.
+3. Review the destination, ports, peer policy and [required approvals](#2-confirm-configuration-values). Press Enter to stop or type `install` to build and activate the selected role. To use a reviewed staged release instead, type `release`, enter its absolute `/netbranch-build/releases/<uuid>` directory, review the manifest and type `install` to activate. Enter at this second confirmation also stops. The installer verifies the release against the role, source revision and dependency locks.
 4. The guide checks service status again. Complete the [connection checks](#verify-the-wave-connection) before admitting traffic.
 
 An active installation is left intact. An interrupted first install offers `resume` with the original files. Any other unresolved installation state needs inspection before recovery. The guide never selects an upgrade or rollback. Use `sudo ./setup status --companion` to inspect the separate local agent without beginning enrollment.
@@ -119,7 +119,9 @@ saves the recipe without the combined plan, and
 performs the individual central deployment. Choose one form for each
 operation. Keep named options for v5 migration and for guided site requests.
 
-## 2. Answer questions once
+<a id="2-answer-questions-once"></a>
+
+## 2. Confirm configuration values
 
 The WAVE administrator first authorizes the issuer and coordinator pair,
 using the same `public_domain` in the WAVE site table and the NetBranch
@@ -158,8 +160,11 @@ sudo ./setup prepare central /root/central.toml
 Start with a missing or partial recipe. An existing settings file must be
 a regular file owned by the user running the command with mode 0400 or
 0600. Use an absolute path in a private root-owned directory when writing
-a recipe. Enter accepts the displayed default. Passwords, the EAB MAC key
-and enrollment strings are read with terminal echo disabled.
+a recipe. Press Enter once for a default. Type or paste each nonblank
+setting twice. If the entries differ, the installer asks for both again.
+Passwords, the EAB MAC key and enrollment strings are visible on the
+terminal. Stop screen sharing and recording first. To avoid displaying a
+value, supply it in a protected file before running the installer.
 
 - Enter the public HTTPS origin and central site, then select automatic
   Caddy ownership or an existing proxy. For automatic HTTPS, supply the
