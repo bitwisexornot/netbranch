@@ -1,4 +1,4 @@
-<!-- README.md|examples/installers/README.md|rev 6.2.4 -->
+<!-- README.md|examples/installers/README.md|rev 6.3.0 -->
 # Source installer examples
 
 Start with the [setup runbook](../../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -76,8 +76,9 @@ Run `./setup build` as an ordinary user in each reviewed checkout.
 An offline build uses `./setup build --offline` with the
 [pinned header and installed packages](../../installers/native/netbranch-install/README.md#1-compile-from-the-checkout).
 Use `prepare join` on a workstation and enter the coordinator origin. For
-a server leave the coordinator prompt blank and paste the invitation at the
-hidden prompt. A LAN gateway requires a site-specific machine invitation.
+a server leave the coordinator prompt blank and paste the invitation twice
+at the visible prompt. Use a private terminal with recording disabled.
+Press Enter once to accept defaults and enter nonblank settings twice. A LAN gateway requires a site-specific machine invitation.
 An ordinary machine receives no LAN publication rights. Setup prompts for missing settings and keeps explicit
 values. The wizard generates a commented installer TOML and stores pasted
 values in a private file beside it, such as `/root/.central.inputs-XXXX/wave.link`.

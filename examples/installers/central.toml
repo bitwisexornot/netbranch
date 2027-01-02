@@ -1,4 +1,4 @@
-# central.toml|examples/installers/central.toml|rev 4.2.0
+# central.toml|examples/installers/central.toml|rev 4.2.1
 # Store outside the checkout in a root-owned 0700 directory, file mode 0600.
 # Replace all example values. See SETUP_RUNBOOK.md before activation.
 # Automatic. Keep integer 1 for the current installer format.
@@ -19,7 +19,7 @@ public_url = "https://connect.example.org"
 # Automatic from the WAV1 link. Leave blank or enter the exact, distinct WAVE issuer for a cross-check.
 issuer = "https://login.example.org"
 
-# Required for central registration. Point to the private WAV1 file or paste its one-use value at the hidden prompt.
+# Required for central registration. Point to the private WAV1 file or paste its one-use value at the visible terminal prompt.
 pairing_file = "/root/wave.link"
 
 # Automatic. Keep 100.64.0.0/10. Check local and carrier routes for overlap before installation.
@@ -49,7 +49,7 @@ email = "ops@example.org"
 # Required in auto mode. Replace the sample with the ZeroSSL ACME external account binding ID.
 zerossl_eab_kid = "example-eab-id"
 
-# Required in auto mode. Use the matching MAC key as issued. Prefer the hidden prompt and keep the recipe private.
+# Required in auto mode. Use the matching MAC key as issued. Prefer the visible terminal prompt and keep the recipe private.
 zerossl_eab_hmac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
 # Optional. True provisions authoritative PowerDNS. Set false if another service owns DNS.
@@ -70,7 +70,7 @@ pg_database = "netbranch_dns"
 # Required for PowerDNS. Enter the restricted gpgsql service login for pg_database.
 pg_user = "netbranch_dns"
 
-# Required for PowerDNS. Enter the password for pg_user privately or use the hidden prompt.
+# Required for PowerDNS. Enter the password for pg_user privately or use the visible terminal prompt.
 pg_password = ""
 
 # Required. Give an absolute PEM trust bundle path for the writer. Keep the default for a system-trusted issuer.
@@ -82,7 +82,7 @@ mesh_database = "netbranch_mesh"
 # Required. Use the restricted PostgreSQL login with mesh_v6_runtime membership, never the migration owner.
 mesh_user = "netbranch_mesh"
 
-# Required. Enter the password for mesh_user privately or use the hidden prompt.
+# Required. Enter the password for mesh_user privately or use the visible terminal prompt.
 mesh_password = ""
 
 # Optional pair. Supply a separate schema migration login only for migration. Leave both owner fields blank otherwise.

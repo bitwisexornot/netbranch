@@ -1,4 +1,4 @@
-<!-- README.md|installers/README.md|rev 6.1.5 -->
+<!-- README.md|installers/README.md|rev 6.2.0 -->
 # NetBranch installation
 
 Start with the [setup runbook](../SETUP_RUNBOOK.md) for the guided workflow, field-by-field TOML settings, browser access and recovery.
@@ -100,7 +100,9 @@ Check the revision against the reviewed commit before running sudo. Python
 `prepare` an absolute path in a trusted root-owned directory.
 When you specify the role the file may be missing, empty, partial or complete. Use mode 0600
 for any file you supply. On a terminal the installer prompts for missing settings, accepts defaults
-with Enter and conceals passwords, the EAB MAC key and enrollment strings. No manual TOML editing or UUID entry is necessary.
+with Enter and verifies each nonblank entry twice. Passwords, the EAB MAC key
+and enrollment strings are visible on the terminal. Use a private session
+without recording or provide protected files. No manual TOML editing or UUID entry is necessary.
 
 Central setup asks for a public HTTPS origin, site 0 or 1, HTTPS owner,
 ACME email, mandatory ZeroSSL EAB key ID and HMAC in automatic mode,
@@ -117,9 +119,9 @@ Enter `default` for `https://connect.wavenet.zone` or the exact registered
 coordinator origin for browser login. The top-level recipe field `public_domain`
 sets the base for derived public names. Numbered site names remain under
 `wave.lan`. A blank origin requests a
-server invitation at the hidden prompt. Guided configuration renders
+server invitation at the visible terminal prompt. Guided configuration renders
 disposable outputs for validation before atomically publishing the recipe
-as root:root 0600. New hidden inputs reside beside it in a private 0700
+as root:root 0600. New private inputs reside beside it in a private 0700
 directory. The recipe references them by absolute path. Keep that directory
 in place until registration succeeds. Existing root-owned enrollment files
 can be referenced directly. Validation failures preserve the previous file.

@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -IB
-# configure_test.py|tests/installers/configure_test.py|rev 6.1.0
+# configure_test.py|tests/installers/configure_test.py|rev 6.2.0
 """Exercise the guided root installer using a guest-local pseudo-terminal."""
 import base64
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -11,8 +12,11 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import tomllib
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 INSTALL = REPO / 'installers/install'
@@ -26,18 +30,42 @@ EXAMPLES = REPO / 'examples/installers'
 COMMAND_TIMEOUT = 120
 
 
-def terminal(argv, steps):
+def terminal(argv, steps, *, retry=(), secrets=()):
+    # Keep application output separate from the interactive terminal. Only
+    # synthetic credentials may appear on that terminal, never in the logs.
+    with tempfile.TemporaryFile() as log:
+        return drive_terminal(argv, steps, retry, secrets, log)
+
+
+def drive_terminal(argv, steps, retry, secrets, log):
+    turns = []
+    for label, answer in steps:
+        if label in retry:
+            turns.extend([(label, 'discarded-input '), ('Repeat the same value: ', 'discarded-input')])
+        turns.append((label, answer))
+        if answer:
+            turns.append(('Repeat the same value: ', answer))
     pid, fd = pty.fork()
     if not pid:
+        # Start without echo so these tests also prove the installer enables
+        # visibility for each prompt and restores the prior terminal mode.
+        mode = termios.tcgetattr(0)
+        mode[3] &= ~termios.ECHO
+        termios.tcsetattr(0, termios.TCSANOW, mode)
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
         os.execv(COMMAND[0], [*COMMAND, *argv])
     response = b''
+    display = bytearray()
     try:
-        for expected, answer in steps:
+        for expected, answer in turns:
             marker = expected.encode()
             while marker not in response:
                 if not select.select([fd], [], [], COMMAND_TIMEOUT)[0]:
                     raise AssertionError('timed out before prompt ' + expected)
-                response += os.read(fd, 4096)
+                chunk = os.read(fd, 4096)
+                display.extend(chunk)
+                response += chunk
             response = response.split(marker, 1)[1]
             os.write(fd, (answer + '\n').encode())
         while True:
@@ -49,12 +77,23 @@ def terminal(argv, steps):
                 break
             if not chunk:
                 break
-            response += chunk
+            display.extend(chunk)
         _, status = os.waitpid(pid, 0)
         pid = 0
         if os.waitstatus_to_exitcode(status) != 0:
             raise AssertionError('guided setup failed')
-        return response.decode()
+        if termios.tcgetattr(fd)[3] & termios.ECHO:
+            raise AssertionError('installer did not restore terminal mode')
+        log.seek(0)
+        output = log.read().decode()
+        if display.count(b'Entries differ') != len(retry):
+            raise AssertionError('unexpected confirmation retry count')
+        if 'discarded-input' in output:
+            raise AssertionError('mismatched value reached installer output')
+        for value in secrets:
+            if display.count(value.encode()) < 2 or value in output:
+                raise AssertionError('secret visibility or log separation failed')
+        return output
     finally:
         os.close(fd)
         if pid:
@@ -135,7 +174,9 @@ class Configure(unittest.TestCase):
                    ('Writer IPv4', ''), ('Issuer CA file', ''), ('Private directory with A', str(replica)),
                    ('System prerequisites', ''), ('Absolute path to Go', '/usr/bin/go'),
                    ('Local Go file proxy directory', ''), ('Paste WAV1 enrollment string: ', pairing)]
-        result = terminal(self.command('central'), answers)
+        result = terminal(self.command('central'), answers,
+                          retry=('Public coordinator HTTPS origin', 'PowerDNS PostgreSQL password: '),
+                          secrets=(pairing, 'A' * 43, 'fixture-db-password', 'fixture-coordinator-password'))
         self.assertNotIn(pairing, result)
         self.private(self.path)
         content = self.path.read_text()
@@ -146,6 +187,8 @@ class Configure(unittest.TestCase):
         self.assertEqual(cfg['site'], 1)
         self.assertEqual(cfg['ha_seed_directory'], str(replica))
         self.assertEqual(cfg['pg_port'], 5433)
+        self.assertEqual(cfg['pg_password'], 'fixture-db-password')
+        self.assertNotIn('discarded-input', content)
         self.assertEqual(cfg['go_bin'], '/usr/bin/go')
         self.assertEqual(cfg['issuer'], 'https://login.example.org')
         link = Path(cfg['pairing_file'])
@@ -224,7 +267,7 @@ class Configure(unittest.TestCase):
         terminal(self.command('join'), [('Local IPv4:UDP port', '192.0.2.11:51820'), ('Device label', ''), ('Coordinator CA file', ''), ('Coordinator HTTPS origin', ''),
                                         ('Gateway site number', ''), ('System prerequisites', 'offline'),
                                         ('Absolute path to Go', ''), ('Local Go file proxy directory', '/srv/proxy'),
-                                        ('Paste NBI1 enrollment string: ', token)])
+                                        ('Paste NBI1 enrollment string: ', token)], secrets=(token,))
         cfg = tomllib.loads(self.path.read_text())
         self.private(self.path)
         self.private(Path(cfg['invitation_file']))
@@ -262,6 +305,20 @@ class Configure(unittest.TestCase):
         self.assertEqual(self.unattended('join').returncode, 2)
         self.assertEqual(self.path.read_text(), previous)
         self.assertEqual(list(self.base.iterdir()), [self.path])
+
+    def test_site_request_retries_both_values_before_writing(self):
+        spec = importlib.util.spec_from_file_location('dns', REPO / 'installers/native/dns.py')
+        dns = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(dns)
+        args = SimpleNamespace(action='reserve', request=self.path, config=self.base / 'central.toml',
+                               non_interactive=False, label=None, interface=None, output=None,
+                               hosts=None, tsig=None)
+        answers = ['first', 'second', 'branch', 'branch', 'eth1', 'eth2', 'eth3', 'eth3']
+        with mock.patch.object(sys.stdin, 'isatty', return_value=True), \
+                mock.patch('builtins.input', side_effect=answers), mock.patch('sys.stderr'):
+            dns.request_options(args)
+        recipe = tomllib.loads(self.path.read_text())
+        self.assertEqual((recipe['label'], recipe['interface']), ('branch', 'eth3'))
 
     def test_partial_plan_is_read_only(self):
         previous = 'role = "join"\n'
