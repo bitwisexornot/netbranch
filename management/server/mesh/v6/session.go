@@ -1,4 +1,4 @@
-// session.go|management/server/mesh/v6/session.go|rev 6.0.0
+// session.go|management/server/mesh/v6/session.go|rev 6.0.1
 package v6
 
 import (
@@ -25,7 +25,7 @@ func (a adminSession) recent() bool {
 
 // Issue a fresh cookie only after committing the new server-side session.
 // The old session, if any, and its unfinished continuations are retired.
-func (c *Coordinator) openAdmin(ctx context.Context, w http.ResponseWriter, old string, g browser.Grant) error {
+func (c *Coordinator) openAdmin(ctx context.Context, w http.ResponseWriter, old string, g browser.Grant) (failure error) {
 	cl := g.Claims
 	if (cl.Scope != browser.Manage && cl.Scope != browser.Read) || cl.ClientID != c.binding.ClientID || cl.OrganizationID != c.binding.OrganizationID ||
 		cl.Issuer != c.binding.Issuer || !cl.Active || cl.Subject == "" || g.AccessToken == "" || !g.Expires.After(time.Now()) ||
@@ -40,7 +40,7 @@ func (c *Coordinator) openAdmin(ctx context.Context, w http.ResponseWriter, old 
 	if err != nil {
 		return ErrUnavailable
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &failure, ErrUnavailable)
 	if old != "" {
 		if err = c.removeSession(ctx, tx, old); err != nil {
 			return err
