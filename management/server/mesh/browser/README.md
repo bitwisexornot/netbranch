@@ -1,7 +1,7 @@
-<!-- README.md|management/server/mesh/browser/README.md|rev 4.0.1 -->
+<!-- README.md|management/server/mesh/browser/README.md|rev 4.1.0 -->
 # Browser authorization client
 
-This package implements the **NetBranch server side** of the proposed v1
+This package implements the **NetBranch server side** of the v1
 authorization protocol. It includes an HTTPS client and PostgreSQL storage
 for pending callbacks. The [v6 coordinator library](../v6/) uses this
 client for registration, callback redemption, protected grant storage
@@ -36,8 +36,8 @@ and callback on their original registered host.
    Both use public DNS names on HTTPS port 443. Omit the port, path and
    trailing slash. The coordinator callback is always
    `https://connect.example.org/auth/wave/callback`.
-2. Call `NewCredentials` once. Persist the generated UUID client ID,
-   operation UUID and random secret in service-only storage **before**
+2. Call `NewCredentials` once. Persist the distinct lowercase UUIDv8 client and
+   operation identifiers and the random secret in service-only storage **before**
    contacting the issuer. The secret is excluded from JSON serialization.
    Never send the credentials to an agent or browser.
 3. Construct `New(issuer, origin, credentials, roots)`. Nil roots use system
@@ -53,6 +53,17 @@ and callback on their original registered host.
    not authorize new logins. An uncertain registration must never cause
    generation of a second client. Consume the local pairing input only
    after confirming the binding.
+
+The registration endpoint returns HTTP 201. Connection, token and introspection
+return HTTP 200 with JSON. Revocation returns HTTP 204. Authorization codes
+and access tokens each encode 32 bytes in canonical unpadded base64url.
+The issuer rejects other encodings, including padding and embedded newlines.
+
+This change requires coordinated enrollment on both sides. Existing UUIDv4
+registrations cannot be reopened by this client. Keep their original records
+intact and arrange a fresh approved registration before switching both HA
+members. Never edit an identifier in place or retry an uncertain registration
+with a new credential pair.
 
 ## Same-tab sign-in
 
