@@ -1,4 +1,4 @@
-// recovery.go|management/server/mesh/v6/recovery.go|rev 6.0.2
+// recovery.go|management/server/mesh/v6/recovery.go|rev 6.0.3
 package v6
 
 import (
@@ -74,7 +74,7 @@ func (c *Coordinator) lockDraft(ctx context.Context, a adminSession, id, attempt
 		return nil, ErrUnavailable
 	}
 	if _, err = c.readDraft(ctx, tx, a, id, attempt); err != nil {
-		_ = tx.Rollback()
+		finishTransaction(tx, &err, ErrUnavailable)
 		return nil, err
 	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM netbranch_browser.pending
@@ -82,15 +82,16 @@ func (c *Coordinator) lockDraft(ctx context.Context, a adminSession, id, attempt
  AND step_up AND scope='network.manage' AND expected_subject=$4`,
 		c.binding.ClientID, c.binding.OrganizationID, id, a.Subject)
 	if err != nil {
-		_ = tx.Rollback()
-		return nil, ErrUnavailable
+		err = ErrUnavailable
+		finishTransaction(tx, &err, ErrUnavailable)
+		return nil, err
 	}
 	return tx, nil
 }
 
 // The cookie binds this navigation to the original initiator. A failover can
 // issue a fresh code and verifier. No code or token is replayed.
-func (c *Coordinator) authorizationURL(ctx context.Context, a adminSession, id, attempt string) (string, error) {
+func (c *Coordinator) authorizationURL(ctx context.Context, a adminSession, id, attempt string) (location string, failure error) {
 	if attempt == "" || !mesh.ValidID(id) {
 		return "", ErrDenied
 	}
@@ -98,7 +99,7 @@ func (c *Coordinator) authorizationURL(ctx context.Context, a adminSession, id, 
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
+	defer finishTransaction(tx, &failure, ErrUnavailable)
 	next, err := c.auth.StartLogin(ctx, browser.PostgresPending{InsertTx: tx}, c.binding, attempt, browser.Login{
 		Scope: browser.Manage, ExpectedSubject: a.Subject, StepUp: true, ContinuationID: id})
 	if err != nil || tx.Commit() != nil {
@@ -125,7 +126,6 @@ func (c *Coordinator) navigateDraft(w http.ResponseWriter, r *http.Request, admi
 			}
 			var tx *sql.Tx
 			if tx, err = c.lockDraft(ctx, a, id, ""); err == nil {
-				defer tx.Rollback()
 				var ck *http.Cookie
 				if r.URL.Path == "/discard/"+id {
 					err = changedOne(tx.ExecContext(ctx, `DELETE FROM netbranch_v6.continuation WHERE id=$1 AND session_digest=$2 AND subject=$3`, id, a.Digest[:], a.Subject))
@@ -146,6 +146,8 @@ func (c *Coordinator) navigateDraft(w http.ResponseWriter, r *http.Request, admi
 						http.SetCookie(w, ck)
 					}
 				}
+				// Resolve cleanup errors before writing any denial response.
+				finishTransaction(tx, &err, ErrUnavailable)
 			}
 		} else {
 			next, err = c.authorizationURL(ctx, a, id, attempt)
